@@ -172,13 +172,24 @@ class ContractController extends Controller
             'end_date' => ['required', 'date', 'after:start_date'],
             'sla_level' => ['required', 'in:'.implode(',', self::SLA_LEVELS)],
             'terms' => ['nullable', 'string', 'max:5000'],
+            'rate_card_id' => ['nullable', 'uuid'],
         ], [
             'start_date.required' => 'Indica la fecha de inicio.',
             'end_date.required' => 'Indica la fecha de fin.',
             'end_date.after' => 'El fin debe ser posterior al inicio.',
         ]);
 
-        $before = ['start_date' => $contract->start_date?->toDateString(), 'end_date' => $contract->end_date?->toDateString(), 'sla_level' => $contract->sla_level];
+        // Tarifario del contrato: vigente, general o del mismo cliente (RN-COM-16).
+        if (! empty($data['rate_card_id'])) {
+            $card = DB::table('rate_cards')->where('id', $data['rate_card_id'])->first();
+            if (! $card || $card->status !== 'ACTIVE' || ($card->customer_id && $card->customer_id !== $contract->customer_id)) {
+                throw ValidationException::withMessages(['rate_card_id' => ['El tarifario debe estar vigente y ser general o de este cliente.']]);
+            }
+        }
+        // Sin el campo en la petición, el tarifario no cambia.
+        $data['rate_card_id'] = array_key_exists('rate_card_id', $data) ? ($data['rate_card_id'] ?: null) : $contract->rate_card_id;
+
+        $before = ['start_date' => $contract->start_date?->toDateString(), 'end_date' => $contract->end_date?->toDateString(), 'sla_level' => $contract->sla_level, 'rate_card_id' => $contract->rate_card_id];
         $contract->update($data);
 
         AuditLogger::log(
@@ -188,7 +199,7 @@ class ContractController extends Controller
             entityType: 'Contract',
             entityId: $contract->id,
             beforeData: $before,
-            afterData: ['start_date' => $data['start_date'], 'end_date' => $data['end_date'], 'sla_level' => $data['sla_level']],
+            afterData: ['start_date' => $data['start_date'], 'end_date' => $data['end_date'], 'sla_level' => $data['sla_level'], 'rate_card_id' => $data['rate_card_id']],
         );
 
         return response()->json($this->detail($contract));
@@ -391,6 +402,9 @@ class ContractController extends Controller
         return [
             ...$contract->toArray(),
             'customer_contact' => ['address' => $address],
+            'rate_card' => $contract->rate_card_id
+                ? DB::table('rate_cards')->where('id', $contract->rate_card_id)->first(['id', 'code', 'name', 'status', 'currency'])
+                : null,
             'contracted_services' => DB::table('contracted_services')
                 ->join('services', 'services.id', '=', 'contracted_services.service_id')
                 ->where('contracted_services.contract_id', $contract->id)

@@ -555,6 +555,46 @@ CREATE FUNCTION public.check_purchase_receipt() RETURNS trigger
 ALTER FUNCTION public.check_purchase_receipt() OWNER TO erp_user;
 
 --
+-- Name: check_rate_card_line_change(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.check_rate_card_line_change() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    DECLARE card_status text;
+    BEGIN
+        SELECT status INTO card_status FROM rate_cards WHERE id = COALESCE(NEW.rate_card_id, OLD.rate_card_id);
+        IF card_status IS DISTINCT FROM 'DRAFT' THEN
+            RAISE EXCEPTION 'Las líneas de un tarifario vigente o vencido no cambian: crea una versión nueva.' USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN COALESCE(NEW, OLD);
+    END $$;
+
+
+ALTER FUNCTION public.check_rate_card_line_change() OWNER TO erp_user;
+
+--
+-- Name: check_rate_card_update(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.check_rate_card_update() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    BEGIN
+        IF (OLD.status = 'ACTIVE' AND NEW.status = 'DRAFT') OR (OLD.status = 'EXPIRED' AND NEW.status <> 'EXPIRED') THEN
+            RAISE EXCEPTION 'Un tarifario vigente no vuelve a borrador y uno vencido no se reactiva.' USING ERRCODE = 'check_violation';
+        END IF;
+        IF OLD.status <> 'DRAFT' AND (NEW.customer_id IS DISTINCT FROM OLD.customer_id OR NEW.currency IS DISTINCT FROM OLD.currency
+            OR NEW.valid_from IS DISTINCT FROM OLD.valid_from) THEN
+            RAISE EXCEPTION 'El cliente, la moneda y el inicio de un tarifario vigente no cambian.' USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.check_rate_card_update() OWNER TO erp_user;
+
+--
 -- Name: check_support_holiday_update(); Type: FUNCTION; Schema: public; Owner: erp_user
 --
 
@@ -2376,6 +2416,54 @@ CREATE TABLE public.checklists (
 ALTER TABLE public.checklists OWNER TO erp_user;
 
 --
+-- Name: collection_rules; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.collection_rules (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    name character varying(150) NOT NULL,
+    days_offset integer NOT NULL,
+    action character varying(14) NOT NULL,
+    min_amount numeric(14,2) DEFAULT 0 NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT collection_rules_action_check CHECK (((action)::text = ANY ((ARRAY['EMAIL'::character varying, 'PORTAL_NOTICE'::character varying, 'INTERNAL'::character varying, 'WHATSAPP'::character varying])::text[]))),
+    CONSTRAINT collection_rules_amount_check CHECK ((min_amount >= (0)::numeric)),
+    CONSTRAINT collection_rules_name_check CHECK ((btrim((name)::text) <> ''::text)),
+    CONSTRAINT collection_rules_offset_check CHECK (((days_offset >= '-30'::integer) AND (days_offset <= 365)))
+);
+
+
+ALTER TABLE public.collection_rules OWNER TO erp_user;
+
+--
+-- Name: collection_runs; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.collection_runs (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    rule_id uuid NOT NULL,
+    receivable_id uuid NOT NULL,
+    run_date date NOT NULL,
+    action character varying(14) NOT NULL,
+    status character varying(8) NOT NULL,
+    detail character varying(500),
+    origin character varying(8) DEFAULT 'SCHEDULE'::character varying NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT collection_runs_origin_check CHECK (((origin)::text = ANY ((ARRAY['SCHEDULE'::character varying, 'MANUAL'::character varying])::text[]))),
+    CONSTRAINT collection_runs_status_check CHECK (((status)::text = ANY ((ARRAY['SENT'::character varying, 'SKIPPED'::character varying, 'FAILED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.collection_runs OWNER TO erp_user;
+
+--
 -- Name: company_branding; Type: TABLE; Schema: public; Owner: erp_user
 --
 
@@ -2561,6 +2649,7 @@ CREATE TABLE public.contracts (
     lock_version integer DEFAULT 0 NOT NULL,
     branch_id uuid,
     signature_status character varying(10) DEFAULT 'NONE'::character varying NOT NULL,
+    rate_card_id uuid,
     CONSTRAINT contracts_signature_status_check CHECK (((signature_status)::text = ANY ((ARRAY['NONE'::character varying, 'PENDING'::character varying, 'SIGNED'::character varying, 'DECLINED'::character varying])::text[]))),
     CONSTRAINT contracts_sla_level_check CHECK (((sla_level)::text = ANY ((ARRAY['ESTANDAR'::character varying, 'PREMIUM'::character varying])::text[]))),
     CONSTRAINT contracts_status_check CHECK (((status)::text = ANY (ARRAY[('DRAFT'::character varying)::text, ('ACTIVE'::character varying)::text, ('SUSPENDED'::character varying)::text, ('TERMINATED'::character varying)::text, ('EXPIRED'::character varying)::text])))
@@ -5091,6 +5180,9 @@ CREATE TABLE public.quotation_items (
     line_total numeric(18,4) DEFAULT 0 NOT NULL,
     service_snapshot jsonb,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    price_source character varying(10),
+    rate_card_id uuid,
+    CONSTRAINT quotation_items_price_source_check CHECK (((price_source IS NULL) OR ((price_source)::text = ANY ((ARRAY['CONTRACT'::character varying, 'CUSTOMER'::character varying, 'GENERAL'::character varying, 'CATALOG'::character varying, 'MANUAL'::character varying])::text[])))),
     CONSTRAINT quotation_items_quantity_check CHECK ((quantity > (0)::numeric)),
     CONSTRAINT quotation_items_unit_price_check CHECK ((unit_price >= (0)::numeric))
 );
@@ -5133,6 +5225,59 @@ CREATE TABLE public.quotations (
 ALTER TABLE public.quotations OWNER TO erp_user;
 
 --
+-- Name: rate_card_lines; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.rate_card_lines (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    rate_card_id uuid NOT NULL,
+    service_id uuid NOT NULL,
+    unit_price numeric(14,2) NOT NULL,
+    min_quantity numeric(14,3),
+    notes character varying(500),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT rate_card_lines_price_check CHECK (((unit_price > (0)::numeric) AND ((min_quantity IS NULL) OR (min_quantity > (0)::numeric))))
+);
+
+
+ALTER TABLE public.rate_card_lines OWNER TO erp_user;
+
+--
+-- Name: rate_cards; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.rate_cards (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    code character varying(30) NOT NULL,
+    name character varying(150) NOT NULL,
+    customer_id uuid,
+    currency character(3) DEFAULT 'PEN'::bpchar NOT NULL,
+    valid_from date NOT NULL,
+    valid_to date,
+    status character varying(8) DEFAULT 'DRAFT'::character varying NOT NULL,
+    notes text,
+    previous_id uuid,
+    activated_by uuid,
+    activated_at timestamp with time zone,
+    expired_reason character varying(500),
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT rate_cards_active_check CHECK ((((status)::text = 'DRAFT'::text) OR (activated_at IS NOT NULL))),
+    CONSTRAINT rate_cards_currency_check CHECK ((currency = ANY (ARRAY['PEN'::bpchar, 'USD'::bpchar]))),
+    CONSTRAINT rate_cards_dates_check CHECK (((valid_to IS NULL) OR (valid_to >= valid_from))),
+    CONSTRAINT rate_cards_name_check CHECK ((btrim((name)::text) <> ''::text)),
+    CONSTRAINT rate_cards_status_check CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'ACTIVE'::character varying, 'EXPIRED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.rate_cards OWNER TO erp_user;
+
+--
 -- Name: receivable_movements; Type: TABLE; Schema: public; Owner: erp_user
 --
 
@@ -5171,9 +5316,14 @@ CREATE TABLE public.receivables (
     currency character varying(10) DEFAULT 'PEN'::character varying NOT NULL,
     owner_user_id uuid,
     branch_id uuid,
+    promise_date date,
+    promise_note character varying(500),
+    promise_by uuid,
+    promise_at timestamp with time zone,
     CONSTRAINT receivables_balance_amount_check CHECK ((balance_amount >= (0)::numeric)),
     CONSTRAINT receivables_balance_limit_check CHECK ((balance_amount <= original_amount)),
     CONSTRAINT receivables_original_amount_check CHECK ((original_amount >= (0)::numeric)),
+    CONSTRAINT receivables_promise_check CHECK (((promise_date IS NULL) OR ((btrim((COALESCE(promise_note, ''::character varying))::text) <> ''::text) AND (promise_at IS NOT NULL)))),
     CONSTRAINT receivables_status_check CHECK (((status)::text = ANY ((ARRAY['OPEN'::character varying, 'PARTIAL'::character varying, 'PAID'::character varying, 'CANCELLED'::character varying])::text[])))
 );
 
@@ -5763,6 +5913,37 @@ CREATE TABLE public.support_holidays (
 ALTER TABLE public.support_holidays OWNER TO erp_user;
 
 --
+-- Name: support_sla_rules; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.support_sla_rules (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    contract_id uuid,
+    service_id uuid,
+    priority character varying(2) NOT NULL,
+    response_minutes integer NOT NULL,
+    resolution_minutes integer NOT NULL,
+    calendar_mode character varying(8) DEFAULT 'BUSINESS'::character varying NOT NULL,
+    penalty_pct numeric(6,2) DEFAULT 0 NOT NULL,
+    penalty_cap_pct numeric(6,2) DEFAULT 0 NOT NULL,
+    notes character varying(500),
+    active boolean DEFAULT true NOT NULL,
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT support_sla_rules_minutes_check CHECK (((response_minutes > 0) AND (resolution_minutes >= response_minutes) AND (resolution_minutes <= 43200))),
+    CONSTRAINT support_sla_rules_mode_check CHECK (((calendar_mode)::text = ANY ((ARRAY['BUSINESS'::character varying, '24X7'::character varying])::text[]))),
+    CONSTRAINT support_sla_rules_penalty_check CHECK ((((penalty_pct >= (0)::numeric) AND (penalty_pct <= (100)::numeric)) AND ((penalty_cap_pct >= (0)::numeric) AND (penalty_cap_pct <= (100)::numeric)))),
+    CONSTRAINT support_sla_rules_priority_check CHECK (((priority)::text = ANY ((ARRAY['P1'::character varying, 'P2'::character varying, 'P3'::character varying, 'P4'::character varying])::text[]))),
+    CONSTRAINT support_sla_rules_target_check CHECK (((contract_id IS NOT NULL) OR (service_id IS NOT NULL)))
+);
+
+
+ALTER TABLE public.support_sla_rules OWNER TO erp_user;
+
+--
 -- Name: support_sla_runs; Type: TABLE; Schema: public; Owner: erp_user
 --
 
@@ -5902,6 +6083,10 @@ CREATE TABLE public.support_tickets (
     reopen_reason text,
     work_order_id uuid,
     sla_started_at timestamp with time zone,
+    sla_source character varying(16),
+    sla_rule_id uuid,
+    sla_risk_notified_at timestamp with time zone,
+    sla_breached_notified_at timestamp with time zone,
     CONSTRAINT support_tickets_assignee_check CHECK ((((status)::text <> ALL ((ARRAY['ASSIGNED'::character varying, 'IN_PROGRESS'::character varying, 'WAITING_CUSTOMER'::character varying])::text[])) OR (assigned_user_id IS NOT NULL))),
     CONSTRAINT support_tickets_calendar_mode_check CHECK (((sla_calendar_mode IS NULL) OR ((sla_calendar_mode)::text = ANY ((ARRAY['BUSINESS'::character varying, '24X7'::character varying])::text[])))),
     CONSTRAINT support_tickets_category_check CHECK (((category)::text = ANY ((ARRAY['INCIDENT'::character varying, 'REQUEST'::character varying, 'QUESTION'::character varying])::text[]))),
@@ -5910,6 +6095,7 @@ CREATE TABLE public.support_tickets (
     CONSTRAINT support_tickets_priority_check CHECK (((priority IS NULL) OR ((priority)::text = ANY ((ARRAY['P1'::character varying, 'P2'::character varying, 'P3'::character varying, 'P4'::character varying])::text[])))),
     CONSTRAINT support_tickets_reopen_check CHECK ((((status)::text <> 'REOPENED'::text) OR (btrim(COALESCE(reopen_reason, ''::text)) <> ''::text))),
     CONSTRAINT support_tickets_resolution_check CHECK ((((status)::text <> ALL ((ARRAY['RESOLVED'::character varying, 'CLOSED'::character varying])::text[])) OR (btrim(COALESCE(resolution, ''::text)) <> ''::text))),
+    CONSTRAINT support_tickets_sla_source_check CHECK (((sla_source IS NULL) OR ((sla_source)::text = ANY ((ARRAY['CONTRACT_SERVICE'::character varying, 'CONTRACT'::character varying, 'SERVICE'::character varying, 'TENANT'::character varying])::text[])))),
     CONSTRAINT support_tickets_status_check CHECK (((status)::text = ANY ((ARRAY['OPEN'::character varying, 'TRIAGED'::character varying, 'ASSIGNED'::character varying, 'IN_PROGRESS'::character varying, 'WAITING_CUSTOMER'::character varying, 'RESOLVED'::character varying, 'CLOSED'::character varying, 'REOPENED'::character varying])::text[]))),
     CONSTRAINT support_tickets_subject_check CHECK ((btrim((subject)::text) <> ''::text)),
     CONSTRAINT support_tickets_triaged_check CHECK ((((status)::text = 'OPEN'::text) OR (priority IS NOT NULL)))
@@ -6759,6 +6945,46 @@ ALTER TABLE ONLY public.checklist_items
 
 ALTER TABLE ONLY public.checklists
     ADD CONSTRAINT checklists_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: collection_rules collection_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.collection_rules
+    ADD CONSTRAINT collection_rules_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: collection_rules collection_rules_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.collection_rules
+    ADD CONSTRAINT collection_rules_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: collection_runs collection_runs_once_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.collection_runs
+    ADD CONSTRAINT collection_runs_once_key UNIQUE (rule_id, receivable_id);
+
+
+--
+-- Name: collection_runs collection_runs_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.collection_runs
+    ADD CONSTRAINT collection_runs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: collection_runs collection_runs_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.collection_runs
+    ADD CONSTRAINT collection_runs_tenant_id_key UNIQUE (tenant_id, id);
 
 
 --
@@ -8266,6 +8492,62 @@ ALTER TABLE ONLY public.quotations
 
 
 --
+-- Name: rate_card_lines rate_card_lines_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.rate_card_lines
+    ADD CONSTRAINT rate_card_lines_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: rate_card_lines rate_card_lines_service_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.rate_card_lines
+    ADD CONSTRAINT rate_card_lines_service_key UNIQUE (rate_card_id, service_id);
+
+
+--
+-- Name: rate_card_lines rate_card_lines_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.rate_card_lines
+    ADD CONSTRAINT rate_card_lines_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: rate_cards rate_cards_code_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.rate_cards
+    ADD CONSTRAINT rate_cards_code_key UNIQUE (tenant_id, code);
+
+
+--
+-- Name: rate_cards rate_cards_no_overlap; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.rate_cards
+    ADD CONSTRAINT rate_cards_no_overlap EXCLUDE USING gist (tenant_id WITH =, COALESCE(customer_id, '00000000-0000-0000-0000-000000000000'::uuid) WITH =, currency WITH =, daterange(valid_from, COALESCE(valid_to, 'infinity'::date), '[]'::text) WITH &&) WHERE (((status)::text = 'ACTIVE'::text));
+
+
+--
+-- Name: rate_cards rate_cards_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.rate_cards
+    ADD CONSTRAINT rate_cards_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: rate_cards rate_cards_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.rate_cards
+    ADD CONSTRAINT rate_cards_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
 -- Name: receivable_movements receivable_movements_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -8607,6 +8889,22 @@ ALTER TABLE ONLY public.support_calendars
 
 ALTER TABLE ONLY public.support_holidays
     ADD CONSTRAINT support_holidays_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: support_sla_rules support_sla_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.support_sla_rules
+    ADD CONSTRAINT support_sla_rules_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: support_sla_rules support_sla_rules_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.support_sla_rules
+    ADD CONSTRAINT support_sla_rules_tenant_id_key UNIQUE (tenant_id, id);
 
 
 --
@@ -9067,6 +9365,27 @@ CREATE UNIQUE INDEX checklist_items_current_position_key ON public.checklist_ite
 --
 
 CREATE UNIQUE INDEX checklists_tenant_name_key ON public.checklists USING btree (tenant_id, lower(btrim((name)::text)));
+
+
+--
+-- Name: collection_rules_step_key; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE UNIQUE INDEX collection_rules_step_key ON public.collection_rules USING btree (tenant_id, days_offset, action) WHERE active;
+
+
+--
+-- Name: collection_runs_date_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX collection_runs_date_idx ON public.collection_runs USING btree (tenant_id, run_date DESC);
+
+
+--
+-- Name: collection_runs_receivable_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX collection_runs_receivable_idx ON public.collection_runs USING btree (receivable_id);
 
 
 --
@@ -10337,6 +10656,13 @@ CREATE INDEX quotations_previous_id_index ON public.quotations USING btree (prev
 
 
 --
+-- Name: rate_cards_customer_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX rate_cards_customer_idx ON public.rate_cards USING btree (tenant_id, customer_id, status);
+
+
+--
 -- Name: support_holidays_current_key; Type: INDEX; Schema: public; Owner: erp_user
 --
 
@@ -10344,10 +10670,24 @@ CREATE UNIQUE INDEX support_holidays_current_key ON public.support_holidays USIN
 
 
 --
+-- Name: support_sla_rules_target_key; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE UNIQUE INDEX support_sla_rules_target_key ON public.support_sla_rules USING btree (tenant_id, COALESCE(contract_id, '00000000-0000-0000-0000-000000000000'::uuid), COALESCE(service_id, '00000000-0000-0000-0000-000000000000'::uuid), priority) WHERE active;
+
+
+--
 -- Name: support_slas_tenant_priority_key; Type: INDEX; Schema: public; Owner: erp_user
 --
 
 CREATE UNIQUE INDEX support_slas_tenant_priority_key ON public.support_slas USING btree (tenant_id, priority);
+
+
+--
+-- Name: support_tickets_sla_watch_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX support_tickets_sla_watch_idx ON public.support_tickets USING btree (tenant_id, resolution_due_at) WHERE ((resolved_at IS NULL) AND (resolution_due_at IS NOT NULL));
 
 
 --
@@ -10754,6 +11094,13 @@ CREATE TRIGGER trg_checklist_items_update BEFORE UPDATE ON public.checklist_item
 --
 
 CREATE TRIGGER trg_checklists_updated_at BEFORE UPDATE ON public.checklists FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: collection_rules trg_collection_rules_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_collection_rules_updated_at BEFORE UPDATE ON public.collection_rules FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 
 --
@@ -11310,6 +11657,34 @@ CREATE TRIGGER trg_quotations_updated_at BEFORE UPDATE ON public.quotations FOR 
 
 
 --
+-- Name: rate_card_lines trg_rate_card_line_change; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_rate_card_line_change BEFORE INSERT OR DELETE OR UPDATE ON public.rate_card_lines FOR EACH ROW EXECUTE FUNCTION public.check_rate_card_line_change();
+
+
+--
+-- Name: rate_card_lines trg_rate_card_lines_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_rate_card_lines_updated_at BEFORE UPDATE ON public.rate_card_lines FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: rate_cards trg_rate_card_update; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_rate_card_update BEFORE UPDATE ON public.rate_cards FOR EACH ROW EXECUTE FUNCTION public.check_rate_card_update();
+
+
+--
+-- Name: rate_cards trg_rate_cards_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_rate_cards_updated_at BEFORE UPDATE ON public.rate_cards FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
 -- Name: receivable_movements trg_receivable_movements_apply; Type: TRIGGER; Schema: public; Owner: erp_user
 --
 
@@ -11405,6 +11780,13 @@ CREATE TRIGGER trg_suppliers_updated_at BEFORE UPDATE ON public.suppliers FOR EA
 --
 
 CREATE TRIGGER trg_support_holidays_update BEFORE UPDATE ON public.support_holidays FOR EACH ROW EXECUTE FUNCTION public.check_support_holiday_update();
+
+
+--
+-- Name: support_sla_rules trg_support_sla_rules_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_support_sla_rules_updated_at BEFORE UPDATE ON public.support_sla_rules FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 
 --
@@ -12121,6 +12503,46 @@ ALTER TABLE ONLY public.checklists
 
 
 --
+-- Name: collection_rules collection_rules_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.collection_rules
+    ADD CONSTRAINT collection_rules_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: collection_rules collection_rules_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.collection_rules
+    ADD CONSTRAINT collection_rules_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: collection_runs collection_runs_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.collection_runs
+    ADD CONSTRAINT collection_runs_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: collection_runs collection_runs_receivable_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.collection_runs
+    ADD CONSTRAINT collection_runs_receivable_id_fkey FOREIGN KEY (receivable_id) REFERENCES public.receivables(id);
+
+
+--
+-- Name: collection_runs collection_runs_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.collection_runs
+    ADD CONSTRAINT collection_runs_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
 -- Name: companies companies_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -12342,6 +12764,14 @@ ALTER TABLE ONLY public.contracts
 
 ALTER TABLE ONLY public.contracts
     ADD CONSTRAINT contracts_quotation_id_fkey FOREIGN KEY (quotation_id) REFERENCES public.quotations(id) ON DELETE SET NULL;
+
+
+--
+-- Name: contracts contracts_rate_card_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.contracts
+    ADD CONSTRAINT contracts_rate_card_id_fkey FOREIGN KEY (rate_card_id) REFERENCES public.rate_cards(id);
 
 
 --
@@ -13265,6 +13695,14 @@ ALTER TABLE ONLY public.branches
 
 
 --
+-- Name: collection_runs fk_collection_runs_rule; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.collection_runs
+    ADD CONSTRAINT fk_collection_runs_rule FOREIGN KEY (tenant_id, rule_id) REFERENCES public.collection_rules(tenant_id, id);
+
+
+--
 -- Name: contacts fk_contacts_party_same_tenant; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -13430,6 +13868,14 @@ ALTER TABLE ONLY public.projects
 
 ALTER TABLE ONLY public.quotation_items
     ADD CONSTRAINT fk_quotation_items_quotation_same_tenant FOREIGN KEY (tenant_id, quotation_id) REFERENCES public.quotations(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: rate_card_lines fk_rate_card_lines_card; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.rate_card_lines
+    ADD CONSTRAINT fk_rate_card_lines_card FOREIGN KEY (tenant_id, rate_card_id) REFERENCES public.rate_cards(tenant_id, id);
 
 
 --
@@ -14937,6 +15383,14 @@ ALTER TABLE ONLY public.quotation_items
 
 
 --
+-- Name: quotation_items quotation_items_rate_card_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.quotation_items
+    ADD CONSTRAINT quotation_items_rate_card_id_fkey FOREIGN KEY (rate_card_id) REFERENCES public.rate_cards(id) ON DELETE SET NULL;
+
+
+--
 -- Name: quotation_items quotation_items_service_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -14990,6 +15444,62 @@ ALTER TABLE ONLY public.quotations
 
 ALTER TABLE ONLY public.quotations
     ADD CONSTRAINT quotations_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: rate_card_lines rate_card_lines_service_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.rate_card_lines
+    ADD CONSTRAINT rate_card_lines_service_id_fkey FOREIGN KEY (service_id) REFERENCES public.services(id);
+
+
+--
+-- Name: rate_card_lines rate_card_lines_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.rate_card_lines
+    ADD CONSTRAINT rate_card_lines_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: rate_cards rate_cards_activated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.rate_cards
+    ADD CONSTRAINT rate_cards_activated_by_fkey FOREIGN KEY (activated_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: rate_cards rate_cards_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.rate_cards
+    ADD CONSTRAINT rate_cards_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: rate_cards rate_cards_customer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.rate_cards
+    ADD CONSTRAINT rate_cards_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.customers(id);
+
+
+--
+-- Name: rate_cards rate_cards_previous_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.rate_cards
+    ADD CONSTRAINT rate_cards_previous_id_fkey FOREIGN KEY (previous_id) REFERENCES public.rate_cards(id);
+
+
+--
+-- Name: rate_cards rate_cards_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.rate_cards
+    ADD CONSTRAINT rate_cards_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 
 --
@@ -15054,6 +15564,14 @@ ALTER TABLE ONLY public.receivables
 
 ALTER TABLE ONLY public.receivables
     ADD CONSTRAINT receivables_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: receivables receivables_promise_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.receivables
+    ADD CONSTRAINT receivables_promise_by_fkey FOREIGN KEY (promise_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -15641,6 +16159,38 @@ ALTER TABLE ONLY public.support_holidays
 
 
 --
+-- Name: support_sla_rules support_sla_rules_contract_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.support_sla_rules
+    ADD CONSTRAINT support_sla_rules_contract_id_fkey FOREIGN KEY (contract_id) REFERENCES public.contracts(id);
+
+
+--
+-- Name: support_sla_rules support_sla_rules_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.support_sla_rules
+    ADD CONSTRAINT support_sla_rules_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: support_sla_rules support_sla_rules_service_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.support_sla_rules
+    ADD CONSTRAINT support_sla_rules_service_id_fkey FOREIGN KEY (service_id) REFERENCES public.services(id);
+
+
+--
+-- Name: support_sla_rules support_sla_rules_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.support_sla_rules
+    ADD CONSTRAINT support_sla_rules_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
 -- Name: support_sla_runs support_sla_runs_sla_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -15798,6 +16348,14 @@ ALTER TABLE ONLY public.support_tickets
 
 ALTER TABLE ONLY public.support_tickets
     ADD CONSTRAINT support_tickets_sla_id_fkey FOREIGN KEY (sla_id) REFERENCES public.support_slas(id) ON DELETE SET NULL;
+
+
+--
+-- Name: support_tickets support_tickets_sla_rule_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.support_tickets
+    ADD CONSTRAINT support_tickets_sla_rule_id_fkey FOREIGN KEY (sla_rule_id) REFERENCES public.support_sla_rules(id) ON DELETE SET NULL;
 
 
 --
@@ -16607,6 +17165,18 @@ ALTER TABLE public.checklist_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.checklists ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: collection_rules; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.collection_rules ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: collection_runs; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.collection_runs ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: companies; Type: ROW SECURITY; Schema: public; Owner: erp_user
 --
 
@@ -17177,6 +17747,18 @@ ALTER TABLE public.quotation_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.quotations ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: rate_card_lines; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.rate_card_lines ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: rate_cards; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.rate_cards ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: receivable_movements; Type: ROW SECURITY; Schema: public; Owner: erp_user
 --
 
@@ -17337,6 +17919,12 @@ ALTER TABLE public.support_calendars ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.support_holidays ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: support_sla_rules; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.support_sla_rules ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: support_sla_runs; Type: ROW SECURITY; Schema: public; Owner: erp_user
@@ -17543,6 +18131,20 @@ CREATE POLICY tenant_isolation ON public.checklist_items USING ((tenant_id = pub
 --
 
 CREATE POLICY tenant_isolation ON public.checklists USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: collection_rules tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.collection_rules USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: collection_runs tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.collection_runs USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
 
 
 --
@@ -18219,6 +18821,20 @@ CREATE POLICY tenant_isolation ON public.quotations USING ((tenant_id = public.a
 
 
 --
+-- Name: rate_card_lines tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.rate_card_lines USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: rate_cards tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.rate_cards USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
 -- Name: receivable_movements tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
 --
 
@@ -18409,6 +19025,13 @@ CREATE POLICY tenant_isolation ON public.support_calendars USING ((tenant_id = p
 --
 
 CREATE POLICY tenant_isolation ON public.support_holidays USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: support_sla_rules tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.support_sla_rules USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
 
 
 --
@@ -19084,6 +19707,20 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.checklist_items TO erp_app;
 --
 
 GRANT SELECT,INSERT,UPDATE ON TABLE public.checklists TO erp_app;
+
+
+--
+-- Name: TABLE collection_rules; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.collection_rules TO erp_app;
+
+
+--
+-- Name: TABLE collection_runs; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT ON TABLE public.collection_runs TO erp_app;
 
 
 --
@@ -19861,6 +20498,20 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.quotations TO erp_app;
 
 
 --
+-- Name: TABLE rate_card_lines; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.rate_card_lines TO erp_app;
+
+
+--
+-- Name: TABLE rate_cards; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.rate_cards TO erp_app;
+
+
+--
 -- Name: TABLE receivable_movements; Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -20083,6 +20734,13 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.support_calendars TO erp_app;
 --
 
 GRANT SELECT,INSERT,UPDATE ON TABLE public.support_holidays TO erp_app;
+
+
+--
+-- Name: TABLE support_sla_rules; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.support_sla_rules TO erp_app;
 
 
 --
@@ -20414,6 +21072,9 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 93	2026_11_16_000100_personal_module	81
 94	2026_11_19_000100_hour_banks	82
 95	2026_11_19_000200_service_management	83
+96	2026_11_19_000300_collections	84
+97	2026_11_19_000400_rate_cards	85
+98	2026_11_19_000500_sla_rules	86
 \.
 
 
@@ -20423,6 +21084,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 
 COPY public.module_catalog (id, code, name, description, category, is_core, active, display_order, created_at, updated_at, permission_prefixes) FROM stdin;
 f37e2815-31a3-45ee-bc9e-a58b90710d22	CONTRATOS	Contratos	Contratos y órdenes	COMERCIAL	f	t	4	2026-10-05 15:32:17+00	2026-11-19 15:06:13+00	["contracts", "orders", "hour_banks"]
+dd274508-76e7-4643-a09b-97bb9fc60342	SERVICIOS	Servicios	Catálogo de servicios y precios	COMERCIAL	f	t	2	2026-10-05 15:32:17+00	2026-11-19 17:17:20+00	["services", "rate_cards"]
 d0086684-0d29-4a7e-bebe-7c19e6ff2eed	PROYECTOS	Proyectos	Proyectos, tareas y entregables	OPERACIONES	f	t	6	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["projects", "tasks", "deliverables", "contracted_services"]
 e9eb34d0-a415-44ca-9ef7-f338099d1858	TIMESHEETS	Horas y costos	Horas trabajadas y costos	OPERACIONES	f	t	7	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["operations", "time_entries", "cost_entries"]
 6a817634-48d9-41ff-9a86-11550cef4844	AGENDA	Agenda	Citas y programación	OPERACIONES	f	t	8	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["agenda"]
@@ -20431,7 +21093,6 @@ e9eb34d0-a415-44ca-9ef7-f338099d1858	TIMESHEETS	Horas y costos	Horas trabajadas 
 6d351817-e143-4c16-ad05-d16ec24f7b43	CONTABILIDAD	Contabilidad	Libro diario, mayor y balance, estados financieros, plan de cuentas, centros de costo y presupuestos	CONTABILIDAD	f	t	11	2026-10-23 00:59:03+00	2026-10-23 00:59:03+00	["accounting", "budgets"]
 1afceb32-14ea-4dac-9bdb-0112f2614f92	SOPORTE	Soporte	Tickets y SLA, garantías y calendario laboral	SOPORTE	f	t	12	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["tickets", "warranty", "sla"]
 88706a66-8602-4361-a363-00dfb7045318	CLIENTES	Clientes y actores	Clientes, proveedores, empleados y contactos	CORE	t	t	1	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["core"]
-dd274508-76e7-4643-a09b-97bb9fc60342	SERVICIOS	Servicios	Catálogo de servicios y precios	COMERCIAL	f	t	2	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["services"]
 b58612ee-af59-409a-aa8d-7f43b924eede	COTIZACIONES	Cotizaciones	Cotizaciones y solicitudes del portal	COMERCIAL	f	t	3	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["quotations", "portal"]
 74ab6560-a68f-492b-b8ac-92ff3fb59091	ORDENES_TRABAJO	Órdenes de trabajo	Órdenes de trabajo, servicios contratados, checklists y app del técnico	OPERACIONES	f	t	5	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["operations", "work_orders", "contracted_services", "checklists"]
 c0441528-3359-4834-bf39-1b461fca73b8	CRM	CRM	Leads, pipeline, actividades, campañas y puntuación	CRM	f	t	13	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["leads", "opportunities", "activities", "campaigns", "scoring"]
@@ -20643,6 +21304,10 @@ dc319886-833a-4eca-b6df-fd94554cce1f	hour_banks.view	Ver bolsas de horas	Ver las
 a0c50653-71ff-484a-aea7-ab3c2f455d8d	hour_banks.manage	Gestionar bolsas de horas	Editar bolsas de horas, suspenderlas, reactivarlas o cerrarlas.	2026-11-19 15:06:13.469182+00
 52f0907c-bf08-40ef-ac55-82e673657ada	hour_banks.approve	Cerrar periodos de bolsas	Cerrar un periodo: factura el exceso y arrastra el saldo.	2026-11-19 15:06:13.469182+00
 15e449ea-dad6-434d-825a-873025748ab2	hour_banks.export	Exportar bolsas de horas	Exportar la lista de bolsas y sus periodos.	2026-11-19 15:06:13.469182+00
+fe4fc543-bfc8-4940-aadb-a20652353834	rate_cards.view	Ver tarifarios	Ver los tarifarios, sus precios y el simulador.	2026-11-19 17:17:20.382577+00
+42bc2891-f8f5-443a-81d0-79c1307df9e2	rate_cards.create	Crear tarifarios	Crear tarifarios en borrador y editar sus líneas.	2026-11-19 17:17:20.382577+00
+bd3a26ed-6502-4c2f-9ff6-74ee313b8267	rate_cards.manage	Gestionar tarifarios	Activar, versionar y dar de baja tarifarios.	2026-11-19 17:17:20.382577+00
+e28084a4-0d12-4688-acb0-9e491369f287	rate_cards.export	Exportar tarifarios	Exportar la lista de tarifarios y sus líneas.	2026-11-19 17:17:20.382577+00
 \.
 
 
@@ -20662,7 +21327,7 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AG
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 95, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 98, true);
 
 
 --

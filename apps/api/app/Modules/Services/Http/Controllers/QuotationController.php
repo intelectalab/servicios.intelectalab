@@ -141,7 +141,7 @@ class QuotationController extends Controller
                 'COT'
             );
 
-            [$itemsData, $totals] = $this->buildItems($request->items, $tenantId);
+            [$itemsData, $totals] = $this->buildItems($request->items, $tenantId, $request->customer_id, $currency, $exchangeRate !== null ? (float) $exchangeRate : null);
 
             $quotation = Quotation::create([
                 'tenant_id' => $tenantId,
@@ -229,7 +229,7 @@ class QuotationController extends Controller
 
         DB::transaction(function () use ($request, $tenantId, $quotation, $currency, $exchangeRate) {
             $before = ['total' => $quotation->total, 'items' => $quotation->items()->count()];
-            [$itemsData, $totals] = $this->buildItems($request->items, $tenantId);
+            [$itemsData, $totals] = $this->buildItems($request->items, $tenantId, $request->customer_id, $currency, $exchangeRate !== null ? (float) $exchangeRate : null);
 
             $quotation->update([
                 'customer_id' => $request->customer_id,
@@ -383,16 +383,14 @@ class QuotationController extends Controller
         $version = DB::transaction(function () use ($request, $tenantId, $quotation, $exchangeRate) {
             $number = SequentialNumberGenerator::next($tenantId, 'quotations', 'quotation_number', 'COT');
 
-            $items = $quotation->items()->with('service.currentPrice')->get()->map(function (QuotationItem $item) use ($quotation, $exchangeRate) {
+            $items = $quotation->items()->get()->map(function (QuotationItem $item) use ($quotation, $exchangeRate, $tenantId) {
                 $quantity = (float) $item->quantity;
                 $oldGross = $quantity * (float) $item->unit_price;
-                $catalog = $item->service?->currentPrice?->amount;
-                $unitPrice = match (true) {
-                    $catalog === null => (float) $item->unit_price,
-                    $quotation->currency === 'PEN' => (float) $catalog,
-                    $exchangeRate !== null => round((float) $catalog / $exchangeRate, 2),
-                    default => (float) $item->unit_price,
-                };
+                // El precio que corresponde hoy: tarifario del contrato, del cliente, general o catálogo (RN-COM-16).
+                $resolved = $item->service_id
+                    ? \App\Modules\Services\Support\PriceResolver::resolve($tenantId, $item->service_id, $quotation->customer_id, $quotation->currency, $exchangeRate)['unit_price']
+                    : null;
+                $unitPrice = $resolved ?? (float) $item->unit_price;
                 // Se conserva el mismo porcentaje de descuento sobre el precio nuevo.
                 $ratio = $oldGross > 0 ? (float) $item->discount / $oldGross : 0;
 
@@ -406,7 +404,7 @@ class QuotationController extends Controller
                 ];
             })->all();
 
-            [$itemsData, $totals] = $this->buildItems($items, $tenantId);
+            [$itemsData, $totals] = $this->buildItems($items, $tenantId, $quotation->customer_id, $quotation->currency, $exchangeRate);
 
             $version = Quotation::create([
                 'tenant_id' => $tenantId,
@@ -561,13 +559,13 @@ class QuotationController extends Controller
      *
      * @return array{0: \Illuminate\Support\Collection, 1: array<string, float>}
      */
-    private function buildItems(array $items, string $tenantId): array
+    private function buildItems(array $items, string $tenantId, ?string $customerId = null, string $currency = 'PEN', ?float $rate = null): array
     {
         $subtotal = 0;
         $taxTotal = 0;
         $discountTotal = 0;
 
-        $itemsData = collect($items)->map(function ($item) use (&$subtotal, &$taxTotal, &$discountTotal, $tenantId) {
+        $itemsData = collect($items)->map(function ($item) use (&$subtotal, &$taxTotal, &$discountTotal, $tenantId, $customerId, $currency, $rate) {
             $quantity = (float) $item['quantity'];
             $unitPrice = (float) $item['unit_price'];
             $discount = (float) ($item['discount'] ?? 0);
@@ -595,9 +593,22 @@ class QuotationController extends Controller
                 }
             }
 
+            // De dónde salió el precio: si coincide con el que corresponde (tarifario o catálogo), ese
+            // origen; si no, se editó a mano (RN-COM-16, HU-COM-RATES).
+            $priceSource = null;
+            $rateCardId = null;
+            if (! empty($item['service_id'])) {
+                $resolved = \App\Modules\Services\Support\PriceResolver::resolve($tenantId, $item['service_id'], $customerId, $currency, $rate);
+                $matches = $resolved['unit_price'] !== null && abs($resolved['unit_price'] - $unitPrice) < 0.005;
+                $priceSource = $matches ? $resolved['source'] : 'MANUAL';
+                $rateCardId = $matches ? $resolved['rate_card_id'] : null;
+            }
+
             return [
                 'tenant_id' => $tenantId,
                 'service_id' => $item['service_id'] ?? null,
+                'price_source' => $priceSource,
+                'rate_card_id' => $rateCardId,
                 'description' => $item['description'],
                 'quantity' => $quantity,
                 'unit_price' => $unitPrice,

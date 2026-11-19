@@ -48,7 +48,7 @@ export type TicketDetail = Ticket & {
   service: { id: string; code: string; name: string } | null;
   team: string | null;
   creator: string | null;
-  policy: (SlaPolicy & { factor: number; applied_response_minutes: number | null; applied_resolution_minutes: number | null }) | null;
+  policy: (SlaPolicy & { factor: number; applied_response_minutes: number | null; applied_resolution_minutes: number | null; source?: string | null; source_label?: string | null }) | null;
   work_order: { id: string; code: string; status: string; visible: boolean } | null;
   claim: { id: string; number: string; status: WarrantyStatus } | null;
   contracted_services: { id: string; service: string | null; contract: string | null }[];

@@ -521,6 +521,9 @@ class SupportTicketController extends Controller
                 'mode' => $ticket->sla_calendar_mode ?? $policy['mode'],
                 'applied_response_minutes' => $ticket->sla_response_minutes,
                 'applied_resolution_minutes' => $ticket->sla_resolution_minutes,
+                // De dónde salió el SLA: regla del contrato o del servicio, o la política de la empresa.
+                'source' => $ticket->sla_source,
+                'source_label' => $ticket->sla_source ? \App\Modules\Support\Support\SlaResolver::SOURCES[$ticket->sla_source] : null,
             ] : null,
             'work_order' => $order ? ['id' => $order->id, 'code' => $order->code, 'status' => $order->status, 'visible' => WorkOrder::whereKey($order->id)->exists()] : null,
             'claim' => $claim ? ['id' => $claim->id, 'number' => $claim->claim_number, 'status' => $claim->status] : null,
@@ -566,25 +569,29 @@ class SupportTicketController extends Controller
         ])->all();
     }
 
-    /** Vencimientos del SLA desde `$start` para una prioridad, con el factor del contrato. */
+    /**
+     * Vencimientos del SLA desde `$start` para una prioridad: regla del contrato y el servicio,
+     * del contrato, del servicio o la política de la empresa con el factor Premium (RN-SUP-07).
+     * Recalcular vuelve a dejar listos los avisos de riesgo y vencimiento.
+     */
     private function sla(Request $request, SupportTicket $ticket, string $priority, Carbon $start): array
     {
         $tenantId = $request->attributes->get('tenant_id');
         $clock = SlaCalendar::for($tenantId);
-        $policy = SlaCalendar::policies($tenantId)[$priority];
-        $level = $ticket->contract_id ? DB::table('contracts')->where('id', $ticket->contract_id)->value('sla_level') : null;
-        $factor = $clock->factorFor($level);
-        $response = max(1, (int) round($policy->response_minutes * $factor));
-        $resolution = max(1, (int) round($policy->resolution_minutes * $factor));
+        $sla = \App\Modules\Support\Support\SlaResolver::resolve($tenantId, $ticket->contract_id, $ticket->service_id, $priority);
 
         return [
             'sla_started_at' => $start,
-            'sla_calendar_mode' => $policy->calendar_mode,
-            'sla_factor' => $factor,
-            'sla_response_minutes' => $response,
-            'sla_resolution_minutes' => $resolution,
-            'response_due_at' => $clock->add($start, $response, $policy->calendar_mode),
-            'resolution_due_at' => $clock->add($start, $resolution, $policy->calendar_mode),
+            'sla_calendar_mode' => $sla['calendar_mode'],
+            'sla_factor' => $sla['factor'],
+            'sla_response_minutes' => $sla['response_minutes'],
+            'sla_resolution_minutes' => $sla['resolution_minutes'],
+            'response_due_at' => $clock->add($start, $sla['response_minutes'], $sla['calendar_mode']),
+            'resolution_due_at' => $clock->add($start, $sla['resolution_minutes'], $sla['calendar_mode']),
+            'sla_source' => $sla['source'],
+            'sla_rule_id' => $sla['rule_id'],
+            'sla_risk_notified_at' => null,
+            'sla_breached_notified_at' => null,
         ];
     }
 

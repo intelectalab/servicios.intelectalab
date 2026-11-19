@@ -25,9 +25,17 @@ type Line = {
   quantity: number;
   unit_price: number;
   discount_pct: number;
+  /** De dónde salió el precio al agregar la línea (tarifario o catálogo). */
+  source?: string | null;
 };
 
 type Currency = "PEN" | "USD";
+
+/** Etiqueta de los precios que salieron de un tarifario (el catálogo y los editados no la llevan). */
+const PRICE_SOURCES: Record<string, string> = { CONTRACT: "Tarifario del contrato", CUSTOMER: "Tarifario del cliente", GENERAL: "Tarifario general" };
+
+/** Precio que corresponde a un servicio para el cliente: tarifario del contrato, del cliente, general o catálogo. */
+type Resolved = { source: string; source_label: string; rate_card_code: string | null; unit_price: number | null; min_quantity: number | null };
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
@@ -118,6 +126,7 @@ export default function QuotationEditor() {
                 quantity: Number(item.quantity),
                 unit_price: Number(item.unit_price),
                 discount_pct: gross > 0 ? round2((Number(item.discount) / gross) * 100) : 0,
+                source: item.price_source && PRICE_SOURCES[item.price_source] ? PRICE_SOURCES[item.price_source] : null,
               };
             }),
           );
@@ -161,12 +170,22 @@ export default function QuotationEditor() {
     return () => { cancelled = true; };
   }, [id, reload]);
 
-  function addLine() {
+  async function addLine() {
     const service = services.find((item) => item.id === serviceToAdd);
     if (!service?.current_price) {
       toast("Selecciona un servicio", "warning");
       return;
     }
+    // El precio sale del tarifario que corresponde al cliente; si no hay, del catálogo.
+    let resolved: Resolved | null = null;
+    try {
+      const params = new URLSearchParams({ service_id: service.id, currency });
+      if (customerId) params.set("customer_id", customerId);
+      resolved = await apiFetch<Resolved>(`/v1/price-resolve?${params}`);
+    } catch {
+      resolved = null;
+    }
+    const tariff = resolved && resolved.source !== "CATALOG" && resolved.unit_price !== null ? resolved : null;
     setLines((current) => [
       ...current,
       {
@@ -175,10 +194,11 @@ export default function QuotationEditor() {
         name: service.name,
         unit: service.unit,
         frequency: service.recurrence?.frequency ?? null,
-        quantity: 1,
-        // Snapshot: se copia el precio vigente al agregar la línea, en la moneda de la cotización.
-        unit_price: inCurrency(Number(service.current_price!.amount), currency, rate),
+        quantity: tariff?.min_quantity ?? 1,
+        // Snapshot: se copia el precio del tarifario (o el vigente del catálogo) al agregar la línea, en la moneda de la cotización.
+        unit_price: tariff ? Number(tariff.unit_price) : inCurrency(Number(service.current_price!.amount), currency, rate),
         discount_pct: 0,
+        source: tariff ? `${tariff.source_label}${tariff.rate_card_code ? ` ${tariff.rate_card_code}` : ""}` : null,
       },
     ]);
     setServiceToAdd("");
@@ -386,7 +406,9 @@ export default function QuotationEditor() {
                             <strong className="font-semibold">{line.name}</strong>
                             <small className="app-muted block text-xs">
                               {[line.unit, line.frequency && `recurrente ${FREQUENCIES[line.frequency]}`].filter(Boolean).join(" · ")}
-                              {catalog && (
+                              {line.source ? (
+                                <span className="text-[color:var(--p-brand-text)]">{line.unit || line.frequency ? " · " : ""}{line.source}</span>
+                              ) : catalog && (
                                 <span className={priceMoved ? "text-[color:var(--p-warning-text)]" : ""}>
                                   {line.unit || line.frequency ? " · " : ""}precio vigente hoy {money(catalog.amount)}
                                 </span>

@@ -148,10 +148,14 @@ export interface Receivable {
   days_overdue: number;
   bucket: AgingBucket | null;
   withholding: { type: WithholdingType; amount: number; status: WithholdingStatus } | null;
+  /** Promesa de pago: hasta esa fecha no recibe cobranza; `broken` si pasó y sigue con saldo. */
+  promise: { date: string; note: string; broken: boolean; by: string | null; at: string | null } | null;
 }
 
 export interface ReceivableDetail extends Receivable {
   movements: ReceivableMovement[];
+  /** Cobranza automática que recibió la cuenta. */
+  collection: { date: string; rule: string; action: string; status: "SENT" | "SKIPPED" | "FAILED"; status_label: string; detail: string | null }[];
 }
 
 export interface ReceivableSummary {

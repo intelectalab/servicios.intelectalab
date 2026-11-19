@@ -174,8 +174,8 @@ export function TriageModal({
           <PickSelect className={INPUT} ariaLabel="Categoría" value={category} onChange={(value) => setCategory(value as TicketCategory)} options={CATEGORY_OPTIONS} />
         </Field>
         <p className="app-muted text-[12.5px]">
-          {premium ? "Contrato Premium: los tiempos se reducen. " : "Con contrato Premium los tiempos se reducen a la mitad. "}
-          P1 dispara el escalamiento a Gerencia (el aviso llegará con Notificaciones).
+          Si el contrato o el servicio tienen una regla en SLA por contrato, se usa esa; si no, la política de la empresa
+          {premium ? " con la reducción del contrato Premium." : " (con contrato Premium, los tiempos se reducen)."}
         </p>
       </div>
     </Modal>

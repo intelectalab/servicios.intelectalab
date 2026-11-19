@@ -53,7 +53,7 @@ class SupportTicket extends Model
         'opened_at', 'triaged_at', 'resolved_at', 'closed_at',
         'sla_started_at', 'sla_calendar_mode', 'sla_factor', 'sla_response_minutes', 'sla_resolution_minutes',
         'response_due_at', 'resolution_due_at', 'first_response_at', 'paused_at', 'paused_seconds',
-        'resolution', 'reopen_reason', 'work_order_id',
+        'resolution', 'reopen_reason', 'work_order_id', 'sla_source', 'sla_rule_id', 'sla_risk_notified_at', 'sla_breached_notified_at',
     ];
 
     protected $casts = [

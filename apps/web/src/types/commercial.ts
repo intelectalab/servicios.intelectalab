@@ -65,6 +65,8 @@ export interface QuotationItem {
   service?: Service | null;
   /** Versión del precio del catálogo con la que se cotizó la línea; solo en el detalle. */
   price_version?: number | null;
+  /** De dónde salió el precio: tarifario del contrato, del cliente, general, catálogo o editado. */
+  price_source?: "CONTRACT" | "CUSTOMER" | "GENERAL" | "CATALOG" | "MANUAL" | null;
 }
 
 export interface QuotationApproval {
@@ -184,6 +186,8 @@ export interface RecurringInstance {
 
 export interface Contract {
   id: string;
+  /** Tarifario del contrato: sus precios mandan para este cliente (RN-COM-16). */
+  rate_card?: { id: string; code: string; name: string; status: string; currency: string } | null;
   customer_id: string;
   quotation_id: string | null;
   contract_number: string;

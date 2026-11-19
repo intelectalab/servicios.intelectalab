@@ -35,3 +35,10 @@ Illuminate\Support\Facades\Schedule::command('hour-banks:run')->dailyAt('00:20')
 // y se reintenta a las 13:00 por si aún no estaba (no pisa lo que ya se guardó ese día).
 Illuminate\Support\Facades\Schedule::command('exchange-rates:sunat')->dailyAt('09:00')->timezone('America/Lima');
 Illuminate\Support\Facades\Schedule::command('exchange-rates:sunat')->dailyAt('13:00')->timezone('America/Lima');
+
+// Cobranza automática (P-FIN-08): cada mañana aplica la escalera de reglas a las cuentas por cobrar
+// con saldo; cada regla, una sola vez por cuenta (RN-FIN-17).
+Illuminate\Support\Facades\Schedule::command('collections:run')->dailyAt('08:00')->timezone('America/Lima');
+
+// SLA de tickets (HU-JOB-SLA): cada minuto avisa una sola vez los que entran en riesgo y los que vencen.
+Illuminate\Support\Facades\Schedule::command('sla:watch')->everyMinute()->withoutOverlapping(10);

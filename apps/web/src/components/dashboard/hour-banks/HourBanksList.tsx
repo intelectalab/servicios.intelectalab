@@ -249,7 +249,7 @@ export default function HourBanksList() {
             selection={selection}
             onRowClick={(b) => router.push(`/hour-banks/${b.id}`)}
             loading={loading && !data}
-            empty={search || status || columnFilters.param ? "No hay registros con estos filtros." : "Aún no hay bolsas de horas."}
+            empty={search || status || columnFilters.param !== "[]" ? "No hay registros con estos filtros." : "Aún no hay bolsas de horas."}
           />
           {data && (
             <Pager

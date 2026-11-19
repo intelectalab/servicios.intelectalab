@@ -22,6 +22,7 @@ class Contract extends Model
         'tenant_id',
         'customer_id',
         'quotation_id',
+        'rate_card_id',
         'contract_number',
         'status',
         'currency',

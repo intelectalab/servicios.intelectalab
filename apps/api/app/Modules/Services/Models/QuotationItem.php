@@ -17,6 +17,8 @@ class QuotationItem extends Model
         'tenant_id',
         'quotation_id',
         'service_id',
+        'price_source',
+        'rate_card_id',
         'description',
         'quantity',
         'unit_price',

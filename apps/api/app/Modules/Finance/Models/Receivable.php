@@ -42,11 +42,11 @@ class Receivable extends Model
 
     protected $fillable = [
         'tenant_id', 'customer_id', 'invoice_id', 'original_amount', 'balance_amount', 'currency', 'due_date', 'status',
-        'owner_user_id', 'branch_id',
+        'owner_user_id', 'branch_id', 'promise_date', 'promise_note', 'promise_by', 'promise_at',
     ];
 
     protected $casts = [
-        'original_amount' => 'decimal:4', 'balance_amount' => 'decimal:4', 'due_date' => 'date',
+        'original_amount' => 'decimal:4', 'balance_amount' => 'decimal:4', 'due_date' => 'date', 'promise_date' => 'date', 'promise_at' => 'datetime',
     ];
 
     protected static function boot()

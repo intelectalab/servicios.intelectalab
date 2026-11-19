@@ -218,6 +218,7 @@ export default function TicketDetail() {
                         `${policy.priority} ${policy.label} · respuesta ${minutesText(appliedResponse)} · resolución ${minutesText(appliedResolution)}${premium ? " (contrato Premium)" : ""}`,
                       ],
                       ["Cálculo", SLA_MODES[policy.mode] ?? policy.mode],
+                      policy.source_label ? ["Origen", policy.source_label] : null,
                       [
                         "Respuesta vence",
                         `${ticket.sla.response_due_at ? dateTime(ticket.sla.response_due_at) : "—"}${ticket.sla.first_response_at ? ` · respondido ${dateTime(ticket.sla.first_response_at)}` : ""}`,

@@ -42,6 +42,11 @@ class ReceivableController extends Controller
             ->selectRaw(collect(self::WITHHOLDING)->map(fn (string $sql, string $as) => "{$sql} AS {$as}")->implode(', '))
             ->when(isset(Receivable::STATES[$status]), fn ($q) => $q->where('receivables.status', $status))
             ->when($status === 'OVERDUE', fn ($q) => $this->overdue($q))
+            // Con promesa de pago vigente o incumplida (pasó la fecha y sigue con saldo).
+            ->when($status === 'PROMISE', fn ($q) => $q->whereIn('receivables.status', Receivable::OPEN)->whereNotNull('receivables.promise_date')
+                ->whereRaw("receivables.promise_date >= (now() AT TIME ZONE 'America/Lima')::date"))
+            ->when($status === 'BROKEN_PROMISE', fn ($q) => $q->whereIn('receivables.status', Receivable::OPEN)->whereNotNull('receivables.promise_date')
+                ->whereRaw("receivables.promise_date < (now() AT TIME ZONE 'America/Lima')::date"))
             ->when($bucket, function ($q) use ($bucket) {
                 // La antigüedad es de las cuentas con saldo.
                 [, $from, $to] = $bucket;
@@ -132,6 +137,12 @@ class ReceivableController extends Controller
 
         return response()->json([
             ...$this->row($receivable),
+            // Cobranza automática que recibió esta cuenta.
+            'collection' => \Illuminate\Support\Facades\DB::table('collection_runs')->join('collection_rules as rule', 'rule.id', '=', 'collection_runs.rule_id')
+                ->where('collection_runs.receivable_id', $receivable->id)->orderByDesc('collection_runs.created_at')
+                ->get(['collection_runs.run_date', 'collection_runs.status', 'collection_runs.action', 'collection_runs.detail', 'rule.name'])
+                ->map(fn ($r) => ['date' => $r->run_date, 'rule' => $r->name, 'action' => \App\Modules\Finance\Support\Collections::ACTIONS[$r->action],
+                    'status' => $r->status, 'status_label' => \App\Modules\Finance\Support\Collections::STATUSES[$r->status], 'detail' => $r->detail])->values(),
             'movements' => $receivable->movements->map(fn (ReceivableMovement $movement) => [
                 'id' => $movement->id, 'movement_type' => $movement->movement_type, 'amount' => (float) $movement->amount,
                 'reference' => $movement->reference, 'at' => $movement->created_at?->toIso8601String(),
@@ -163,6 +174,13 @@ class ReceivableController extends Controller
             'overdue' => $overdue,
             'days_overdue' => $overdue ? $days : 0,
             'bucket' => $open ? Receivable::bucketOf($days) : null,
+            // Promesa de pago: hasta esa fecha la cuenta no recibe cobranza; pasada, queda como incumplida.
+            'promise' => $receivable->promise_date ? [
+                'date' => $receivable->promise_date->toDateString(), 'note' => $receivable->promise_note,
+                'broken' => $open && $receivable->promise_date->toDateString() < \App\Services\LocalTime::today()->toDateString(),
+                'by' => $receivable->promise_by ? \Illuminate\Support\Facades\DB::table('users')->where('id', $receivable->promise_by)->value('name') : null,
+                'at' => $receivable->promise_at?->toIso8601String(),
+            ] : null,
             'withholding' => $receivable->withholding_type ? [
                 'type' => $receivable->withholding_type, 'amount' => (float) $receivable->withholding_amount, 'status' => $receivable->withholding_status,
             ] : null,

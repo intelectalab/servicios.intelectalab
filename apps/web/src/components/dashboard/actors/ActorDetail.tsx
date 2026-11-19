@@ -11,6 +11,8 @@ import { CONTRACT_STATES } from "@/lib/contracts";
 import { LEAD_STATES, OPPORTUNITY_STATES } from "@/lib/crm";
 import { WORK_ORDER_STATES } from "@/lib/operations";
 import { TICKET_STATES } from "@/lib/support";
+import { downloadStatementPdf } from "@/lib/statement-pdf";
+import type { PortalStatement } from "@/lib/portal";
 import { ACTOR_ENTITY, ACTOR_STATES, ROLE_LABELS, ROLE_TONES, kindLabel, phoneText, rolesText } from "@/lib/actors";
 import {
   Badge, Btn, Card, Chip, DataTable, Kv, LinkBtn, LoadError, Modal, Notice, PageHead, Screen, StateTrack, Tabs, Timeline, useDenied, useToasts,
@@ -255,6 +257,15 @@ export default function ActorDetail() {
 
   const isOrg = actor.kind === "ORGANIZATION";
   const isCustomer = actor.roles.includes("CUSTOMER");
+
+  /** Estado de cuenta del cliente: el mismo PDF que ve en su portal, con las cuentas que la persona alcanza. */
+  async function statementPdf(customerId: string) {
+    try {
+      await downloadStatementPdf(await apiFetch<PortalStatement>(`/v1/receivables/statement?customer_id=${customerId}`));
+    } catch {
+      toast("No se pudo generar el estado de cuenta.", "danger");
+    }
+  }
   const visited = actor.history.flatMap((entry) => (entry.metadata.to ? [entry.metadata.to] : [])).concat("ACTIVE");
 
   const tabs: [string, string, number | null][] = [
@@ -280,9 +291,8 @@ export default function ActorDetail() {
               <Settings size={16} />
               <span>Editar</span>
             </Btn>
-            {isCustomer && (
-              // Aún sin función: depende de Finanzas (cuentas por cobrar).
-              <Btn variant="ghost" onClick={() => toast("El estado de cuenta aún no está disponible.", "warning")}>
+            {isCustomer && actor.customer_id && (
+              <Btn variant="ghost" permission="receivables.view" onClick={() => statementPdf(actor.customer_id as string)}>
                 <FileText size={16} />
                 <span>Estado de cuenta</span>
               </Btn>

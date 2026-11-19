@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { Download, Link2, Wallet } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { excelTone, money, shortDate, stateOf } from "@/lib/commercial";
-import { downloadDocumentPdf, pdfAmount, pdfMoney } from "@/lib/document-pdf";
 import { INVOICE_STATES, PAYMENT_STATES, downloadInvoicePdf, downloadPaymentPdf, methodLabel, typeLabel } from "@/lib/finance";
 import { fileSize } from "@/lib/operations";
+import { downloadStatementPdf } from "@/lib/statement-pdf";
 import { downloadContractPdf } from "@/lib/contracts";
 import type { Contract } from "@/types/commercial";
 import type { ExportColumn } from "@/lib/export-table";
@@ -186,26 +186,7 @@ export function PortalInvoices() {
   /** Estado de cuenta en PDF, con la composición de los demás documentos. */
   async function statementPdf() {
     try {
-      const statement = await apiFetch<PortalStatement>("/v1/portal/statement");
-      await downloadDocumentPdf({
-        file: `Estado_de_cuenta_${statement.date}`,
-        title: "ESTADO DE CUENTA",
-        number: shortDate(statement.date),
-        left: [["Cliente", statement.customer_name]],
-        right: [["Fecha", shortDate(statement.date)]],
-        head: ["#", "Comprobante", "Emisión", "Vence", "Importe", "Saldo"],
-        rows: statement.rows.map((row, index) => [
-          String(index + 1), `${typeLabel(row.invoice_type)} ${row.invoice_number ?? ""}`.trim(), shortDate(row.issue_date),
-          `${shortDate(row.due_date)}${row.overdue ? " (vencido)" : ""}`, pdfAmount(row.original_amount), pdfAmount(row.balance_amount),
-        ]),
-        numCols: [4, 5],
-        totals: statement.totals.flatMap((total) => [
-          [`Facturado (${total.currency})`, pdfMoney(total.original, total.currency)] as [string, string],
-          [`Saldo pendiente (${total.currency})`, pdfMoney(total.balance, total.currency), true] as [string, string, boolean],
-        ]),
-        notes: [["Aviso", "Saldo al día de emisión de este documento. Los pagos en tránsito pueden no figurar todavía."]],
-        signatures: () => [],
-      });
+      await downloadStatementPdf(await apiFetch<PortalStatement>("/v1/portal/statement"));
     } catch {
       toast("No se pudo generar el estado de cuenta.", "danger");
     }

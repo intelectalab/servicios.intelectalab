@@ -2,15 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Send, Wallet } from "lucide-react";
+import { HandCoins, Send, Wallet } from "lucide-react";
 import { ApiError, apiFetch, apiFetchLater } from "@/lib/api";
 import { customerName, excelTone, money, shortDate, stateOf } from "@/lib/commercial";
-import { dateTime } from "@/lib/crm";
+import { dateTime, firstError } from "@/lib/crm";
 import { AGING, MOVEMENT_LABELS, RECEIVABLE_STATES, WITHHOLDING_STATES, bucketLabel } from "@/lib/finance";
 import { useAccess } from "@/lib/access-context";
 import { exportCsv, exportXlsx, recordExport, fetchAllPages, type ExportColumn } from "@/lib/export-table";
 import {
-  Badge, Btn, Card, Chip, DataTable, ExportButtons, FilterSelect, Filters, Kv, LoadError, Modal, Notice, PAGE_SIZES, PageHead, Pager, Screen,
+  Badge, Btn, Card, Chip, DataTable, ExportButtons, Field, FilterSelect, Filters, INPUT, Kv, LoadError, Modal, Notice, PAGE_SIZES, PageHead, Pager, Screen,
   SearchInput, SelectionBar, useRowSelection, useToasts, type Column,
   applySort, type SortState,
 } from "@/components/ui/proto";
@@ -25,7 +25,10 @@ const LINK = "text-[color:var(--p-brand-text)] hover:underline";
 const receivableKey = (receivable: Receivable) => receivable.id;
 
 // "Vencida" no es un estado: se calcula por la fecha. El filtro la ofrece junto a los estados, como el prototipo.
-const STATE_FILTER: [string, string][] = [["OPEN", "Pendiente"], ["PARTIAL", "Parcial"], ["OVERDUE", "Vencida"], ["PAID", "Pagada"], ["CANCELLED", "Anulada"]];
+const STATE_FILTER: [string, string][] = [
+  ["OPEN", "Pendiente"], ["PARTIAL", "Parcial"], ["OVERDUE", "Vencida"], ["PAID", "Pagada"], ["CANCELLED", "Anulada"],
+  ["PROMISE", "Con promesa de pago"], ["BROKEN_PROMISE", "Promesa incumplida"],
+];
 
 // Color de cada tramo: al día, recién vencido y vencido de más tiempo.
 const BAR_TONES = ["bg-[var(--p-success)]", "bg-[var(--p-warning-text)]", "bg-[var(--p-danger-text)]", "bg-[var(--p-danger-text)]", "bg-[var(--p-danger-text)]"];
@@ -66,6 +69,7 @@ export default function Receivables() {
   const { can } = useAccess();
   const { toast, toasts } = useToasts();
   const [exporting, setExporting] = useState(false);
+  const [reminding, setReminding] = useState(false);
 
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -170,6 +174,9 @@ export default function Receivables() {
         <span className="inline-flex flex-wrap items-center gap-1">
           <Badge tone={stateOf(RECEIVABLE_STATES, receivable.status)[1]}>{stateOf(RECEIVABLE_STATES, receivable.status)[0]}</Badge>
           {receivable.overdue && <Chip tone="danger">Vencida</Chip>}
+          {receivable.promise && (receivable.promise.broken
+            ? <Chip tone="warning">Promesa incumplida</Chip>
+            : <Chip tone="accent">Promesa al {shortDate(receivable.promise.date)}</Chip>)}
         </span>
       ),
     },
@@ -192,6 +199,22 @@ export default function Receivables() {
     }
   }
 
+  async function remind() {
+    setReminding(true);
+    try {
+      const result = await apiFetch<{ receivables: number; sent: number; skipped: number; failed: number; rules?: number }>("/v1/collection-rules/run", { method: "POST" });
+      if (!result.receivables) toast("No hay recordatorios pendientes: cada regla ya se aplicó o ninguna cuenta la alcanza.", "warning", "Las reglas están en Finanzas → Cobranza automática.");
+      else toast(`${result.sent} ${result.sent === 1 ? "envío" : "envíos"} a ${result.receivables} ${result.receivables === 1 ? "cuenta" : "cuentas"}`,
+        result.failed ? "warning" : "success",
+        [result.skipped ? `${result.skipped} omitidos` : null, result.failed ? `${result.failed} fallidos (se reintentan mañana)` : null].filter(Boolean).join(" · ") || "Revisa la bitácora en Cobranza automática.");
+      setReload((n) => n + 1);
+    } catch (err) {
+      toast(firstError(err, "No se pudieron enviar los recordatorios."), "danger");
+    } finally {
+      setReminding(false);
+    }
+  }
+
   const highest = Math.max(1, ...(summary?.aging.map((item) => item.amount) ?? []));
 
   return (
@@ -200,10 +223,10 @@ export default function Receivables() {
         title="Cuentas por cobrar"
         actions={
           <>
-            {/* Aún sin función: depende de Notificaciones. */}
-            <Btn variant="secondary" onClick={() => toast("Los recordatorios de cobranza aún no están disponibles: llegarán con Notificaciones.", "warning")} permission="receivables.manage">
+            {/* Corre ahora las reglas de Cobranza automática (cada regla, una vez por cuenta). */}
+            <Btn variant="secondary" onClick={remind} disabled={reminding} permission="receivables.manage">
               <Send size={16} />
-              <span>Enviar recordatorios de cobranza</span>
+              <span>{reminding ? "Enviando…" : "Enviar recordatorios de cobranza"}</span>
             </Btn>
             <Btn onClick={() => setPaying(true)} permission="payments.create">
               <Wallet size={16} />
@@ -308,7 +331,7 @@ export default function Receivables() {
         </Card>
       )}
 
-      {openId && <ReceivableModal id={openId} version={reload} seesInvoices={seesInvoices} onClose={() => setOpenId(null)} />}
+      {openId && <ReceivableModal id={openId} version={reload} seesInvoices={seesInvoices} onClose={() => { setOpenId(null); setReload((n) => n + 1); }} />}
       {paying && (
         <PaymentFormModal
           onClose={() => setPaying(false)}
@@ -383,6 +406,21 @@ export function ReceivableModal({ id, version, seesInvoices, onClose }: { id: st
               ["Estado", <Badge key="status" tone={stateOf(RECEIVABLE_STATES, receivable.status)[1]}>{stateOf(RECEIVABLE_STATES, receivable.status)[0]}</Badge>],
             ]}
           />
+          <PromiseBox receivable={receivable} onSaved={setReceivable} />
+          {receivable.collection.length > 0 && (
+            <section>
+              <h4 className="mb-1 text-[15px] font-semibold">Cobranza automática</h4>
+              <ul className="grid">
+                {receivable.collection.map((run, index) => (
+                  <li key={`${run.date}-${index}`} className="flex flex-wrap items-baseline gap-x-2 border-b border-[color:var(--app-border)] py-1.5 last:border-b-0">
+                    <span className="min-w-0 flex-1">{run.rule} · {run.action}</span>
+                    <Badge tone={run.status === "SENT" ? "success" : run.status === "FAILED" ? "danger" : "neutral"}>{run.status_label}</Badge>
+                    <small className="app-muted w-full text-xs">{shortDate(run.date)}{run.detail ? ` · ${run.detail}` : ""}</small>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section>
             <h4 className="mb-1 text-[15px] font-semibold">Movimientos</h4>
             <ul className="grid">
@@ -398,5 +436,78 @@ export function ReceivableModal({ id, version, seesInvoices, onClose }: { id: st
         </div>
       )}
     </Modal>
+  );
+}
+
+/** Registrar o retirar la promesa de pago de una cuenta: hasta esa fecha no recibe cobranza. */
+function PromiseBox({ receivable, onSaved }: { receivable: ReceivableDetail; onSaved: (next: ReceivableDetail) => void }) {
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+  const [editing, setEditing] = useState(false);
+  const [date, setDate] = useState("");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const open = receivable.status === "OPEN" || receivable.status === "PARTIAL";
+  const promise = receivable.promise;
+
+  async function send(method: "POST" | "DELETE") {
+    if (method === "POST" && (!date || !note.trim())) {
+      setError(!date ? "Indica la fecha prometida." : "Anota quién lo prometió y cómo.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      onSaved(await apiFetch<ReceivableDetail>(`/v1/receivables/${receivable.id}/promise`, {
+        method, body: method === "POST" ? JSON.stringify({ promise_date: date, note: note.trim() }) : undefined,
+      }));
+      setEditing(false);
+    } catch (err) {
+      setError(firstError(err, "No se pudo guardar la promesa de pago."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open && !promise) return null;
+
+  return (
+    <section>
+      <h4 className="mb-1 text-[15px] font-semibold">Promesa de pago</h4>
+      {promise && !editing ? (
+        <div className="grid gap-1.5">
+          <p className="text-[13px]">
+            {promise.broken ? <Chip tone="warning">Incumplida</Chip> : <Chip tone="accent">Vigente</Chip>}{" "}
+            Pagará el <strong className="font-semibold">{shortDate(promise.date)}</strong>: {promise.note}
+          </p>
+          <small className="app-muted text-xs">{promise.by ?? "—"}{promise.at ? ` · ${dateTime(promise.at)}` : ""}{promise.broken ? "" : " · hasta esa fecha no recibe cobranza automática"}</small>
+          {open && (
+            <div className="flex flex-wrap gap-1.5">
+              <Btn size="sm" variant="ghost" permission="receivables.manage" onClick={() => { setDate(promise.date); setNote(promise.note); setEditing(true); }}>Cambiar</Btn>
+              <Btn size="sm" variant="danger-ghost" permission="receivables.manage" disabled={busy} onClick={() => send("DELETE")}>Retirar</Btn>
+            </div>
+          )}
+        </div>
+      ) : editing ? (
+        <div className="grid gap-2.5 sm:grid-cols-[160px_minmax(0,1fr)]">
+          <Field label="Pagará el" required>
+            <input className={INPUT} type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+          <Field label="Quién lo prometió y cómo" required error={error}>
+            <input className={INPUT} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Llamada con Rosa Pérez: paga el viernes" />
+          </Field>
+          <div className="flex flex-wrap gap-1.5 sm:col-span-2">
+            <Btn size="sm" permission="receivables.manage" disabled={busy} onClick={() => send("POST")}>Guardar promesa</Btn>
+            <Btn size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancelar</Btn>
+          </div>
+        </div>
+      ) : (
+        <Btn size="sm" variant="secondary" permission="receivables.manage" onClick={() => { setDate(""); setNote(""); setError(""); setEditing(true); }}>
+          <HandCoins size={14} />
+          <span>Registrar promesa de pago</span>
+        </Btn>
+      )}
+      {error && !editing && <small className="block text-xs text-[color:var(--p-danger-text)]">{error}</small>}
+    </section>
   );
 }

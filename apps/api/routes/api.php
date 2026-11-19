@@ -561,6 +561,44 @@ Route::prefix('v1')->group(function () {
             Route::post('/projects/{project}/changes/{change}/apply', [$sm, 'applyChange']);
         });
 
+        // Tarifarios (P-COM-09): precios por servicio, generales o de un cliente, y el simulador.
+        $rc = \App\Modules\Services\Http\Controllers\RateCardController::class;
+        Route::middleware('permission:rate_cards.view')->group(function () use ($rc) {
+            Route::get('/rate-cards', [$rc, 'index']);
+            Route::get('/rate-cards/options', [$rc, 'options']);
+            // Antes de /rate-cards/{card}: si no, "resolve" se tomaría por un tarifario.
+            Route::get('/rate-cards/resolve', [$rc, 'resolve']);
+            Route::get('/rate-cards/{card}', [$rc, 'show']);
+        });
+        Route::middleware('permission:rate_cards.create')->group(function () use ($rc) {
+            Route::post('/rate-cards', [$rc, 'store']);
+            Route::put('/rate-cards/{card}', [$rc, 'update']);
+            Route::put('/rate-cards/{card}/lines', [$rc, 'saveLine']);
+            Route::delete('/rate-cards/{card}/lines/{line}', [$rc, 'removeLine']);
+        });
+        Route::middleware('permission:rate_cards.manage')->group(function () use ($rc) {
+            Route::post('/rate-cards/{card}/activate', [$rc, 'activate']);
+            Route::post('/rate-cards/{card}/expire', [$rc, 'expire']);
+            Route::post('/rate-cards/{card}/version', [$rc, 'version']);
+        });
+        // Precio que corresponde a un servicio para el cliente (lo usa el editor de cotizaciones).
+        Route::middleware('permission:quotations.view')->get('/price-resolve', [$rc, 'resolve']);
+
+        // SLA por contrato y por servicio (P-SUP-03) y su reporte de cumplimiento.
+        $sr = \App\Modules\Support\Http\Controllers\SlaRuleController::class;
+        Route::middleware('permission:sla.view')->group(function () use ($sr) {
+            Route::get('/sla-rules', [$sr, 'index']);
+            Route::get('/sla-rules/resolve', [$sr, 'resolve']);
+            Route::get('/sla-compliance', [$sr, 'compliance']);
+        });
+        Route::middleware('permission:sla.manage')->group(function () use ($sr) {
+            Route::post('/sla-rules', [$sr, 'store']);
+            Route::put('/sla-rules/{slaRule}', [$sr, 'update']);
+        });
+
+        // Flujo de caja proyectado (P-TRE-02): 13 semanas, solo consulta.
+        Route::middleware('permission:treasury.view')->get('/cash-flow', [\App\Modules\Finance\Http\Controllers\CashFlowController::class, 'index']);
+
         // Agenda
         Route::middleware('permission:agenda.view')->group(function () {
             Route::get('/agenda', [AgendaController::class, 'index']);
@@ -670,6 +708,21 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:billing.approve')->post('/invoices/{invoice}/void', [InvoiceController::class, 'void']);
 
         // Cuentas por cobrar
+        // Cobranza automática, promesa de pago y estado de cuenta.
+        $col = \App\Modules\Finance\Http\Controllers\CollectionController::class;
+        Route::middleware('permission:receivables.view')->group(function () use ($col) {
+            Route::get('/collection-rules', [$col, 'index']);
+            Route::get('/collection-runs', [$col, 'runs']);
+            Route::get('/receivables/statement', [$col, 'statement']);
+        });
+        Route::middleware('permission:receivables.manage')->group(function () use ($col) {
+            Route::post('/collection-rules', [$col, 'store']);
+            Route::post('/collection-rules/suggested', [$col, 'suggested']);
+            Route::post('/collection-rules/run', [$col, 'run']);
+            Route::put('/collection-rules/{collectionRule}', [$col, 'update']);
+            Route::post('/receivables/{receivable}/promise', [$col, 'promise']);
+            Route::delete('/receivables/{receivable}/promise', [$col, 'clearPromise']);
+        });
         Route::middleware('permission:receivables.view')->group(function () {
             Route::get('/receivables', [ReceivableController::class, 'index']);
             Route::get('/receivables/summary', [ReceivableController::class, 'summary']);

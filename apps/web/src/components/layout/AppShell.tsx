@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BellRing,
+  Tags,
   Bell, BookOpen, CalendarOff, FileSpreadsheet, RefreshCw, Users, UsersRound, BriefcaseBusiness, Calendar, CalendarClock, CalendarDays, ChartColumn, ChartLine, ChartPie,
   Clock, Coins, Contact, Crosshair, Eye, FileSignature, FileText, Filter, Folder, Globe, HandCoins, Home, Hourglass, Key,
   KeyRound, Landmark, Layers, LifeBuoy, ListChecks, ListTree, Lock, Package, Plug, Receipt, ReceiptText, Repeat,
@@ -41,6 +43,7 @@ const MENU_ITEMS: MenuItem[] = [
   // en el repo, pero no salen en el menú y sus rutas llevan a Clientes y actores (proxy.ts).
   { href: "/actors", label: "Clientes y actores", module: "CLIENTES", requiredPermission: "core.view", icon: Contact, superModule: "Comercial" },
   { href: "/services", label: "Catálogo de servicios", module: "SERVICIOS", requiredPermission: "services.view", icon: BriefcaseBusiness, superModule: "Comercial" },
+  { href: "/rate-cards", label: "Tarifarios", module: "SERVICIOS", requiredPermission: "rate_cards.view", icon: Tags, superModule: "Comercial" },
   { href: "/quotations", label: "Cotizaciones", module: "COTIZACIONES", requiredPermission: "quotations.view", icon: FileText, superModule: "Comercial" },
   { href: "/contracts", label: "Contratos", module: "CONTRATOS", requiredPermission: "contracts.view", icon: FileSignature, superModule: "Comercial" },
   { href: "/hour-banks", label: "Bolsas de horas", module: "CONTRATOS", requiredPermission: "hour_banks.view", icon: Hourglass, superModule: "Comercial" },
@@ -59,9 +62,11 @@ const MENU_ITEMS: MenuItem[] = [
   { href: "/billable-events", label: "Por facturar", module: "FINANZAS", requiredPermission: "billing.view", icon: Zap, superModule: "Finanzas" },
   { href: "/invoices", label: "Comprobantes", module: "FINANZAS", requiredPermission: "billing.view", icon: Receipt, superModule: "Finanzas" },
   { href: "/receivables", label: "Cuentas por cobrar", module: "FINANZAS", requiredPermission: "receivables.view", icon: Coins, superModule: "Finanzas" },
+  { href: "/collections", label: "Cobranza automática", module: "FINANZAS", requiredPermission: "receivables.view", icon: BellRing, superModule: "Finanzas" },
   { href: "/payments", label: "Cobros", module: "FINANZAS", requiredPermission: "payments.view", icon: Wallet, superModule: "Finanzas" },
   { href: "/recurring", label: "Recurrencia", module: "FINANZAS", requiredPermission: "recurring.view", icon: Repeat, superModule: "Finanzas" },
   { href: "/banks", label: "Bancos y caja", module: "FINANZAS", requiredPermission: "treasury.view", icon: Landmark, superModule: "Finanzas" },
+  { href: "/cash-flow", label: "Flujo de caja", module: "FINANZAS", requiredPermission: "treasury.view", icon: ChartLine, superModule: "Finanzas" },
   { href: "/fiscal", label: "Facturación electrónica", module: "FINANZAS", requiredPermission: "fiscal.view", icon: ShieldCheck, superModule: "Finanzas" },
   { href: "/exchange-rates", label: "Monedas y tipo de cambio", module: "FINANZAS", requiredPermission: "fiscal.view", icon: TrendingUp, superModule: "Finanzas" },
 
@@ -76,6 +81,7 @@ const MENU_ITEMS: MenuItem[] = [
   { href: "/chart-of-accounts", label: "Plan de cuentas y periodos", module: "CONTABILIDAD", requiredPermission: "accounting.view", icon: ListTree, superModule: "Contabilidad" },
 
   { href: "/tickets", label: "Tickets y SLA", module: "SOPORTE", requiredPermission: "tickets.view", icon: LifeBuoy, superModule: "Soporte" },
+  { href: "/sla-rules", label: "SLA por contrato", module: "SOPORTE", requiredPermission: "sla.view", icon: Scale, superModule: "Soporte" },
   { href: "/warranty-claims", label: "Garantías", module: "SOPORTE", requiredPermission: "warranty.view", icon: Shield, superModule: "Soporte" },
   { href: "/hr/employees", label: "Trabajadores y puestos", module: "PERSONAL", requiredPermission: "employees.view", icon: UsersRound, superModule: "Personal" },
   { href: "/hr/leaves", label: "Vacaciones y ausencias", module: "PERSONAL", requiredPermission: "leaves.view", icon: CalendarOff, superModule: "Personal" },

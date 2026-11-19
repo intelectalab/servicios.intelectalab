@@ -41,6 +41,9 @@ class MessageCenter
         'project.change_submitted' => 'Solicitud de cambio por evaluar',
         'project.milestone_decided' => 'El cliente decidió un hito',
         'project.consumption_alert' => 'Proyecto cerca de su presupuesto',
+        'receivable.collection' => 'Seguimiento de cobranza',
+        'ticket.sla_at_risk' => 'SLA de un ticket en riesgo',
+        'ticket.sla_breached' => 'SLA de un ticket vencido',
         'purchase_order.submitted' => 'Orden de compra por aprobar',
         'supplier_invoice.registered' => 'Comprobante de proveedor por aprobar',
         'portal_request.created' => 'Nueva solicitud del portal',
@@ -73,6 +76,18 @@ class MessageCenter
             'variables' => ['cliente', 'numero', 'asunto', 'mensaje', 'empresa', 'enlace'],
             'subject' => 'Respuesta a tu ticket {numero}',
             'body' => "Hola, {cliente}:\n\nRespondimos tu ticket {numero} ({asunto}):\n\n{mensaje}",
+        ],
+        'customer.receivable_due' => [
+            'label' => 'Comprobante por vencer (cobranza)',
+            'variables' => ['cliente', 'numero', 'saldo', 'vencimiento', 'dias', 'empresa', 'enlace'],
+            'subject' => 'Recordatorio: el comprobante {numero} vence el {vencimiento}',
+            'body' => "Hola, {cliente}:\n\nTe recordamos que el comprobante {numero} vence el {vencimiento}, con un saldo de {saldo}.\n\nSi ya lo pagaste, no consideres este mensaje.",
+        ],
+        'customer.receivable_overdue' => [
+            'label' => 'Comprobante vencido (cobranza)',
+            'variables' => ['cliente', 'numero', 'saldo', 'vencimiento', 'dias', 'empresa', 'enlace'],
+            'subject' => 'Comprobante {numero} vencido',
+            'body' => "Hola, {cliente}:\n\nEl comprobante {numero} venció el {vencimiento} ({dias} días de atraso) y tiene un saldo de {saldo}.\n\nSi ya lo pagaste, no consideres este mensaje.",
         ],
         'customer.milestone_awaiting' => [
             'label' => 'Hito por aprobar del cliente',

@@ -41,7 +41,7 @@ class BaseRoles
         'users' => ['users', 'roles'], 'purchases' => ['purchases'], 'payables' => ['payables'], 'treasury' => ['treasury'],
         'accounting' => ['accounting'], 'budgets' => ['budgets'], 'fiscal' => ['fiscal'], 'portal_users' => ['portal_users'],
         'messaging' => ['messaging'], 'imports' => ['imports'],
-        'employees' => ['employees'], 'leaves' => ['leaves'], 'hr_sync' => ['hr_sync'], 'hour_banks' => ['hour_banks'],
+        'employees' => ['employees'], 'leaves' => ['leaves'], 'hr_sync' => ['hr_sync'], 'hour_banks' => ['hour_banks'], 'rate_cards' => ['rate_cards'],
     ];
 
     /** Matriz del kit: recurso => [Gerencia, Ventas, Operaciones, Técnico, Finanzas, Soporte]. */
@@ -89,6 +89,8 @@ class BaseRoles
         'leaves' => ['vcax:TENANT', 'vc:OWN', 'vca:BRANCH', 'vc:OWN', 'vc:OWN', 'vc:OWN'],
         'hr_sync' => ['vax:TENANT', '', '', '', 'vceax:TENANT', ''],
         'hour_banks' => ['vcax:TENANT', 'vc:OWN', 'v:BRANCH', '', 'vcex:TENANT', 'v:TENANT'],
+        // Tarifarios (kit 06-PERMISOS: Gerencia vceax, Ventas, Operaciones y Finanzas v).
+        'rate_cards' => ['vcex:TENANT', 'v:TENANT', 'v:TENANT', '', 'v:TENANT', ''],
     ];
 
     private const LETTERS = ['v' => 'view', 'c' => 'create', 'e' => 'manage', 'd' => 'delete', 'a' => 'approve', 'x' => 'export', 'u' => 'use', 'r' => 'reveal'];

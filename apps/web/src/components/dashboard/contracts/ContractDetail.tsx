@@ -13,6 +13,7 @@ import {
   useToasts, type Column, type Tone,
 } from "@/components/ui/proto";
 import { SortableBoard } from "@/components/ui/sortable-cards";
+import { PickSelect } from "@/components/ui/pick-select";
 import type { Contract, ContractedService, RecurringInstance, SignatureRequest } from "@/types/commercial";
 import { CompanySignModal, SendSignatureModal, SignatureSummary } from "./ContractSignature";
 import { DocumentDetailModal, DocumentStatusBadge, DocumentUploadModal, useRecordDocuments } from "@/components/dashboard/documents/DocumentModals";
@@ -94,8 +95,17 @@ function EditModal({ contract, onClose, onSaved }: { contract: Contract; onClose
   const [end, setEnd] = useState(contract.end_date?.slice(0, 10) ?? "");
   const [sla, setSla] = useState(contract.sla_level);
   const [terms, setTerms] = useState(contract.terms ?? "");
+  const [rateCard, setRateCard] = useState(contract.rate_card?.id ?? "");
+  // Tarifarios vigentes generales o de este cliente (sin permiso de verlos, el campo no se ofrece).
+  const [cards, setCards] = useState<{ id: string; code: string; name: string; customer: { id: string } | null; currency: string }[] | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    apiFetch<{ data: { id: string; code: string; name: string; customer: { id: string } | null; currency: string }[] }>("/v1/rate-cards?status=ACTIVE&per_page=200")
+      .then((res) => setCards(res.data.filter((card) => !card.customer || card.customer.id === contract.customer_id)))
+      .catch(() => setCards(null));
+  }, [contract.customer_id]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -110,7 +120,7 @@ function EditModal({ contract, onClose, onSaved }: { contract: Contract; onClose
     try {
       const saved = await apiFetch<Contract>(`/v1/contracts/${contract.id}`, {
         method: "PUT",
-        body: JSON.stringify({ start_date: start, end_date: end, sla_level: sla, terms: terms.trim() || null }),
+        body: JSON.stringify({ start_date: start, end_date: end, sla_level: sla, terms: terms.trim() || null, ...(cards ? { rate_card_id: rateCard || null } : {}) }),
       });
       onSaved(saved);
     } catch (err) {
@@ -139,6 +149,14 @@ function EditModal({ contract, onClose, onSaved }: { contract: Contract; onClose
               {Object.entries(SLA_LEVELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
           </Field>
+          {cards && (
+            <Field label="Tarifario" error={errors.rate_card_id} hint="Sus precios mandan en las cotizaciones nuevas de este cliente mientras el contrato esté vigente.">
+              <PickSelect
+                className={INPUT} ariaLabel="Tarifario" value={rateCard} onChange={setRateCard}
+                options={[["", "Sin tarifario"], ...cards.map((card): [string, string] => [card.id, `${card.code} · ${card.name}${card.customer ? "" : " (general)"} · ${card.currency}`])]}
+              />
+            </Field>
+          )}
           <Field label="Condiciones" error={errors.terms}>
             <textarea className={INPUT} rows={3} value={terms} onChange={(e) => setTerms(e.target.value)} />
           </Field>
@@ -547,6 +565,14 @@ export default function ContractDetail() {
               <Card title="Relacionado">
                 <Kv
                   rows={[
+                    [
+                      "Tarifario",
+                      contract.rate_card ? (
+                        <Link key="rate-card" href={`/rate-cards/${contract.rate_card.id}`} className="text-[color:var(--p-brand-text)] hover:underline">
+                          {contract.rate_card.code} · {contract.rate_card.name}
+                        </Link>
+                      ) : "—",
+                    ],
                     [
                       "Cotización",
                       contract.quotation ? (
