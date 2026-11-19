@@ -26,13 +26,14 @@ class Posting
         ['event' => 'payment.refunded', 'label' => 'Reembolso de un cobro', 'lines' => 'D 1212 · H 1041/1011 Banco o caja'],
         ['event' => 'withholding.received', 'label' => 'Detracción depositada por el cliente / retención', 'lines' => 'D 1042 Cta. detracciones o D 40113 · H 1212'],
         ['event' => 'fx.difference', 'label' => 'Diferencia de cambio en cobros y pagos en US$', 'lines' => 'D 6761 o H 7761 según resultado'],
-        ['event' => 'supplier_invoice.approved', 'label' => 'Comprobante de proveedor aprobado', 'lines' => 'D 63xx Gasto (con centro de costo) · D 40111 IGV crédito fiscal · H 4212 (· H 40172 retención de 4.ª)'],
+        ['event' => 'supplier_invoice.approved', 'label' => 'Comprobante de proveedor aprobado', 'lines' => 'D 63xx Gasto o 33xx Activo fijo (con centro de costo) · D 40111 IGV crédito fiscal · H 4212 (· H 40172 retención de 4.ª)'],
         ['event' => 'supplier_payment.paid', 'label' => 'Pago a proveedor', 'lines' => 'D 4212 · H 1041 Banco (más depósito de detracción si aplica)'],
         ['event' => 'cash.expense', 'label' => 'Gasto de caja chica', 'lines' => 'D 63xx/65xx Gasto · H 1011 Caja'],
         ['event' => 'bank.fee', 'label' => 'Comisión bancaria del extracto', 'lines' => 'D 6391 Gastos bancarios · H 1041'],
         ['event' => 'bank.unidentified', 'label' => 'Abono por identificar del extracto', 'lines' => 'D 1041 · H 122 Anticipos / partida por identificar'],
         ['event' => 'bank.transfer', 'label' => 'Transferencia entre cuentas', 'lines' => 'D cuenta destino · H cuenta origen'],
         ['event' => 'bank.opening', 'label' => 'Saldo de apertura de una cuenta', 'lines' => 'D 1041/1011 · H 5911 Resultados acumulados'],
+        ...\App\Modules\Assets\Support\AssetPosting::RULES,
     ];
 
     /** Cuenta de gasto de caja chica cuando el gasto no indica una del plan. */

@@ -40,5 +40,8 @@ Illuminate\Support\Facades\Schedule::command('exchange-rates:sunat')->dailyAt('1
 // con saldo; cada regla, una sola vez por cuenta (RN-FIN-17).
 Illuminate\Support\Facades\Schedule::command('collections:run')->dailyAt('08:00')->timezone('America/Lima');
 
+// Activos fijos (HU-JOB-DEPRECIATION): el día 1 de cada mes deprecia el mes anterior con su asiento.
+Illuminate\Support\Facades\Schedule::command('assets:depreciate')->monthlyOn(1, '01:00')->timezone('America/Lima');
+
 // SLA de tickets (HU-JOB-SLA): cada minuto avisa una sola vez los que entran en riesgo y los que vencen.
 Illuminate\Support\Facades\Schedule::command('sla:watch')->everyMinute()->withoutOverlapping(10);

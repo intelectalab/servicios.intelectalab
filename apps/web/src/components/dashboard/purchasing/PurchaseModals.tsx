@@ -13,6 +13,7 @@ import { useAccess } from "@/lib/access-context";
 import { Badge, Btn, Chip, Field, FormGrid, INPUT, Kv, LoadError, Modal, Notice, StateTrack, Timeline } from "@/components/ui/proto";
 import { PickSelect } from "@/components/ui/pick-select";
 import { ReasonModal } from "@/components/dashboard/crm/CrmModals";
+import { AssetFormModal } from "@/components/dashboard/assets/AssetModals";
 import type { Currency } from "@/types/finance";
 import type {
   CostCenter, Payable, PurchaseOptions, PurchaseOrderDetail, SupplierDocType, SupplierInvoiceDetail, SupplierInvoiceOptions, SupplierPayment, SupplierPaymentDetail, SupplierPaymentOptions,
@@ -232,7 +233,7 @@ export function PurchaseOrderFormModal({
                 <Field label="Costo unit. (sin IGV)">
                   <input className={INPUT} type="number" min="0" step="0.01" inputMode="decimal" value={line.unit_cost} onChange={(e) => setLine(index, { unit_cost: e.target.value })} />
                 </Field>
-                <Field label="Cuenta de gasto" span={2}>
+                <Field label="Cuenta de gasto o activo" span={2}>
                   <PickSelect className={INPUT} ariaLabel={`Cuenta de gasto ${index + 1}`} searchable disabled={!options} value={line.account_code} onChange={(value) => setLine(index, { account_code: value })} options={accountOptions(options)} />
                 </Field>
               </FormGrid>
@@ -449,7 +450,7 @@ export function SupplierInvoiceFormModal({
               setCenterId(center.id);
             }}
           />
-          <Field label="Cuenta de gasto" required span={2} error={errors.expense_account}>
+          <Field label="Cuenta de gasto o activo" required span={2} error={errors.expense_account} hint="Un bien de uso (equipo, vehículo, mueble) va a una cuenta 33 y se registra como activo fijo.">
             <PickSelect className={INPUT} ariaLabel="Cuenta de gasto" searchable disabled={!options} value={account} onChange={setAccount} options={accountOptions(options)} />
           </Field>
           <Field label="Concepto" span={3} error={errors.description}>
@@ -488,6 +489,7 @@ export function SupplierInvoiceModal({
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<"reject" | "void" | null>(null);
+  const [registering, setRegistering] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -545,7 +547,7 @@ export function SupplierInvoiceModal({
                 ] : null,
                 invoice.retention_4ta ? ["Retención 4.ª categoría", money(invoice.retention_4ta, currency)] : null,
                 ["Centro de costo", invoice.cost_center.name ?? "—"],
-                ["Cuenta de gasto", invoice.expense_account_label],
+                [invoice.expense_account.startsWith("33") ? "Cuenta de activo fijo" : "Cuenta de gasto", invoice.expense_account_label],
                 [
                   "Validez SUNAT",
                   <span key="sunat" className="inline-flex flex-wrap items-center gap-1.5">
@@ -586,6 +588,24 @@ export function SupplierInvoiceModal({
                     </span>
                   ),
                 ],
+                // Activos fijos: lo comprado como bien de uso se registra desde aquí (evita gasto y depreciación a la vez).
+                invoice.assets ? [
+                  "Activos fijos",
+                  <span key="assets" className="grid gap-1.5">
+                    {invoice.assets.map((asset) => (
+                      can("assets.view")
+                        ? <Link key={asset.id} href={`/assets/${asset.id}`} className={LINK}>{asset.code} · {asset.name} · {money(asset.cost)}</Link>
+                        : <span key={asset.id}>{asset.code} · {asset.name} · {money(asset.cost)}</span>
+                    ))}
+                    {(invoice.status === "REGISTERED" || invoice.status === "APPROVED")
+                      && invoice.assets.reduce((sum, asset) => sum + asset.cost, 0) < invoice.subtotal * (currency === "USD" ? invoice.exchange_rate ?? 1 : 1) - 0.01 && (
+                      <span>
+                        <Btn size="sm" variant="secondary" onClick={() => setRegistering(true)} permission="assets.create">Registrar como activo</Btn>
+                      </span>
+                    )}
+                    {!invoice.assets.length && invoice.status !== "REGISTERED" && invoice.status !== "APPROVED" && <span className="app-muted">—</span>}
+                  </span>,
+                ] : null,
                 invoice.reason ? ["Motivo", invoice.reason] : null,
                 ["Registró", invoice.creator ?? "—"],
                 invoice.approver ? ["Aprobó", invoice.approver] : null,
@@ -648,6 +668,19 @@ export function SupplierInvoiceModal({
           </div>
         )}
       </Modal>
+      {registering && invoice && (
+        <AssetFormModal
+          invoiceId={invoice.id}
+          toast={toast}
+          onClose={() => setRegistering(false)}
+          onSaved={(asset) => {
+            setRegistering(false);
+            toast(`Activo ${asset.code} registrado`, "success");
+            setRetry((n) => n + 1);
+            onChanged();
+          }}
+        />
+      )}
       {asking && invoice && (
         <ReasonModal
           title={asking === "reject" ? "Rechazar comprobante" : "Anular comprobante"}

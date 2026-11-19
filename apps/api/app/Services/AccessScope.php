@@ -52,6 +52,7 @@ class AccessScope
         'employees' => 'Trabajadores',
         'leaves' => 'Ausencias',
         'hour_banks' => 'Bolsas de horas',
+        'assets' => 'Activos fijos',
     ];
 
     /** De menor a mayor alcance. */
@@ -201,6 +202,8 @@ class AccessScope
             'leaves' => $query->whereIn("{$table}.user_id", $owners)->orWhereIn("{$table}.created_by", $owners),
             // Una bolsa es de quien vendió el contrato (o de quien la creó).
             'hour_banks' => $query->whereIn("{$table}.owner_user_id", $owners)->orWhereIn("{$table}.created_by", $owners),
+            // Un activo fijo es propio de quien lo tiene a su cargo (custodio) y de quien lo registró.
+            'assets' => $query->whereIn("{$table}.custodian_user_id", $owners)->orWhereIn("{$table}.created_by", $owners),
         };
     }
 

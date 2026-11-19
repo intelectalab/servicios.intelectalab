@@ -79,6 +79,7 @@ class CheckRecordVersion
         'position' => 'hr_positions',
         'leave' => 'hr_leave_requests',
         'hourBank' => 'hour_banks',
+        'asset' => 'ast_assets',
     ];
 
     /** Tablas cuyo modelo filtra por el alcance del rol. */
@@ -105,6 +106,7 @@ class CheckRecordVersion
         'cost_centers' => \App\Modules\Accounting\Models\CostCenter::class,
         'support_tickets' => \App\Modules\Support\Models\SupportTicket::class,
         'warranty_claims' => \App\Modules\Support\Models\WarrantyClaim::class,
+        'ast_assets' => \App\Modules\Assets\Models\Asset::class,
     ];
 
     public function handle(Request $request, Closure $next): Response

@@ -2,10 +2,6 @@
 -- PostgreSQL database dump
 --
 
---
--- PostgreSQL database dump
---
-
 
 -- Dumped from database version 17.11 (Debian 17.11-1.pgdg13+2)
 -- Dumped by pg_dump version 17.11 (Debian 17.11-1.pgdg13+2)
@@ -89,6 +85,37 @@ $$;
 
 
 ALTER FUNCTION public.app_user_id() OWNER TO erp_user;
+
+--
+-- Name: apply_ast_depreciation_line(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.apply_ast_depreciation_line() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    DECLARE a ast_assets%ROWTYPE;
+    BEGIN
+        SELECT * INTO a FROM ast_assets WHERE id = NEW.asset_id AND tenant_id = NEW.tenant_id FOR UPDATE;
+        IF a.status = 'DISPOSED' THEN
+            RAISE EXCEPTION 'Un activo dado de baja no se deprecia.' USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.period < a.depreciation_from OR (a.last_depreciated_period IS NOT NULL AND NEW.period <= a.last_depreciated_period) THEN
+            RAISE EXCEPTION 'La depreciación de % ya está registrada o es anterior al inicio del activo.', NEW.period USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.accumulated_after <> a.accumulated_depreciation + NEW.amount
+            OR NEW.book_value_after <> a.acquisition_cost - NEW.accumulated_after
+            OR NEW.book_value_after < a.salvage_value THEN
+            RAISE EXCEPTION 'La depreciación no cuadra con el acumulado o baja del valor residual.' USING ERRCODE = 'check_violation';
+        END IF;
+        UPDATE ast_assets SET accumulated_depreciation = NEW.accumulated_after, last_depreciated_period = NEW.period,
+            status = CASE WHEN NEW.book_value_after = a.salvage_value AND a.status = 'ACTIVE' THEN 'FULLY_DEPRECIATED' ELSE a.status END,
+            updated_at = now()
+        WHERE id = a.id;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.apply_ast_depreciation_line() OWNER TO erp_user;
 
 --
 -- Name: apply_payable_movement(); Type: FUNCTION; Schema: public; Owner: erp_user
@@ -229,6 +256,36 @@ CREATE FUNCTION public.check_acc_journal_line() RETURNS trigger
 
 
 ALTER FUNCTION public.check_acc_journal_line() OWNER TO erp_user;
+
+--
+-- Name: check_ast_asset_update(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.check_ast_asset_update() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    BEGIN
+        -- La versión del registro (ediciones simultáneas) sube con cada petición: eso no es un cambio.
+        IF OLD.status = 'DISPOSED' AND (to_jsonb(NEW) - 'lock_version' - 'updated_at') <> (to_jsonb(OLD) - 'lock_version' - 'updated_at') THEN
+            RAISE EXCEPTION 'Un activo dado de baja no cambia.' USING ERRCODE = 'check_violation';
+        END IF;
+        IF OLD.last_depreciated_period IS NOT NULL AND (NEW.acquisition_cost IS DISTINCT FROM OLD.acquisition_cost
+            OR NEW.in_service_date IS DISTINCT FROM OLD.in_service_date OR NEW.opening_accumulated IS DISTINCT FROM OLD.opening_accumulated
+            OR NEW.depreciation_from IS DISTINCT FROM OLD.depreciation_from) THEN
+            RAISE EXCEPTION 'Con depreciación registrada, el costo, la fecha de uso y el acumulado inicial no cambian.' USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.last_depreciated_period IS DISTINCT FROM OLD.last_depreciated_period AND pg_trigger_depth() < 2 THEN
+            RAISE EXCEPTION 'El acumulado de depreciación solo cambia con la depreciación mensual.' USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.accumulated_depreciation IS DISTINCT FROM OLD.accumulated_depreciation AND pg_trigger_depth() < 2
+            AND NOT (OLD.last_depreciated_period IS NULL AND NEW.accumulated_depreciation = NEW.opening_accumulated) THEN
+            RAISE EXCEPTION 'El acumulado de depreciación solo cambia con la depreciación mensual.' USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.check_ast_asset_update() OWNER TO erp_user;
 
 --
 -- Name: check_bank_transfer(); Type: FUNCTION; Schema: public; Owner: erp_user
@@ -1956,7 +2013,7 @@ CREATE TABLE public.acc_journal_entries (
     CONSTRAINT acc_journal_entries_period_check CHECK (((period)::text = to_char((entry_date)::timestamp with time zone, 'YYYY-MM'::text))),
     CONSTRAINT acc_journal_entries_reversal_check CHECK ((((source_type)::text <> 'REVERSAL'::text) OR (reversal_of IS NOT NULL))),
     CONSTRAINT acc_journal_entries_reversed_check CHECK ((((status)::text = 'POSTED'::text) OR ((reversed_by IS NOT NULL) AND (btrim(COALESCE(reason, ''::text)) <> ''::text)))),
-    CONSTRAINT acc_journal_entries_source_check CHECK (((source_type)::text = ANY ((ARRAY['MANUAL'::character varying, 'REVERSAL'::character varying, 'OPENING'::character varying, 'INVOICE'::character varying, 'PAYMENT'::character varying, 'REFUND'::character varying, 'WITHHOLDING'::character varying, 'FX'::character varying, 'SUPPLIER_INVOICE'::character varying, 'SUPPLIER_PAYMENT'::character varying, 'CASH_EXPENSE'::character varying, 'BANK_FEE'::character varying, 'UNIDENTIFIED'::character varying, 'TRANSFER'::character varying, 'YEAR_CLOSE'::character varying, 'IMPORT'::character varying])::text[]))),
+    CONSTRAINT acc_journal_entries_source_check CHECK (((source_type)::text = ANY ((ARRAY['MANUAL'::character varying, 'REVERSAL'::character varying, 'OPENING'::character varying, 'INVOICE'::character varying, 'PAYMENT'::character varying, 'REFUND'::character varying, 'WITHHOLDING'::character varying, 'FX'::character varying, 'SUPPLIER_INVOICE'::character varying, 'SUPPLIER_PAYMENT'::character varying, 'CASH_EXPENSE'::character varying, 'BANK_FEE'::character varying, 'UNIDENTIFIED'::character varying, 'TRANSFER'::character varying, 'YEAR_CLOSE'::character varying, 'IMPORT'::character varying, 'ASSET'::character varying, 'DEPRECIATION'::character varying, 'ASSET_DISPOSAL'::character varying])::text[]))),
     CONSTRAINT acc_journal_entries_status_check CHECK (((status)::text = ANY ((ARRAY['POSTED'::character varying, 'REVERSED'::character varying])::text[]))),
     CONSTRAINT acc_journal_entries_year_close_check CHECK ((((source_type)::text <> 'YEAR_CLOSE'::text) OR (to_char((entry_date)::timestamp with time zone, 'MM-DD'::text) = '12-31'::text)))
 );
@@ -2057,6 +2114,167 @@ CREATE TABLE public.agenda_events (
 
 
 ALTER TABLE public.agenda_events OWNER TO erp_user;
+
+--
+-- Name: ast_assets; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.ast_assets (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    code character varying(30) NOT NULL,
+    name character varying(200) NOT NULL,
+    category character varying(12) NOT NULL,
+    description text,
+    serial_number character varying(100),
+    brand character varying(100),
+    model character varying(100),
+    acquisition_date date NOT NULL,
+    in_service_date date NOT NULL,
+    acquisition_cost numeric(14,2) NOT NULL,
+    salvage_value numeric(14,2) DEFAULT 0 NOT NULL,
+    useful_life_months integer NOT NULL,
+    method character varying(20) DEFAULT 'STRAIGHT_LINE'::character varying NOT NULL,
+    tax_rate_pct numeric(6,2),
+    currency character(3) DEFAULT 'PEN'::bpchar NOT NULL,
+    account_code character varying(20) NOT NULL,
+    opening_accumulated numeric(14,2) DEFAULT 0 NOT NULL,
+    depreciation_from character(7) NOT NULL,
+    accumulated_depreciation numeric(14,2) DEFAULT 0 NOT NULL,
+    last_depreciated_period character(7),
+    location character varying(200),
+    branch_id uuid,
+    custodian_user_id uuid,
+    cost_center_id uuid,
+    supplier_id uuid,
+    supplier_invoice_id uuid,
+    status character varying(20) DEFAULT 'ACTIVE'::character varying NOT NULL,
+    status_reason character varying(500),
+    next_maintenance_on date,
+    disposed_on date,
+    disposal_type character varying(12),
+    disposal_amount numeric(14,2),
+    disposal_reason character varying(1000),
+    disposed_by uuid,
+    notes text,
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_by uuid,
+    updated_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ast_assets_account_check CHECK (((account_code)::text ~ '^33[0-9]{0,8}$'::text)),
+    CONSTRAINT ast_assets_accumulated_check CHECK (((opening_accumulated >= (0)::numeric) AND (accumulated_depreciation >= opening_accumulated) AND (accumulated_depreciation <= (acquisition_cost - salvage_value)))),
+    CONSTRAINT ast_assets_category_check CHECK (((category)::text = ANY ((ARRAY['COMPUTO'::character varying, 'VEHICULO'::character varying, 'MOBILIARIO'::character varying, 'MAQUINARIA'::character varying, 'HERRAMIENTA'::character varying, 'OTRO'::character varying])::text[]))),
+    CONSTRAINT ast_assets_cost_check CHECK ((acquisition_cost > (0)::numeric)),
+    CONSTRAINT ast_assets_currency_check CHECK ((currency = 'PEN'::bpchar)),
+    CONSTRAINT ast_assets_dates_check CHECK ((in_service_date >= acquisition_date)),
+    CONSTRAINT ast_assets_disposal_check CHECK (((((status)::text = 'DISPOSED'::text) = (disposed_on IS NOT NULL)) AND (((status)::text <> 'DISPOSED'::text) OR (((disposal_type)::text = ANY ((ARRAY['SALE'::character varying, 'CASUALTY'::character varying, 'OBSOLESCENCE'::character varying, 'DONATION'::character varying, 'THEFT'::character varying])::text[])) AND (btrim((COALESCE(disposal_reason, ''::character varying))::text) <> ''::text) AND (disposal_amount >= (0)::numeric) AND (((disposal_type)::text = 'SALE'::text) OR (disposal_amount = (0)::numeric)))))),
+    CONSTRAINT ast_assets_from_check CHECK (((depreciation_from)::text >= to_char((in_service_date)::timestamp with time zone, 'YYYY-MM'::text))),
+    CONSTRAINT ast_assets_fully_check CHECK ((((status)::text <> 'FULLY_DEPRECIATED'::text) OR (accumulated_depreciation = (acquisition_cost - salvage_value)))),
+    CONSTRAINT ast_assets_life_check CHECK (((useful_life_months >= 1) AND (useful_life_months <= 1200))),
+    CONSTRAINT ast_assets_method_check CHECK (((method)::text = ANY ((ARRAY['STRAIGHT_LINE'::character varying, 'DECLINING_BALANCE'::character varying])::text[]))),
+    CONSTRAINT ast_assets_name_check CHECK ((btrim((name)::text) <> ''::text)),
+    CONSTRAINT ast_assets_period_check CHECK (((depreciation_from ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'::text) AND ((last_depreciated_period IS NULL) OR (last_depreciated_period ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'::text)))),
+    CONSTRAINT ast_assets_salvage_check CHECK (((salvage_value >= (0)::numeric) AND (salvage_value < acquisition_cost))),
+    CONSTRAINT ast_assets_status_check CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'IN_REPAIR'::character varying, 'FULLY_DEPRECIATED'::character varying, 'DISPOSED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.ast_assets OWNER TO erp_user;
+
+--
+-- Name: ast_custody_moves; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.ast_custody_moves (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    asset_id uuid NOT NULL,
+    moved_on date NOT NULL,
+    from_user_id uuid,
+    to_user_id uuid,
+    from_location character varying(200),
+    to_location character varying(200),
+    from_branch_id uuid,
+    to_branch_id uuid,
+    reason character varying(500),
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+ALTER TABLE public.ast_custody_moves OWNER TO erp_user;
+
+--
+-- Name: ast_depreciation_lines; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.ast_depreciation_lines (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    asset_id uuid NOT NULL,
+    run_id uuid NOT NULL,
+    period character(7) NOT NULL,
+    amount numeric(14,2) NOT NULL,
+    accumulated_after numeric(14,2) NOT NULL,
+    book_value_after numeric(14,2) NOT NULL,
+    cost_center_id uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ast_depreciation_lines_amount_check CHECK (((amount > (0)::numeric) AND (book_value_after >= (0)::numeric))),
+    CONSTRAINT ast_depreciation_lines_period_check CHECK ((period ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'::text))
+);
+
+
+ALTER TABLE public.ast_depreciation_lines OWNER TO erp_user;
+
+--
+-- Name: ast_depreciation_runs; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.ast_depreciation_runs (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    period character(7) NOT NULL,
+    origin character varying(10) DEFAULT 'MANUAL'::character varying NOT NULL,
+    assets_count integer DEFAULT 0 NOT NULL,
+    total_amount numeric(14,2) DEFAULT 0 NOT NULL,
+    journal_entry_id uuid,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ast_depreciation_runs_origin_check CHECK (((origin)::text = ANY ((ARRAY['MANUAL'::character varying, 'SCHEDULE'::character varying, 'DISPOSAL'::character varying])::text[]))),
+    CONSTRAINT ast_depreciation_runs_period_check CHECK ((period ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'::text)),
+    CONSTRAINT ast_depreciation_runs_totals_check CHECK (((assets_count >= 0) AND (total_amount >= (0)::numeric)))
+);
+
+
+ALTER TABLE public.ast_depreciation_runs OWNER TO erp_user;
+
+--
+-- Name: ast_maintenances; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.ast_maintenances (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    asset_id uuid NOT NULL,
+    performed_on date NOT NULL,
+    kind character varying(12) NOT NULL,
+    description character varying(1000) NOT NULL,
+    supplier_id uuid,
+    cost numeric(14,2) DEFAULT 0 NOT NULL,
+    next_due_on date,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ast_maintenances_cost_check CHECK ((cost >= (0)::numeric)),
+    CONSTRAINT ast_maintenances_description_check CHECK ((btrim((description)::text) <> ''::text)),
+    CONSTRAINT ast_maintenances_kind_check CHECK (((kind)::text = ANY ((ARRAY['PREVENTIVE'::character varying, 'CORRECTIVE'::character varying])::text[]))),
+    CONSTRAINT ast_maintenances_next_check CHECK (((next_due_on IS NULL) OR (next_due_on > performed_on)))
+);
+
+
+ALTER TABLE public.ast_maintenances OWNER TO erp_user;
 
 --
 -- Name: audit_logs; Type: TABLE; Schema: public; Owner: erp_user
@@ -5550,7 +5768,7 @@ CREATE TABLE public.role_scopes (
     resource character varying(50) NOT NULL,
     scope character varying(30) DEFAULT 'OWN'::character varying NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT role_scopes_resource_check CHECK (((resource)::text = ANY ((ARRAY['quotations'::character varying, 'contracts'::character varying, 'orders'::character varying, 'portal'::character varying, 'leads'::character varying, 'opportunities'::character varying, 'activities'::character varying, 'contracted_services'::character varying, 'work_orders'::character varying, 'projects'::character varying, 'time_entries'::character varying, 'cost_entries'::character varying, 'agenda'::character varying, 'billing'::character varying, 'receivables'::character varying, 'payments'::character varying, 'recurring'::character varying, 'purchases'::character varying, 'payables'::character varying, 'budgets'::character varying, 'tickets'::character varying, 'warranty'::character varying, 'documents'::character varying, 'imports'::character varying, 'employees'::character varying, 'leaves'::character varying, 'hour_banks'::character varying])::text[]))),
+    CONSTRAINT role_scopes_resource_check CHECK (((resource)::text = ANY ((ARRAY['quotations'::character varying, 'contracts'::character varying, 'orders'::character varying, 'portal'::character varying, 'leads'::character varying, 'opportunities'::character varying, 'activities'::character varying, 'contracted_services'::character varying, 'work_orders'::character varying, 'projects'::character varying, 'time_entries'::character varying, 'cost_entries'::character varying, 'agenda'::character varying, 'billing'::character varying, 'receivables'::character varying, 'payments'::character varying, 'recurring'::character varying, 'purchases'::character varying, 'payables'::character varying, 'budgets'::character varying, 'tickets'::character varying, 'warranty'::character varying, 'documents'::character varying, 'imports'::character varying, 'employees'::character varying, 'leaves'::character varying, 'hour_banks'::character varying, 'assets'::character varying])::text[]))),
     CONSTRAINT role_scopes_scope_check CHECK (((scope)::text = ANY ((ARRAY['OWN'::character varying, 'TEAM'::character varying, 'BRANCH'::character varying, 'TENANT'::character varying])::text[])))
 );
 
@@ -6777,6 +6995,102 @@ ALTER TABLE ONLY public.advances
 
 ALTER TABLE ONLY public.agenda_events
     ADD CONSTRAINT agenda_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ast_assets ast_assets_code_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_assets
+    ADD CONSTRAINT ast_assets_code_key UNIQUE (tenant_id, code);
+
+
+--
+-- Name: ast_assets ast_assets_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_assets
+    ADD CONSTRAINT ast_assets_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ast_assets ast_assets_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_assets
+    ADD CONSTRAINT ast_assets_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: ast_custody_moves ast_custody_moves_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_custody_moves
+    ADD CONSTRAINT ast_custody_moves_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ast_custody_moves ast_custody_moves_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_custody_moves
+    ADD CONSTRAINT ast_custody_moves_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: ast_depreciation_lines ast_depreciation_lines_period_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_depreciation_lines
+    ADD CONSTRAINT ast_depreciation_lines_period_key UNIQUE (tenant_id, asset_id, period);
+
+
+--
+-- Name: ast_depreciation_lines ast_depreciation_lines_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_depreciation_lines
+    ADD CONSTRAINT ast_depreciation_lines_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ast_depreciation_lines ast_depreciation_lines_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_depreciation_lines
+    ADD CONSTRAINT ast_depreciation_lines_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: ast_depreciation_runs ast_depreciation_runs_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_depreciation_runs
+    ADD CONSTRAINT ast_depreciation_runs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ast_depreciation_runs ast_depreciation_runs_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_depreciation_runs
+    ADD CONSTRAINT ast_depreciation_runs_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: ast_maintenances ast_maintenances_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_maintenances
+    ADD CONSTRAINT ast_maintenances_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ast_maintenances ast_maintenances_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_maintenances
+    ADD CONSTRAINT ast_maintenances_tenant_id_key UNIQUE (tenant_id, id);
 
 
 --
@@ -9340,6 +9654,55 @@ ALTER TABLE ONLY public.workflow_runs
 
 
 --
+-- Name: ast_assets_custodian_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX ast_assets_custodian_idx ON public.ast_assets USING btree (tenant_id, custodian_user_id);
+
+
+--
+-- Name: ast_assets_invoice_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX ast_assets_invoice_idx ON public.ast_assets USING btree (tenant_id, supplier_invoice_id);
+
+
+--
+-- Name: ast_assets_status_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX ast_assets_status_idx ON public.ast_assets USING btree (tenant_id, status);
+
+
+--
+-- Name: ast_custody_moves_asset_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX ast_custody_moves_asset_idx ON public.ast_custody_moves USING btree (tenant_id, asset_id, moved_on);
+
+
+--
+-- Name: ast_depreciation_lines_run_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX ast_depreciation_lines_run_idx ON public.ast_depreciation_lines USING btree (tenant_id, run_id);
+
+
+--
+-- Name: ast_depreciation_runs_period_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX ast_depreciation_runs_period_idx ON public.ast_depreciation_runs USING btree (tenant_id, period);
+
+
+--
+-- Name: ast_maintenances_asset_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX ast_maintenances_asset_idx ON public.ast_maintenances USING btree (tenant_id, asset_id, performed_on);
+
+
+--
 -- Name: cache_expiration_index; Type: INDEX; Schema: public; Owner: erp_user
 --
 
@@ -11013,6 +11376,41 @@ CREATE TRIGGER trg_acc_periods_updated_at BEFORE UPDATE ON public.acc_periods FO
 
 
 --
+-- Name: ast_assets trg_ast_asset_update; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_ast_asset_update BEFORE UPDATE ON public.ast_assets FOR EACH ROW EXECUTE FUNCTION public.check_ast_asset_update();
+
+
+--
+-- Name: ast_assets trg_ast_assets_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_ast_assets_updated_at BEFORE UPDATE ON public.ast_assets FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: ast_depreciation_lines trg_ast_depreciation_line; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_ast_depreciation_line BEFORE INSERT ON public.ast_depreciation_lines FOR EACH ROW EXECUTE FUNCTION public.apply_ast_depreciation_line();
+
+
+--
+-- Name: ast_depreciation_runs trg_ast_depreciation_runs_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_ast_depreciation_runs_updated_at BEFORE UPDATE ON public.ast_depreciation_runs FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: ast_maintenances trg_ast_maintenances_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_ast_maintenances_updated_at BEFORE UPDATE ON public.ast_maintenances FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
 -- Name: bank_movements trg_bank_movements_protect; Type: TRIGGER; Schema: public; Owner: erp_user
 --
 
@@ -12076,6 +12474,182 @@ ALTER TABLE ONLY public.agenda_events
 
 ALTER TABLE ONLY public.agenda_events
     ADD CONSTRAINT agenda_events_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: ast_assets ast_assets_branch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_assets
+    ADD CONSTRAINT ast_assets_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id) ON DELETE SET NULL;
+
+
+--
+-- Name: ast_assets ast_assets_cost_center_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_assets
+    ADD CONSTRAINT ast_assets_cost_center_id_fkey FOREIGN KEY (cost_center_id) REFERENCES public.cost_centers(id);
+
+
+--
+-- Name: ast_assets ast_assets_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_assets
+    ADD CONSTRAINT ast_assets_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: ast_assets ast_assets_custodian_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_assets
+    ADD CONSTRAINT ast_assets_custodian_user_id_fkey FOREIGN KEY (custodian_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: ast_assets ast_assets_disposed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_assets
+    ADD CONSTRAINT ast_assets_disposed_by_fkey FOREIGN KEY (disposed_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: ast_assets ast_assets_supplier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_assets
+    ADD CONSTRAINT ast_assets_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES public.suppliers(id);
+
+
+--
+-- Name: ast_assets ast_assets_supplier_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_assets
+    ADD CONSTRAINT ast_assets_supplier_invoice_id_fkey FOREIGN KEY (supplier_invoice_id) REFERENCES public.supplier_invoices(id);
+
+
+--
+-- Name: ast_assets ast_assets_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_assets
+    ADD CONSTRAINT ast_assets_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: ast_assets ast_assets_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_assets
+    ADD CONSTRAINT ast_assets_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: ast_custody_moves ast_custody_moves_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_custody_moves
+    ADD CONSTRAINT ast_custody_moves_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: ast_custody_moves ast_custody_moves_from_branch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_custody_moves
+    ADD CONSTRAINT ast_custody_moves_from_branch_id_fkey FOREIGN KEY (from_branch_id) REFERENCES public.branches(id) ON DELETE SET NULL;
+
+
+--
+-- Name: ast_custody_moves ast_custody_moves_from_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_custody_moves
+    ADD CONSTRAINT ast_custody_moves_from_user_id_fkey FOREIGN KEY (from_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: ast_custody_moves ast_custody_moves_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_custody_moves
+    ADD CONSTRAINT ast_custody_moves_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: ast_custody_moves ast_custody_moves_to_branch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_custody_moves
+    ADD CONSTRAINT ast_custody_moves_to_branch_id_fkey FOREIGN KEY (to_branch_id) REFERENCES public.branches(id) ON DELETE SET NULL;
+
+
+--
+-- Name: ast_custody_moves ast_custody_moves_to_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_custody_moves
+    ADD CONSTRAINT ast_custody_moves_to_user_id_fkey FOREIGN KEY (to_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: ast_depreciation_lines ast_depreciation_lines_cost_center_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_depreciation_lines
+    ADD CONSTRAINT ast_depreciation_lines_cost_center_id_fkey FOREIGN KEY (cost_center_id) REFERENCES public.cost_centers(id);
+
+
+--
+-- Name: ast_depreciation_lines ast_depreciation_lines_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_depreciation_lines
+    ADD CONSTRAINT ast_depreciation_lines_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: ast_depreciation_runs ast_depreciation_runs_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_depreciation_runs
+    ADD CONSTRAINT ast_depreciation_runs_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: ast_depreciation_runs ast_depreciation_runs_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_depreciation_runs
+    ADD CONSTRAINT ast_depreciation_runs_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: ast_maintenances ast_maintenances_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_maintenances
+    ADD CONSTRAINT ast_maintenances_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: ast_maintenances ast_maintenances_supplier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_maintenances
+    ADD CONSTRAINT ast_maintenances_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES public.suppliers(id);
+
+
+--
+-- Name: ast_maintenances ast_maintenances_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_maintenances
+    ADD CONSTRAINT ast_maintenances_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 
 --
@@ -13676,6 +14250,38 @@ ALTER TABLE ONLY public.fiscal_void_requests
 
 ALTER TABLE ONLY public.fiscal_void_requests
     ADD CONSTRAINT fiscal_void_requests_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: ast_custody_moves fk_ast_custody_moves_asset; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_custody_moves
+    ADD CONSTRAINT fk_ast_custody_moves_asset FOREIGN KEY (tenant_id, asset_id) REFERENCES public.ast_assets(tenant_id, id);
+
+
+--
+-- Name: ast_depreciation_lines fk_ast_depreciation_lines_asset; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_depreciation_lines
+    ADD CONSTRAINT fk_ast_depreciation_lines_asset FOREIGN KEY (tenant_id, asset_id) REFERENCES public.ast_assets(tenant_id, id);
+
+
+--
+-- Name: ast_depreciation_lines fk_ast_depreciation_lines_run; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_depreciation_lines
+    ADD CONSTRAINT fk_ast_depreciation_lines_run FOREIGN KEY (tenant_id, run_id) REFERENCES public.ast_depreciation_runs(tenant_id, id);
+
+
+--
+-- Name: ast_maintenances fk_ast_maintenances_asset; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.ast_maintenances
+    ADD CONSTRAINT fk_ast_maintenances_asset FOREIGN KEY (tenant_id, asset_id) REFERENCES public.ast_assets(tenant_id, id);
 
 
 --
@@ -17081,6 +17687,36 @@ ALTER TABLE public.advances ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.agenda_events ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: ast_assets; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.ast_assets ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ast_custody_moves; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.ast_custody_moves ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ast_depreciation_lines; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.ast_depreciation_lines ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ast_depreciation_runs; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.ast_depreciation_runs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ast_maintenances; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.ast_maintenances ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: audit_logs; Type: ROW SECURITY; Schema: public; Owner: erp_user
 --
 
@@ -18033,6 +18669,41 @@ CREATE POLICY tenant_isolation ON public.advances USING ((tenant_id = public.app
 --
 
 CREATE POLICY tenant_isolation ON public.agenda_events USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: ast_assets tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.ast_assets USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: ast_custody_moves tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.ast_custody_moves USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: ast_depreciation_lines tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.ast_depreciation_lines USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: ast_depreciation_runs tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.ast_depreciation_runs USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: ast_maintenances tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.ast_maintenances USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
 
 
 --
@@ -19570,6 +20241,41 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.agenda_events TO erp_app;
 
 
 --
+-- Name: TABLE ast_assets; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.ast_assets TO erp_app;
+
+
+--
+-- Name: TABLE ast_custody_moves; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT ON TABLE public.ast_custody_moves TO erp_app;
+
+
+--
+-- Name: TABLE ast_depreciation_lines; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT ON TABLE public.ast_depreciation_lines TO erp_app;
+
+
+--
+-- Name: TABLE ast_depreciation_runs; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.ast_depreciation_runs TO erp_app;
+
+
+--
+-- Name: TABLE ast_maintenances; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.ast_maintenances TO erp_app;
+
+
+--
 -- Name: TABLE audit_logs; Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -20958,7 +21664,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE erp_user IN SCHEMA public GRANT SELECT,INSERT,
 -- PostgreSQL database dump complete
 --
 
-
 --
 -- PostgreSQL database dump
 --
@@ -21075,6 +21780,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 96	2026_11_19_000300_collections	84
 97	2026_11_19_000400_rate_cards	85
 98	2026_11_19_000500_sla_rules	86
+99	2026_11_19_000600_fixed_assets	87
 \.
 
 
@@ -21110,6 +21816,7 @@ d49b65d8-5553-4bd4-b41b-45ccc995bf5b	PAGOS_COBRANZAS	Pagos y cobranzas	Gestión 
 291bb136-32f7-4112-be46-a24041ced2ae	TICKETS	Tickets	Gestión de tickets de soporte	SOPORTE_ATENCION_CLIENTE	f	f	99	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["tickets"]
 6ae2ed7c-c219-4130-b3c5-4308cd34917b	INTEGRACIONES	Integraciones	Webhooks salientes firmados hacia otros sistemas, con reintentos, y el estado de las conexiones (SUNAT, correo, pagos).	CONTROL	f	t	16	\N	\N	["integrations"]
 f7a54ccd-cf3f-4ed1-b5c1-5168a69c274e	PERSONAL	Personal	Trabajadores, puestos y costo por hora; vacaciones y ausencias que bloquean la agenda; envío mensual de horas a la planilla y conexión con el SaaS de RRHH.	OPERACIONES	f	t	17	\N	\N	["employees", "leaves", "hr_sync"]
+38f0e2d3-0baa-4d16-8d57-40a30f953fee	ACTIVOS	Activos fijos	Equipos, vehículos y mobiliario con su custodio y mantenimientos; depreciación mensual con su asiento contable y baja de activos.	FINANZAS	f	t	18	\N	\N	["assets"]
 \.
 
 
@@ -21308,6 +22015,11 @@ fe4fc543-bfc8-4940-aadb-a20652353834	rate_cards.view	Ver tarifarios	Ver los tari
 42bc2891-f8f5-443a-81d0-79c1307df9e2	rate_cards.create	Crear tarifarios	Crear tarifarios en borrador y editar sus líneas.	2026-11-19 17:17:20.382577+00
 bd3a26ed-6502-4c2f-9ff6-74ee313b8267	rate_cards.manage	Gestionar tarifarios	Activar, versionar y dar de baja tarifarios.	2026-11-19 17:17:20.382577+00
 e28084a4-0d12-4688-acb0-9e491369f287	rate_cards.export	Exportar tarifarios	Exportar la lista de tarifarios y sus líneas.	2026-11-19 17:17:20.382577+00
+e206f72b-958b-4521-ac22-3233fd13f690	assets.view	Ver activos fijos	Ver los activos fijos, su depreciación, custodia y mantenimientos.	2026-11-19 18:24:52.413063+00
+85e90119-0424-4adc-bae2-b8692396b381	assets.create	Registrar activos fijos	Registrar activos fijos (también desde un comprobante de proveedor) e importarlos.	2026-11-19 18:24:52.413063+00
+5811193e-3aad-485c-b29d-94393041223c	assets.manage	Gestionar activos fijos	Editar activos, trasladarlos, registrar mantenimientos, enviarlos a reparación y correr la depreciación.	2026-11-19 18:24:52.413063+00
+c3e196f2-7107-4695-95f6-fd6df0170205	assets.approve	Dar de baja activos fijos	Dar de baja un activo por venta, siniestro, obsolescencia, donación o robo.	2026-11-19 18:24:52.413063+00
+0105cc50-67b4-4b3b-b57a-3aa87499cf8d	assets.export	Exportar activos fijos	Exportar la lista de activos, su cuadro de depreciación y sus mantenimientos.	2026-11-19 18:24:52.413063+00
 \.
 
 
@@ -21317,9 +22029,9 @@ e28084a4-0d12-4688-acb0-9e491369f287	rate_cards.export	Exportar tarifarios	Expor
 
 COPY public.saas_plans (id, code, name, active, limits, modules, created_at, updated_at, description, display_order, is_public, monthly_price, annual_price, currency, has_trial, trial_days, requires_payment_upfront, auto_renew_default, default_billing_period, features, support_level, support_tickets_month, support_sla_hours, support_channels, consumption) FROM stdin;
 88caead2-f8c5-4782-bb8e-400d54335c13	BASE	Plan Base	t	{"sites": 3, "users": 10, "clients": 100, "branches": 1, "products": 100, "projects": 10, "services": 50, "crm_leads": 500, "documents": 1000, "max_users": 20, "work_orders": 100, "portal_users": 20, "project_users": 20, "timesheet_hours": 1000, "crm_opportunities": 200}	{"AGENDA": true, "PORTAL": true, "CLIENTES": true, "CONTRATOS": true, "SERVICIOS": true, "DOCUMENTOS": true, "COTIZACIONES": true}	2026-09-07 16:33:36.858468+00	2026-10-23 00:59:03+00	Para pequeños emprendedores.	1	t	99.0000	990.0000	PEN	t	30	f	t	MONTHLY	{"api": false, "mfa": false, "audit": true, "automations": false, "integrations": false, "multi_tenant": true, "client_portal": false, "advanced_reports": false, "roles_permissions": true, "electronic_billing": false}	STANDARD	10	24	{"email": false, "portal": false, "whatsapp": false, "priority_attention": false}	{"storage_gb": 20, "files_count": 5000, "exports_month": 100, "backups_included": 7, "api_requests_month": 10000, "documents_generated": 3000}
-bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AGENDA": true, "PORTAL": true, "COMPRAS": true, "CLIENTES": true, "FINANZAS": true, "PERSONAL": true, "CONTRATOS": true, "PROYECTOS": true, "SERVICIOS": true, "DOCUMENTOS": true, "TIMESHEETS": true, "CONTABILIDAD": true, "COTIZACIONES": true, "ORDENES_TRABAJO": true}	2026-09-07 16:33:36.858468+00	2026-10-23 00:59:03+00	Para empresas en constante crecimiento y optimización.	2	t	199.0000	1990.0000	PEN	f	0	f	t	MONTHLY	{}	STANDARD	\N	\N	{"email": false, "portal": false, "whatsapp": false, "priority_attention": false}	{}
+bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"ACTIVOS": true, "CRM": true, "AGENDA": true, "PORTAL": true, "COMPRAS": true, "CLIENTES": true, "FINANZAS": true, "PERSONAL": true, "CONTRATOS": true, "PROYECTOS": true, "SERVICIOS": true, "DOCUMENTOS": true, "TIMESHEETS": true, "CONTABILIDAD": true, "COTIZACIONES": true, "ORDENES_TRABAJO": true}	2026-09-07 16:33:36.858468+00	2026-10-23 00:59:03+00	Para empresas en constante crecimiento y optimización.	2	t	199.0000	1990.0000	PEN	f	0	f	t	MONTHLY	{}	STANDARD	\N	\N	{"email": false, "portal": false, "whatsapp": false, "priority_attention": false}	{}
 01a0f803-8fd8-7127-86f5-c4bdfe64100d	Plan6	Plan 6	t	{"sites": 3, "users": 18, "clients": 100, "branches": 1, "products": 100, "projects": 10, "services": 50, "crm_leads": 500, "documents": 1000, "work_orders": 100, "portal_users": 20, "project_users": 20, "timesheet_hours": 1000, "crm_opportunities": 200}	{"AGENDA": true, "COMPRAS": true, "CLIENTES": true, "FINANZAS": true, "CONTRATOS": true, "PROYECTOS": true, "SERVICIOS": true, "DOCUMENTOS": true, "CONTABILIDAD": true, "COTIZACIONES": true, "ORDENES_TRABAJO": true}	2026-10-01 15:09:38+00	2026-10-23 00:59:03+00	Plan Enterprise	1	f	200.0000	400.0000	PEN	t	30	f	t	MONTHLY	{"api": false, "mfa": true, "audit": true, "automations": false, "integrations": false, "multi_tenant": true, "client_portal": false, "advanced_reports": false, "roles_permissions": true, "electronic_billing": false}	STANDARD	100	24	{"email": true, "portal": true, "whatsapp": false, "priority_attention": false}	{}
-4eb52f95-87a2-40d9-bc7f-f210a23acde1	ENTERPRISE	Plan Enterprise	t	{}	{"CRM": true, "AGENDA": true, "PORTAL": true, "COMPRAS": true, "SOPORTE": true, "CLIENTES": true, "FINANZAS": true, "PERSONAL": true, "CONTRATOS": true, "PROYECTOS": true, "SERVICIOS": true, "DOCUMENTOS": true, "TIMESHEETS": true, "CONTABILIDAD": true, "COTIZACIONES": true, "INTEGRACIONES": true, "ORDENES_TRABAJO": true}	2026-09-07 16:33:36.858468+00	2026-11-01 23:33:07.566227+00	Para empresas ya consolidadas.	3	t	349.0000	3490.0000	PEN	t	15	t	t	MONTHLY	{}	STANDARD	\N	\N	{"email": false, "portal": false, "whatsapp": false, "priority_attention": false}	{}
+4eb52f95-87a2-40d9-bc7f-f210a23acde1	ENTERPRISE	Plan Enterprise	t	{}	{"ACTIVOS": true, "CRM": true, "AGENDA": true, "PORTAL": true, "COMPRAS": true, "SOPORTE": true, "CLIENTES": true, "FINANZAS": true, "PERSONAL": true, "CONTRATOS": true, "PROYECTOS": true, "SERVICIOS": true, "DOCUMENTOS": true, "TIMESHEETS": true, "CONTABILIDAD": true, "COTIZACIONES": true, "INTEGRACIONES": true, "ORDENES_TRABAJO": true}	2026-09-07 16:33:36.858468+00	2026-11-01 23:33:07.566227+00	Para empresas ya consolidadas.	3	t	349.0000	3490.0000	PEN	t	15	t	t	MONTHLY	{}	STANDARD	\N	\N	{"email": false, "portal": false, "whatsapp": false, "priority_attention": false}	{}
 \.
 
 
@@ -21327,7 +22039,7 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AG
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 98, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 99, true);
 
 
 --

@@ -25,6 +25,7 @@ class Ledger
         'REFUND' => 'Reembolso', 'SUPPLIER_INVOICE' => 'Compra', 'SUPPLIER_PAYMENT' => 'Pago a proveedor', 'CASH_EXPENSE' => 'Caja chica',
         'BANK_FEE' => 'Extracto', 'UNIDENTIFIED' => 'Extracto', 'TRANSFER' => 'Transferencia', 'OPENING' => 'Apertura',
         'MANUAL' => 'Manual', 'REVERSAL' => 'Extorno', 'IMPORT' => 'Importado', 'YEAR_CLOSE' => 'Cierre de ejercicio',
+        'ASSET' => 'Activo fijo', 'DEPRECIATION' => 'Depreciación', 'ASSET_DISPOSAL' => 'Baja de activo',
     ];
 
     /** Orígenes que se eligen en el filtro del libro diario (dos tipos comparten "Extracto"). */
@@ -33,6 +34,7 @@ class Ledger
         'CASH_EXPENSE' => 'Caja chica', 'BANK' => 'Extracto', 'TRANSFER' => 'Transferencia', 'OPENING' => 'Apertura',
         'MANUAL' => 'Manual', 'IMPORT' => 'Importado', 'REVERSAL' => 'Extorno', 'FX' => 'Dif. de cambio', 'REFUND' => 'Reembolso',
         'WITHHOLDING' => 'Detracción / retención', 'YEAR_CLOSE' => 'Cierre de ejercicio',
+        'ASSET' => 'Activo fijo', 'DEPRECIATION' => 'Depreciación', 'ASSET_DISPOSAL' => 'Baja de activo',
     ];
 
     /** Orígenes que registra una persona (no un documento): no cuentan como automáticos. */

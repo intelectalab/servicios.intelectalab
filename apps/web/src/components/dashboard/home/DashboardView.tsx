@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   AlertTriangle, CheckCircle2, ChevronRight, Clock, Coins, FileSignature, FileText, Filter, Globe, KeyRound, LifeBuoy, Lock, Plug, Plus,
-  Receipt, Repeat, ShoppingCart, SquareKanban, Target, Wallet, Wrench, Zap,
+  Receipt, Repeat, ShoppingCart, SquareKanban, Target, Wallet, Wrench, Zap, Monitor,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiFetch } from "@/lib/api";
@@ -17,7 +17,7 @@ import type { Dashboard, DashboardAttention, DashboardChart, DashboardKpi, Dashb
 const ICONS: Record<string, typeof Wrench> = {
   funnel: Filter, target: Target, file: FileText, check: CheckCircle2, receipt: Receipt, coins: Coins, wrench: Wrench, life: LifeBuoy,
   kanban: SquareKanban, clock: Clock, bolt: Zap, plug: Plug, lock: KeyRound, repeat: Repeat, globe: Globe, box: ShoppingCart,
-  wallet: Wallet, contract: FileSignature,
+  wallet: Wallet, contract: FileSignature, tool: Monitor,
 };
 
 // Verde, rojo y ámbar solo para estados: los indicadores van en el azul del logo salvo lo vencido.

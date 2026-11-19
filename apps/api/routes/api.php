@@ -336,6 +336,32 @@ Route::prefix('v1')->group(function () {
             Route::middleware('permission:hour_banks.approve')->post('/hour-banks/{hourBank}/periods/{period}/close', [$banks, 'closePeriod']);
         });
 
+        // Activos fijos (kit v1.4 D-22/D-36, P-AST-01): custodia, mantenimientos, depreciación y baja.
+        Route::middleware('module:ACTIVOS')->group(function () {
+            $assets = \App\Modules\Assets\Http\Controllers\AssetController::class;
+            Route::middleware('permission:assets.view')->group(function () use ($assets) {
+                Route::get('/assets', [$assets, 'index']);
+                Route::get('/assets/options', [$assets, 'options']);
+                Route::get('/assets/depreciation/runs', [$assets, 'runs']);
+                Route::get('/assets/{asset}', [$assets, 'show'])->whereUuid('asset');
+            });
+            Route::middleware('permission:assets.create')->group(function () use ($assets) {
+                Route::post('/assets', [$assets, 'store']);
+                Route::get('/assets/from-invoice/{supplierInvoice}', [$assets, 'fromInvoice']);
+                Route::get('/assets/template', [$assets, 'template']);
+                Route::post('/assets/import', [$assets, 'import'])->middleware('throttle:10,1,assets-import');
+            });
+            Route::middleware('permission:assets.manage')->group(function () use ($assets) {
+                Route::patch('/assets/{asset}', [$assets, 'update'])->whereUuid('asset');
+                Route::post('/assets/{asset}/transitions', [$assets, 'transition'])->whereUuid('asset');
+                Route::post('/assets/{asset}/moves', [$assets, 'move'])->whereUuid('asset');
+                Route::post('/assets/{asset}/maintenances', [$assets, 'storeMaintenance'])->whereUuid('asset');
+                Route::patch('/assets/{asset}/maintenances/{maintenance}', [$assets, 'updateMaintenance'])->whereUuid('asset');
+                Route::post('/assets/depreciation/run', [$assets, 'depreciate'])->middleware('throttle:10,1,assets-depreciation');
+            });
+            Route::middleware('permission:assets.approve')->post('/assets/{asset}/dispose', [$assets, 'dispose'])->whereUuid('asset');
+        });
+
         Route::middleware('permission:contracts.view')->group(function () {
             Route::get('/contracts', [ContractController::class, 'index']);
             Route::get('/contracts/{contract}', [ContractController::class, 'show']);

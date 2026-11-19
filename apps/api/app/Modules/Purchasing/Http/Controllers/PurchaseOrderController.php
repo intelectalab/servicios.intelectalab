@@ -127,7 +127,7 @@ class PurchaseOrderController extends Controller
             'suppliers' => Purchasing::suppliers($tenantId),
             // Para filtrar se ofrecen todos; para elegir en un documento nuevo, solo los activos.
             'cost_centers' => Purchasing::costCenters($tenantId, false),
-            'expense_accounts' => Purchasing::expenseAccounts($tenantId),
+            'expense_accounts' => Purchasing::purchaseAccounts($tenantId),
             'default_account' => Purchasing::DEFAULT_EXPENSE_ACCOUNT,
         ]);
     }
@@ -355,7 +355,7 @@ class PurchaseOrderController extends Controller
             'items.*.description' => ['required', 'string', 'max:500'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:99999999'],
             'items.*.unit_cost' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
-            'items.*.account_code' => ['required', 'string', Purchasing::expenseAccountRule($request->attributes->get('tenant_id'))],
+            'items.*.account_code' => ['required', 'string', Purchasing::purchaseAccountRule($request->attributes->get('tenant_id'))],
         ], [
             'supplier_id.required' => 'Selecciona un proveedor.',
             'cost_center_id.required' => 'Selecciona el centro de costo.',

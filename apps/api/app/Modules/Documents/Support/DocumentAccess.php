@@ -25,7 +25,7 @@ use Illuminate\Support\Str;
 class DocumentAccess
 {
     /** Registros a los que se vincula un documento desde la pantalla: tipo => texto. */
-    public const LINKABLE = ['Party' => 'Cliente o actor', 'Contract' => 'Contrato', 'Project' => 'Proyecto', 'WorkOrder' => 'Orden de trabajo'];
+    public const LINKABLE = ['Party' => 'Cliente o actor', 'Contract' => 'Contrato', 'Project' => 'Proyecto', 'WorkOrder' => 'Orden de trabajo', 'Asset' => 'Activo fijo'];
 
     private const NONE = '00000000-0000-0000-0000-000000000000';
 
@@ -98,6 +98,7 @@ class DocumentAccess
             'Deliverable' => self::recordVisible('Project', (string) DB::table('deliverables')->where('id', $id)->value('project_id')),
             'WorkOrderChecklistItem' => self::recordVisible('WorkOrder', (string) DB::table('work_order_checklist_items')->where('id', $id)->value('work_order_id')),
             'BankStatement' => $can('treasury.view'),
+            'Asset' => $can('assets.view') && \App\Modules\Assets\Models\Asset::query()->whereKey($id)->exists(),
             default => false,
         };
     }
@@ -141,6 +142,8 @@ class DocumentAccess
         $contracts = DB::table('contracts')->whereIn('id', $ids('Contract'))->pluck('contract_number', 'id');
         $projects = DB::table('projects')->whereIn('id', $ids('Project'))->pluck('code', 'id');
         $orders = DB::table('work_orders')->whereIn('id', $ids('WorkOrder'))->pluck('code', 'id');
+        $assets = DB::table('ast_assets')->whereIn('id', $ids('Asset'))->get(['id', 'code', 'name'])->keyBy('id');
+        $visibleAssets = $can('assets.view') ? \App\Modules\Assets\Models\Asset::query()->whereIn('id', $ids('Asset'))->pluck('id')->flip() : collect();
         $deliverables = DB::table('deliverables')->join('projects', 'projects.id', '=', 'deliverables.project_id')
             ->whereIn('deliverables.id', $ids('Deliverable'))->get(['deliverables.id', 'deliverables.name', 'deliverables.project_id', 'projects.code'])->keyBy('id');
         $items = DB::table('work_order_checklist_items')->join('work_orders', 'work_orders.id', '=', 'work_order_checklist_items.work_order_id')
@@ -157,6 +160,7 @@ class DocumentAccess
 
         return $rows->groupBy('document_id')->map(fn (Collection $links) => $links->map(function ($link) use (
             $parties, $customers, $contracts, $projects, $orders, $deliverables, $items, $visibleContracts, $visibleProjects, $visibleOrders, $seesParties, $can,
+            $assets, $visibleAssets,
         ) {
             $id = $link->entity_id;
             [$label, $href] = match ($link->entity_type) {
@@ -172,6 +176,7 @@ class DocumentAccess
                     ? ["Evidencia {$items[$id]->code} · {$items[$id]->label}", $visibleOrders->has($items[$id]->work_order_id) ? "/work-orders/{$items[$id]->work_order_id}" : null]
                     : ['Evidencia de OT', null],
                 'BankStatement' => ['Extracto bancario', $can('treasury.view') ? '/banks' : null],
+                'Asset' => [isset($assets[$id]) ? "Activo {$assets[$id]->code} · {$assets[$id]->name}" : 'Activo fijo', $visibleAssets->has($id) ? "/assets/{$id}" : null],
                 default => [$link->entity_type, null],
             };
 

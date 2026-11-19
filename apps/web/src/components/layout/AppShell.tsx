@@ -8,7 +8,7 @@ import {
   Tags,
   Bell, BookOpen, CalendarOff, FileSpreadsheet, RefreshCw, Users, UsersRound, BriefcaseBusiness, Calendar, CalendarClock, CalendarDays, ChartColumn, ChartLine, ChartPie,
   Clock, Coins, Contact, Crosshair, Eye, FileSignature, FileText, Filter, Folder, Globe, HandCoins, Home, Hourglass, Key,
-  KeyRound, Landmark, Layers, LifeBuoy, ListChecks, ListTree, Lock, Package, Plug, Receipt, ReceiptText, Repeat,
+  KeyRound, Landmark, Laptop, Layers, LifeBuoy, ListChecks, ListTree, Lock, Package, Plug, Receipt, ReceiptText, Repeat,
   Scale, Send, Settings, Shield, ShieldCheck, ShoppingCart, Smartphone, SquareKanban, Target, ToggleLeft,
   TrendingUp, Upload, UserCog, UserRound, Wallet, Workflow, Wrench, X, Zap,
 } from "lucide-react";
@@ -67,6 +67,7 @@ const MENU_ITEMS: MenuItem[] = [
   { href: "/recurring", label: "Recurrencia", module: "FINANZAS", requiredPermission: "recurring.view", icon: Repeat, superModule: "Finanzas" },
   { href: "/banks", label: "Bancos y caja", module: "FINANZAS", requiredPermission: "treasury.view", icon: Landmark, superModule: "Finanzas" },
   { href: "/cash-flow", label: "Flujo de caja", module: "FINANZAS", requiredPermission: "treasury.view", icon: ChartLine, superModule: "Finanzas" },
+  { href: "/assets", label: "Activos fijos", module: "ACTIVOS", requiredPermission: "assets.view", icon: Laptop, superModule: "Finanzas" },
   { href: "/fiscal", label: "Facturación electrónica", module: "FINANZAS", requiredPermission: "fiscal.view", icon: ShieldCheck, superModule: "Finanzas" },
   { href: "/exchange-rates", label: "Monedas y tipo de cambio", module: "FINANZAS", requiredPermission: "fiscal.view", icon: TrendingUp, superModule: "Finanzas" },
 

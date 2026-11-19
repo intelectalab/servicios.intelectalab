@@ -13,7 +13,7 @@ class Chart
 {
     public const TYPES = ['ASSET' => 'Activo', 'LIABILITY' => 'Pasivo', 'EQUITY' => 'Patrimonio', 'INCOME' => 'Ingreso', 'EXPENSE' => 'Gasto'];
 
-    /** Código => [nombre, tipo, imputable]. La naturaleza sale del tipo: activo y gasto, deudora. */
+    /** Código => [nombre, tipo, imputable, naturaleza?]. Sin naturaleza, sale del tipo: activo y gasto, deudora. */
     public const PCGE = [
         '10' => ['Efectivo y equivalentes de efectivo', 'ASSET', false],
         '1011' => ['Caja', 'ASSET', true],
@@ -25,6 +25,18 @@ class Chart
         '122' => ['Anticipos de clientes', 'LIABILITY', true],
         '16' => ['Cuentas por cobrar diversas – terceros', 'ASSET', false],
         '1629' => ['Otras cuentas por cobrar diversas (detracciones y retenciones por recibir)', 'ASSET', true],
+        '1653' => ['Venta de activo inmovilizado – por cobrar', 'ASSET', true],
+        // Activos fijos (Finanzas → Activos fijos): costo por tipo de bien y depreciación acumulada.
+        '33' => ['Propiedad, planta y equipo', 'ASSET', false],
+        '3331' => ['Maquinarias y equipos de explotación', 'ASSET', true],
+        '3341' => ['Vehículos motorizados', 'ASSET', true],
+        '3351' => ['Muebles y enseres', 'ASSET', true],
+        '3361' => ['Equipo para procesamiento de información (cómputo)', 'ASSET', true],
+        '3369' => ['Otros equipos', 'ASSET', true],
+        '3371' => ['Herramientas', 'ASSET', true],
+        // La depreciación acumulada resta del activo: es de naturaleza acreedora.
+        '39' => ['Depreciación, amortización y agotamiento acumulados', 'ASSET', false, 'C'],
+        '3913' => ['Depreciación acumulada – Propiedad, planta y equipo (costo)', 'ASSET', true, 'C'],
         '40' => ['Tributos por pagar', 'LIABILITY', false],
         '40111' => ['IGV – Cuenta propia', 'LIABILITY', true],
         '40113' => ['IGV – Régimen de retenciones', 'LIABILITY', true],
@@ -49,11 +61,16 @@ class Chart
         '6392' => ['Servicios de terceros subcontratados', 'EXPENSE', true],
         '6394' => ['Licencias y servicios cloud', 'EXPENSE', true],
         '65' => ['Otros gastos de gestión', 'EXPENSE', false],
+        '6551' => ['Costo neto de enajenación de activos inmovilizados', 'EXPENSE', true],
         '6563' => ['Suministros y repuestos', 'EXPENSE', true],
         '67' => ['Gastos financieros', 'EXPENSE', false],
         '6761' => ['Pérdida por diferencia de cambio', 'EXPENSE', true],
+        '68' => ['Valuación y deterioro de activos y provisiones', 'EXPENSE', false],
+        '6814' => ['Depreciación de propiedad, planta y equipo – costo', 'EXPENSE', true],
         '70' => ['Ventas', 'INCOME', false],
         '7041' => ['Prestación de servicios – terceros', 'INCOME', true],
+        '75' => ['Otros ingresos de gestión', 'INCOME', false],
+        '7561' => ['Enajenación de activos inmovilizados', 'INCOME', true],
         '77' => ['Ingresos financieros', 'INCOME', false],
         '7761' => ['Ganancia por diferencia de cambio', 'INCOME', true],
     ];
@@ -71,14 +88,41 @@ class Chart
     {
         if (! DB::table('acc_accounts')->where('tenant_id', $tenantId)->exists()) {
             $rows = [];
-            foreach (self::PCGE as $code => [$name, $type, $postable]) {
+            foreach (self::PCGE as $code => $account) {
+                [$name, $type, $postable] = $account;
                 $code = (string) $code;
                 $rows[] = [
-                    'tenant_id' => $tenantId, 'code' => $code, 'name' => $name, 'account_type' => $type, 'nature' => self::nature($type),
+                    'tenant_id' => $tenantId, 'code' => $code, 'name' => $name, 'account_type' => $type, 'nature' => $account[3] ?? self::nature($type),
                     'postable' => $postable, 'parent_code' => self::parentOf($code), 'active' => true, 'is_system' => true,
                 ];
             }
             DB::table('acc_accounts')->insertOrIgnore($rows);
+        }
+    }
+
+    /**
+     * Agrega del PCGE las cuentas que le falten a la empresa (p. ej. las de activos fijos en un plan
+     * sembrado antes de que existieran). No toca las que ya tiene, aunque estén inactivas.
+     */
+    public static function require(string $tenantId, array $codes): void
+    {
+        self::ensure($tenantId);
+        $existing = DB::table('acc_accounts')->where('tenant_id', $tenantId)->whereIn('code', $codes)->pluck('code')->all();
+        $rows = [];
+        foreach (array_diff($codes, $existing) as $code) {
+            if (! isset(self::PCGE[$code])) {
+                continue;
+            }
+            $account = self::PCGE[$code];
+            $rows[] = [
+                'tenant_id' => $tenantId, 'code' => (string) $code, 'name' => $account[0], 'account_type' => $account[1],
+                'nature' => $account[3] ?? self::nature($account[1]), 'postable' => $account[2], 'parent_code' => self::parentOf((string) $code),
+                'active' => true, 'is_system' => true,
+            ];
+        }
+        if ($rows) {
+            DB::table('acc_accounts')->insertOrIgnore($rows);
+            unset(self::$names[$tenantId]);
         }
     }
 

@@ -14,6 +14,8 @@ class AuditCatalog
     /** entity_type => nombre visible. */
     public const ENTITIES = [
         'HourBank' => 'Bolsa de horas',
+        'Asset' => 'Activo fijo',
+        'AssetDepreciation' => 'Depreciación de activos',
         'HrPosition' => 'Puesto',
         'LeaveRequest' => 'Ausencia',
         'LeaveType' => 'Tipo de ausencia',
@@ -96,6 +98,17 @@ class AuditCatalog
 
     /** Acciones cuyo texto no sale del verbo final. */
     public const ACTIONS = [
+        'asset.create' => 'Alta de activo fijo',
+        'asset.update' => 'Edición de activo fijo',
+        'asset.repair' => 'Activo enviado a reparación',
+        'asset.back_in_service' => 'Activo de vuelta en uso',
+        'asset.dispose' => 'Baja de activo fijo',
+        'asset.move' => 'Traslado de activo fijo',
+        'asset.maintenance' => 'Mantenimiento de activo registrado',
+        'asset.maintenance_update' => 'Mantenimiento de activo corregido',
+        'asset.depreciate' => 'Depreciación de activos fijos',
+        'supplier_invoice.asset' => 'Comprobante registrado como activo fijo',
+        'supplier_invoice.asset_account' => 'Comprobante pasado a cuenta de activo fijo',
         'hour_bank.create' => 'Alta de bolsa de horas',
         'hour_bank.update' => 'Edición de bolsa de horas',
         'hour_bank.suspend' => 'Suspensión de bolsa de horas',

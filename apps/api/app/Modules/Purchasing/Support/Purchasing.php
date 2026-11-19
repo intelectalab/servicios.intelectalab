@@ -136,6 +136,34 @@ class Purchasing
         return collect(Chart::options($tenantId, ['EXPENSE']))->map(fn (array $account) => ['code' => $account['code'], 'name' => $account['name']])->values()->all();
     }
 
+    /** Lo que se compra: cuentas de gasto y, para un bien que será activo fijo, las de la cuenta 33. */
+    public static function purchaseAccounts(string $tenantId): array
+    {
+        Chart::require($tenantId, \App\Modules\Assets\Support\AssetPosting::ACCOUNTS);
+
+        return collect(Chart::options($tenantId, ['EXPENSE', 'ASSET']))
+            ->filter(fn (array $account) => $account['type'] === 'EXPENSE' || self::isAssetAccount($account['code']))
+            ->map(fn (array $account) => ['code' => $account['code'], 'name' => $account['type'] === 'ASSET' ? "{$account['name']} (activo fijo)" : $account['name']])
+            ->values()->all();
+    }
+
+    /** Cuenta 33 (propiedad, planta y equipo): lo comprado es un activo fijo, no un gasto. */
+    public static function isAssetAccount(?string $code): bool
+    {
+        return is_string($code) && str_starts_with($code, '33');
+    }
+
+    /** Regla de validación de lo que se compra: una cuenta de gasto o una cuenta 33, imputable y activa. */
+    public static function purchaseAccountRule(string $tenantId): \Closure
+    {
+        return function (string $attribute, $value, \Closure $fail) use ($tenantId) {
+            $code = is_string($value) ? $value : null;
+            if (! Chart::postable($tenantId, $code, ['EXPENSE']) && ! (self::isAssetAccount($code) && Chart::postable($tenantId, $code, ['ASSET']))) {
+                $fail('Selecciona una cuenta de gasto o de activo fijo (33) del plan de cuentas.');
+            }
+        };
+    }
+
     public static function detractionCodes(): array
     {
         return collect(Withholding::CODES)->map(fn (array $code, string $key) => ['code' => (string) $key, 'name' => $code[0], 'rate' => (float) $code[1]])->values()->all();

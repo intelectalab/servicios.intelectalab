@@ -1,7 +1,7 @@
 export type DocumentStatus = "ACTIVE" | "QUARANTINED" | "ARCHIVED";
 export type DocumentVisibility = "INTERNAL" | "PORTAL";
 export type AntivirusStatus = "PENDING" | "CLEAN" | "INFECTED" | "FAILED";
-export type LinkType = "Party" | "Contract" | "Project" | "WorkOrder";
+export type LinkType = "Party" | "Contract" | "Project" | "WorkOrder" | "Asset";
 
 export interface DocumentLink {
   type: string;

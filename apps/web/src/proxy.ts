@@ -7,7 +7,7 @@ import { SCOPE_COOKIE, TOKEN_COOKIE } from "@/lib/auth";
 const AUTH_ROUTES = ["/login", "/forgot-password", "/reset-password", "/e"];
 
 // Cada tipo de cuenta tiene su propia consola y no entra a la otra.
-const TENANT_PREFIXES = ["/dashboard", "/notifications", "/customers", "/suppliers", "/employees", "/actors", "/crm", "/services", "/quotations", "/contracts", "/hour-banks", "/orders", "/portal-requests", "/contracted-services", "/work-orders", "/checklist-templates", "/projects", "/timesheets", "/hr", "/agenda", "/campo", "/billable-events", "/invoices", "/receivables", "/payments", "/recurring", "/banks", "/fiscal", "/exchange-rates", "/purchase-orders", "/supplier-invoices", "/payables", "/journal", "/ledger", "/financial-statements", "/budgets", "/chart-of-accounts", "/tickets", "/warranty-claims", "/sla-calendar", "/documents", "/credentials", "/reports", "/workflows", "/imports", "/messaging", "/approval-rules", "/security", "/integrations", "/audit", "/plan", "/roles", "/users", "/portal-users", "/settings", "/profile"];
+const TENANT_PREFIXES = ["/dashboard", "/notifications", "/customers", "/suppliers", "/employees", "/actors", "/crm", "/services", "/quotations", "/contracts", "/hour-banks", "/rate-cards", "/orders", "/portal-requests", "/contracted-services", "/work-orders", "/checklist-templates", "/projects", "/timesheets", "/hr", "/agenda", "/campo", "/billable-events", "/invoices", "/receivables", "/payments", "/recurring", "/collections", "/banks", "/cash-flow", "/assets", "/fiscal", "/exchange-rates", "/purchase-orders", "/supplier-invoices", "/payables", "/journal", "/ledger", "/financial-statements", "/budgets", "/chart-of-accounts", "/tickets", "/warranty-claims", "/sla-calendar", "/sla-rules", "/documents", "/credentials", "/reports", "/workflows", "/imports", "/messaging", "/approval-rules", "/security", "/integrations", "/audit", "/plan", "/roles", "/users", "/portal-users", "/settings", "/profile"];
 const PLATFORM_PREFIXES = ["/superadmin"];
 // Portal de clientes: experiencia aparte. "/portal" no coincide con "/portal-requests" ni "/portal-users".
 const PORTAL_PREFIXES = ["/portal"];
@@ -108,6 +108,8 @@ export const config = {
     "/services/:path*",
     "/quotations/:path*",
     "/contracts/:path*",
+    "/hour-banks/:path*",
+    "/rate-cards/:path*",
     "/orders/:path*",
     "/portal-requests/:path*",
     "/contracted-services/:path*",
@@ -122,6 +124,9 @@ export const config = {
     "/receivables/:path*",
     "/payments/:path*",
     "/recurring/:path*",
+    "/collections/:path*",
+    "/cash-flow/:path*",
+    "/assets/:path*",
     "/banks/:path*",
     "/fiscal/:path*",
     "/exchange-rates/:path*",
@@ -146,6 +151,7 @@ export const config = {
     "/integrations/:path*",
     "/plan/:path*",
     "/sla-calendar/:path*",
+    "/sla-rules/:path*",
     "/audit/:path*",
     "/roles/:path*",
     "/users/:path*",

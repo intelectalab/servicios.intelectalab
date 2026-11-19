@@ -129,6 +129,14 @@ class DocumentController extends Controller
                 ->map(fn ($row) => ['type' => 'WorkOrder', 'id' => $row->id, 'label' => "{$row->code} · {$row->title}", 'customer' => (bool) $row->customer_id]));
         }
 
+        if ($can('assets.view') && \App\Modules\Subscription\Support\TenantModules::isEnabled((string) $request->attributes->get('tenant_id'), 'ACTIVOS')) {
+            $targets = $targets->concat(\App\Modules\Assets\Models\Asset::query()
+                ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('code', 'ILIKE', $like)->orWhere('name', 'ILIKE', $like)))
+                ->orderByDesc('created_at')->limit(self::OPTIONS_LIMIT)
+                ->get(['id', 'code', 'name'])
+                ->map(fn ($row) => ['type' => 'Asset', 'id' => $row->id, 'label' => "Activo {$row->code} · {$row->name}", 'customer' => false]));
+        }
+
         return response()->json([
             'categories' => DocumentStore::CATEGORIES,
             'link_types' => DocumentAccess::LINKABLE,

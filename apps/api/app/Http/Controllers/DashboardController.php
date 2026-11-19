@@ -287,6 +287,18 @@ class DashboardController extends Controller
                 ->whereExists($signed('CLIENTE', true))->whereExists($signed('EMPRESA', false))->count(),
                 'contratos esperan la firma de la empresa', '/contracts');
         }
+        if ($this->on('assets.manage')) {
+            $live = fn () => \App\Modules\Assets\Models\Asset::query()->where('ast_assets.status', '<>', 'DISPOSED');
+            $items[] = $item('assets_maintenance', 'warning', 'tool', $live()->where('ast_assets.next_maintenance_on', '<=',
+                LocalTime::today()->addDays(\App\Modules\Assets\Http\Controllers\AssetController::MAINTENANCE_NOTICE_DAYS)->toDateString())->count(),
+                'activos con mantenimiento vencido o por vencer ('.\App\Modules\Assets\Http\Controllers\AssetController::MAINTENANCE_NOTICE_DAYS.' días)', '/assets?status=MAINTENANCE');
+            // La tarea del día 1 deprecia el mes anterior: si algo quedó sin depreciar, se avisa.
+            $month = \App\Modules\Assets\Support\Depreciation::lastClosedPeriod();
+            $items[] = $item('assets_depreciation', 'info', 'tool', $live()->where('ast_assets.depreciation_from', '<=', $month)
+                ->where(fn ($q) => $q->whereNull('ast_assets.last_depreciated_period')->orWhere('ast_assets.last_depreciated_period', '<', $month))
+                ->whereColumn('ast_assets.accumulated_depreciation', '<', DB::raw('ast_assets.acquisition_cost - ast_assets.salvage_value'))->count(),
+                "activos sin depreciar en ".\App\Modules\Assets\Support\Depreciation::periodLabel($month), '/assets');
+        }
         if ($this->isTechnician()) {
             $items[] = $item('my_work_orders', 'info', 'wrench', WorkOrder::where('assigned_user_id', $this->userId)->whereIn('status', ['ASSIGNED', 'IN_PROGRESS'])->count(),
                 'órdenes asignadas a ti', '/campo');

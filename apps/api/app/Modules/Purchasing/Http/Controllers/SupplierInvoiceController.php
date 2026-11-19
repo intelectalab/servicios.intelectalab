@@ -97,7 +97,7 @@ class SupplierInvoiceController extends Controller
         return response()->json([
             'suppliers' => Purchasing::suppliers($tenantId),
             'cost_centers' => Purchasing::costCenters($tenantId, false),
-            'expense_accounts' => Purchasing::expenseAccounts($tenantId),
+            'expense_accounts' => Purchasing::purchaseAccounts($tenantId),
             'default_account' => Purchasing::DEFAULT_EXPENSE_ACCOUNT,
             'detraction_codes' => Purchasing::detractionCodes(),
             'terms_days' => Billing::DEFAULT_TERMS_DAYS,
@@ -136,7 +136,7 @@ class SupplierInvoiceController extends Controller
             'currency' => ['required', 'in:PEN,USD'],
             'purchase_order_id' => ['nullable', 'uuid'],
             'cost_center_id' => ['required', 'uuid'],
-            'expense_account' => ['required', 'string', Purchasing::expenseAccountRule($request->attributes->get('tenant_id'))],
+            'expense_account' => ['required', 'string', Purchasing::purchaseAccountRule($request->attributes->get('tenant_id'))],
             'description' => ['nullable', 'string', 'max:500'],
             'detraction_code' => ['nullable', 'in:'.implode(',', array_keys(Withholding::CODES))],
         ], [
@@ -401,6 +401,11 @@ class SupplierInvoiceController extends Controller
             // Su asiento en el libro diario (nace al aprobarlo para pago).
             'journal_entry' => ($entry = \App\Modules\Accounting\Support\Ledger::entryFor($invoice->tenant_id, 'SUPPLIER_INVOICE', $invoice->id))
                 ? ['id' => $entry->id, 'number' => $entry->entry_number] : null,
+            // Activos fijos registrados desde este comprobante (null si la empresa no tiene el módulo).
+            'assets' => \App\Modules\Subscription\Support\TenantModules::isEnabled((string) $invoice->tenant_id, 'ACTIVOS')
+                ? DB::table('ast_assets')->where('supplier_invoice_id', $invoice->id)->orderBy('code')->get(['id', 'code', 'name', 'acquisition_cost', 'status'])
+                    ->map(fn ($asset) => ['id' => $asset->id, 'code' => $asset->code, 'name' => $asset->name, 'cost' => (float) $asset->acquisition_cost, 'status' => $asset->status])->values()
+                : null,
             'history' => AuditHistory::for('SupplierInvoice', $invoice->id),
         ];
     }

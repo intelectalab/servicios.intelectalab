@@ -32,6 +32,7 @@ class ImportReport
         'leads' => 'Leads (CRM)',
         'checklists' => 'Plantillas de checklist',
         'journal' => 'Asientos contables',
+        'assets' => 'Activos fijos',
     ];
 
     /** Detalle guardado en el historial: las filas que no entraron, hasta este número. */

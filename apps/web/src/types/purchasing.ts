@@ -152,6 +152,8 @@ export interface SupplierInvoiceDetail extends SupplierInvoice {
   } | null;
   /** Su asiento en el libro diario (nace al aprobarlo para pago). */
   journal_entry: { id: string; number: string } | null;
+  /** Activos fijos registrados desde el comprobante (null si la empresa no tiene el módulo). */
+  assets: { id: string; code: string; name: string; cost: number; status: string }[] | null;
   history: HistoryEntry[];
 }
 
