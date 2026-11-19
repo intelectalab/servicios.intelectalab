@@ -269,6 +269,75 @@ const PROJECT_HISTORY_LABELS: Record<string, string> = {
   "project.deliverable.approve": "Entregable aprobado",
   "project.deliverable.return": "Entregable devuelto",
   "project.deliverable.deliver": "Entregable entregado",
+  "project.phase.create": "Fase creada",
+  "project.phase.update": "Fase editada",
+  "project.milestone.create": "Hito creado",
+  "project.milestone.update": "Hito editado",
+  "project.milestone.start": "Hito iniciado",
+  "project.milestone.submit": "Hito enviado al cliente",
+  "project.milestone.complete": "Hito completado",
+  "project.milestone.approve": "Hito aprobado por el cliente",
+  "project.milestone.reject": "Hito observado por el cliente",
+  "project.milestone.cancel": "Hito cancelado",
+  "project.member.add": "Persona agregada al equipo",
+  "project.member.update": "Equipo actualizado",
+  "project.member.remove": "Persona retirada del equipo",
+  "project.external.create": "Especialista propuesto",
+  "project.external.update": "Especialista editado",
+  "project.external.activate": "Especialista activado",
+  "project.external.complete": "Especialista completado",
+  "project.external.cancel": "Especialista cancelado",
+  "project.log.create": "Registro en la bitácora",
+  "project.change.create": "Solicitud de cambio registrada",
+  "project.change.update": "Solicitud de cambio editada",
+  "project.change.submit": "Cambio enviado a evaluación",
+  "project.change.approve": "Cambio aprobado",
+  "project.change.reject": "Cambio rechazado",
+  "project.change.apply": "Cambio aplicado al presupuesto",
+  "project.change.attach": "Adenda adjuntada",
+  "project.report.create": "Informe creado",
+  "project.report.update": "Informe editado",
+  "project.report.send": "Informe enviado al cliente",
+  "project.document.download": "Documento descargado",
+  "project.deliverable.attach": "Documento del entregable adjuntado",
+  "project.deliverable.download": "Entregable descargado",
+  "project.plan": "Planificación",
+  "project.start": "Inicio",
+  "project.hold": "Pausa",
+  "project.resume": "Reanudación",
+  "project.complete": "Cierre del proyecto",
+  "project.cancel": "Cancelación",
 };
+
+export const MILESTONE_STATES: [string, string, Tone][] = [
+  ["PENDING", "Pendiente", "neutral"],
+  ["IN_PROGRESS", "En curso", "accent"],
+  ["AWAITING_CLIENT", "Por aprobar (cliente)", "info"],
+  ["REJECTED", "Observado por el cliente", "warning"],
+  ["COMPLETED", "Completado", "success"],
+  ["CANCELLED", "Cancelado", "muted"],
+];
+
+export const PHASE_TONES: Record<string, Tone> = { PENDING: "neutral", IN_PROGRESS: "accent", DONE: "success" };
+
+export const ASSIGNMENT_STATES: [string, string, Tone][] = [
+  ["PROPOSED", "Propuesta", "neutral"],
+  ["ACTIVE", "Activa", "accent"],
+  ["COMPLETED", "Completada", "success"],
+  ["CANCELLED", "Cancelada", "muted"],
+];
+
+export const CHANGE_STATES: [string, string, Tone][] = [
+  ["DRAFT", "Borrador", "neutral"],
+  ["SUBMITTED", "En evaluación", "info"],
+  ["APPROVED", "Aprobada", "success"],
+  ["REJECTED", "Rechazada", "danger"],
+  ["APPLIED", "Aplicada", "success"],
+];
+
+export const LOG_CATEGORIES: [string, string][] = [
+  ["BUG_FIX", "Corrección de error"], ["ARCHITECTURE", "Arquitectura"], ["FEATURE", "Funcionalidad"], ["CONFIG", "Configuración"],
+  ["PERFORMANCE", "Rendimiento"], ["SECURITY", "Seguridad"], ["INTEGRATION", "Integración"], ["DOCUMENTATION", "Documentación"], ["OTHER", "Otro"],
+];
 
 export const projectHistoryLabel = (entry: HistoryEntry) => PROJECT_HISTORY_LABELS[entry.action] ?? entry.action;

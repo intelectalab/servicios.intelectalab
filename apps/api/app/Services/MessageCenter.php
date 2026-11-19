@@ -38,6 +38,9 @@ class MessageCenter
         'work_order.assigned' => 'Orden de trabajo asignada',
         'time_entry.submitted' => 'Horas por aprobar',
         'cost_entry.submitted' => 'Costo por aprobar',
+        'project.change_submitted' => 'Solicitud de cambio por evaluar',
+        'project.milestone_decided' => 'El cliente decidió un hito',
+        'project.consumption_alert' => 'Proyecto cerca de su presupuesto',
         'purchase_order.submitted' => 'Orden de compra por aprobar',
         'supplier_invoice.registered' => 'Comprobante de proveedor por aprobar',
         'portal_request.created' => 'Nueva solicitud del portal',
@@ -70,6 +73,22 @@ class MessageCenter
             'variables' => ['cliente', 'numero', 'asunto', 'mensaje', 'empresa', 'enlace'],
             'subject' => 'Respuesta a tu ticket {numero}',
             'body' => "Hola, {cliente}:\n\nRespondimos tu ticket {numero} ({asunto}):\n\n{mensaje}",
+        ],
+        'customer.milestone_awaiting' => [
+            'label' => 'Hito por aprobar del cliente',
+            'variables' => ['cliente', 'proyecto', 'hito', 'empresa', 'enlace'],
+            'subject' => 'Hito por aprobar: {hito}',
+            'body' => "Hola, {cliente}:
+
+El hito «{hito}» del proyecto {proyecto} está listo para tu revisión. Puedes aprobarlo u observarlo desde tu portal.",
+        ],
+        'customer.project_report' => [
+            'label' => 'Informe de avance del proyecto',
+            'variables' => ['cliente', 'proyecto', 'periodo', 'empresa', 'enlace'],
+            'subject' => 'Informe de avance: {proyecto}',
+            'body' => "Hola, {cliente}:
+
+Te compartimos el informe de avance del proyecto {proyecto} del {periodo}. Lo encuentras en tu portal.",
         ],
         'customer.ticket_resolved' => [
             'label' => 'Ticket del cliente resuelto',

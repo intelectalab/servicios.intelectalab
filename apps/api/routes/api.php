@@ -520,6 +520,47 @@ Route::prefix('v1')->group(function () {
             Route::post('/projects/{project}/deliverables/{deliverable}/return', [ProjectController::class, 'returnDeliverable']);
         });
 
+        // Gestión de servicios dentro del proyecto (fases e hitos, equipo, especialistas, bitácora,
+        // solicitudes de cambio e informes). Todo cuelga de /projects/{project}: lo protege la versión del proyecto.
+        $sm = \App\Modules\Operations\Http\Controllers\ServiceManagementController::class;
+        Route::middleware('permission:projects.view')->group(function () use ($sm) {
+            Route::get('/projects/{project}/service-options', [$sm, 'options']);
+            Route::get('/projects/{project}/external/{assignment}/purchase-orders', [$sm, 'purchaseOrders']);
+            Route::get('/projects/{project}/documents/{document}/url', [$sm, 'documentUrl']);
+            // La bitácora la escribe quien gestiona el proyecto o trabaja sus tareas (lo comprueba el controlador).
+            Route::post('/projects/{project}/logs', [$sm, 'storeLog']);
+        });
+        Route::middleware('permission:projects.manage')->group(function () use ($sm) {
+            Route::post('/projects/{project}/phases', [$sm, 'storePhase']);
+            Route::put('/projects/{project}/phases/{phase}', [$sm, 'updatePhase']);
+            Route::post('/projects/{project}/milestones', [$sm, 'storeMilestone']);
+            Route::put('/projects/{project}/milestones/{milestone}', [$sm, 'updateMilestone']);
+            Route::post('/projects/{project}/milestones/{milestone}/start', [$sm, 'startMilestone']);
+            Route::post('/projects/{project}/milestones/{milestone}/submit', [$sm, 'submitMilestone']);
+            Route::post('/projects/{project}/milestones/{milestone}/complete', [$sm, 'completeMilestone']);
+            Route::put('/projects/{project}/members', [$sm, 'saveMember']);
+            Route::delete('/projects/{project}/members/{member}', [$sm, 'removeMember']);
+            Route::post('/projects/{project}/external', [$sm, 'storeAssignment']);
+            Route::put('/projects/{project}/external/{assignment}', [$sm, 'updateAssignment']);
+            Route::post('/projects/{project}/external/{assignment}/complete', [$sm, 'completeAssignment']);
+            Route::post('/projects/{project}/external/{assignment}/cancel', [$sm, 'cancelAssignment']);
+            Route::post('/projects/{project}/changes', [$sm, 'storeChange']);
+            Route::put('/projects/{project}/changes/{change}', [$sm, 'updateChange']);
+            Route::post('/projects/{project}/changes/{change}/submit', [$sm, 'submitChange']);
+            Route::post('/projects/{project}/changes/{change}/document', [$sm, 'attachChangeDocument']);
+            Route::post('/projects/{project}/reports', [$sm, 'storeReport']);
+            Route::put('/projects/{project}/reports/{report}', [$sm, 'updateReport']);
+            Route::post('/projects/{project}/reports/{report}/send', [$sm, 'sendReport']);
+        });
+        // Lo que decide quien supervisa: cancelar hitos, activar especialistas y decidir los cambios.
+        Route::middleware('permission:projects.approve')->group(function () use ($sm) {
+            Route::post('/projects/{project}/milestones/{milestone}/cancel', [$sm, 'cancelMilestone']);
+            Route::post('/projects/{project}/external/{assignment}/activate', [$sm, 'activateAssignment']);
+            Route::post('/projects/{project}/changes/{change}/approve', [$sm, 'approveChange']);
+            Route::post('/projects/{project}/changes/{change}/reject', [$sm, 'rejectChange']);
+            Route::post('/projects/{project}/changes/{change}/apply', [$sm, 'applyChange']);
+        });
+
         // Agenda
         Route::middleware('permission:agenda.view')->group(function () {
             Route::get('/agenda', [AgendaController::class, 'index']);
@@ -1133,6 +1174,14 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware('portal.section:services')->get('/services', [PortalCommercialController::class, 'services']);
         Route::middleware('portal.section:services')->get('/hour-banks', [\App\Modules\Services\Http\Controllers\HourBankController::class, 'portal']);
+        // Mis proyectos: avance, hitos, horas e informes; aprobar u observar hitos es del Portal Admin.
+        Route::middleware('portal.section:projects')->group(function () {
+            Route::get('/projects', [\App\Modules\Portal\Http\Controllers\PortalProjectController::class, 'index']);
+            Route::get('/projects/{project}', [\App\Modules\Portal\Http\Controllers\PortalProjectController::class, 'show']);
+            Route::post('/projects/{project}/documents/{document}/url', [\App\Modules\Portal\Http\Controllers\PortalProjectController::class, 'documentUrl']);
+        });
+        Route::middleware('portal.section:milestones')
+            ->post('/milestones/{milestone}/decision', [\App\Modules\Portal\Http\Controllers\PortalProjectController::class, 'decide']);
         // PDF de un contrato: desde Mis servicios o desde Documentos (el controlador pide una de las dos secciones).
         Route::get('/contracts/{contract}', [PortalCommercialController::class, 'contract']);
         Route::middleware('portal.section:sign')->group(function () {

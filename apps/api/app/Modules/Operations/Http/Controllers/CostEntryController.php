@@ -129,6 +129,9 @@ class CostEntryController extends Controller
             $cost->update(['status' => 'APPROVED', 'approved' => true, 'approved_by' => $request->user()->id, 'approved_at' => now(), 'reject_reason' => null]);
             $this->audit($request, $cost, 'cost_entry.approve', ['from' => 'SUBMITTED', 'to' => 'APPROVED']);
         });
+        if ($cost->project_id) {
+            \App\Modules\Operations\Support\ServiceManagement::checkAlerts($cost->project_id);
+        }
 
         return response()->json($this->row($cost->load(self::WITH), $request->user()->id));
     }

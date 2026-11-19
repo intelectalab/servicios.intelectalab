@@ -108,6 +108,8 @@ export interface ProjectMetrics {
   pending_hours: number;
   labor_cost: number;
   other_cost: number;
+  /** Especialistas externos activos o completados: el subtotal de su orden de compra. */
+  external_cost: number;
   cost: number;
   margin: number;
   margin_pct: number;
@@ -180,6 +182,8 @@ export interface ProjectDetail extends Project {
   /** null si el rol no tiene permiso de ver entregables. */
   deliverables: Deliverable[] | null;
   history: HistoryEntry[];
+  /** Gestión de servicios: fases e hitos, equipo, especialistas, bitácora, cambios, informes y rentabilidad. */
+  service: ProjectService;
 }
 
 export interface ProjectOptions {
@@ -359,4 +363,186 @@ export interface ChecklistTemplateSummary {
 
 export interface ChecklistTemplateOptions {
   services: { id: string; code: string; name: string; active: boolean }[];
+}
+
+// ------------------------------------------------------------------ Gestión de servicios
+
+export type MilestoneStatus = "PENDING" | "IN_PROGRESS" | "AWAITING_CLIENT" | "COMPLETED" | "REJECTED" | "CANCELLED";
+
+export interface ProjectPhase {
+  id: string;
+  position: number;
+  name: string;
+  starts_on: string | null;
+  ends_on: string | null;
+  status: "PENDING" | "IN_PROGRESS" | "DONE";
+  status_label: string;
+  milestones: number;
+  completed: number;
+}
+
+export interface ProjectMilestone {
+  id: string;
+  phase_id?: string;
+  position: number;
+  name: string;
+  description?: string;
+  due_date?: string;
+  hours_estimated?: number;
+  client_approval_required: boolean;
+  billing_amount?: number;
+  status: MilestoneStatus;
+  status_label: string;
+  submitted_at?: string;
+  decided_by?: string;
+  decided_at?: string;
+  decision_note?: string;
+  completed_on?: string;
+  cancel_reason?: string;
+  billable_event_id?: string;
+  event_status?: "PENDING" | "INVOICED" | "CANCELLED";
+  overdue: boolean;
+}
+
+export interface ProjectMember {
+  id: string;
+  user_id: string;
+  name: string;
+  role: string | null;
+  hours_allocated: number | null;
+  hours_worked: number;
+  hourly_cost: number;
+  active: boolean;
+  is_manager: boolean;
+}
+
+export type AssignmentStatus = "PROPOSED" | "ACTIVE" | "COMPLETED" | "CANCELLED";
+
+export interface ExternalAssignment {
+  id: string;
+  supplier: { id: string; name: string | null };
+  phase: { id: string; name: string } | null;
+  scope: string;
+  rate_type: "HOURLY" | "FIXED";
+  rate_amount: number;
+  currency: string;
+  hours_estimated: number | null;
+  hours_actual: number | null;
+  estimated_amount: number;
+  actual_amount: number | null;
+  purchase_order: { id: string; number: string; status: string; subtotal: number; currency: string } | null;
+  status: AssignmentStatus;
+  status_label: string;
+  cancel_reason: string | null;
+  activated_at: string | null;
+  completed_at: string | null;
+}
+
+export interface TechnicalLog {
+  id: string;
+  log_date: string;
+  category: string;
+  category_label: string;
+  title: string;
+  description: string;
+  root_cause: string | null;
+  solution: string | null;
+  minutes: number | null;
+  budget_impact: number | null;
+  schedule_impact_days: number | null;
+  author: string;
+  milestone: { id: string; name: string } | null;
+  specialist: { id: string; name: string | null } | null;
+  created_at: string;
+}
+
+export type ChangeStatus = "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED" | "APPLIED";
+
+export interface ChangeRequest {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  origin: "CLIENT" | "INTERNAL";
+  requested_by_name: string | null;
+  impact_hours: number;
+  impact_amount: number;
+  currency: string;
+  status: ChangeStatus;
+  status_label: string;
+  created_by: { id: string; name: string };
+  created_at: string;
+  submitted_at: string | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  applied_by: string | null;
+  applied_at: string | null;
+  document: { id: string; title: string } | null;
+}
+
+export interface ReportSnapshot {
+  project?: { code: string; name: string; status: string };
+  progress?: number;
+  hours?: { period: number; total: number; budget: number };
+  milestones?: { name: string; status: string; due_date: string | null; completed_on: string | null }[];
+  milestones_completed_in_period?: number;
+  deliverables?: { name: string; status: string; delivered_at: string | null }[];
+  changes?: { code: string; title: string; impact_hours: number }[];
+  technical_work?: { category: string; total: number }[];
+}
+
+export interface ProjectReport {
+  id: string;
+  code: string;
+  period_start: string;
+  period_end: string;
+  summary: string;
+  snapshot: ReportSnapshot;
+  status: "DRAFT" | "SENT";
+  status_label: string;
+  document_id?: string;
+  sent_at?: string;
+  sent_by?: string;
+  sent_to?: string;
+  created_by?: string;
+  created_at: string;
+}
+
+export interface Profitability {
+  revenue: number;
+  billed: number;
+  invoiced: number;
+  pending_billing: number;
+  billing_milestones: number;
+  labor_cost: number;
+  other_cost: number;
+  external_cost: number;
+  cost: number;
+  profit: number;
+  profit_pct: number | null;
+  expected_margin: number;
+  hours_pct: number | null;
+  budget_pct: number | null;
+  alert_pct: number;
+  hours_alert: boolean;
+  budget_alert: boolean;
+}
+
+export interface ProjectService {
+  currency: string;
+  phases: ProjectPhase[];
+  milestones: ProjectMilestone[];
+  members: ProjectMember[];
+  external: ExternalAssignment[];
+  logs: TechnicalLog[];
+  change_requests: ChangeRequest[];
+  reports: ProjectReport[];
+  profitability: Profitability;
+}
+
+export interface ServiceOptions {
+  suppliers: { id: string; name: string | null }[];
+  people: { id: string; name: string }[];
+  currency: string;
 }

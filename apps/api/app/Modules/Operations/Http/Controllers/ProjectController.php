@@ -9,6 +9,7 @@ use App\Modules\Operations\Models\ContractedService;
 use App\Modules\Operations\Models\Deliverable;
 use App\Modules\Operations\Models\Project;
 use App\Modules\Operations\Models\Task;
+use App\Modules\Operations\Support\ServiceManagement;
 use App\Modules\Operations\Support\Technicians;
 use App\Services\AuditHistory;
 use App\Services\AuditLogger;
@@ -72,7 +73,7 @@ class ProjectController extends Controller
             'manager' => 'lower('.self::MANAGER_NAME.')',
             'start' => 'projects.start_date',
             'progress' => "CASE WHEN ({$t['estimate_total']}) > 0 THEN ({$t['estimate_done']}) / ({$t['estimate_total']}) WHEN ({$t['tasks_total']}) > 0 THEN ({$t['tasks_done']})::numeric / ({$t['tasks_total']}) ELSE 0 END",
-            'margin' => "projects.budget_revenue - ({$t['labor_cost']}) - ({$t['other_cost']})",
+            'margin' => "projects.budget_revenue - ({$t['labor_cost']}) - ({$t['other_cost']}) - ({$t['external_cost']})",
             'status' => ListSort::labels('projects.status', Project::STATES),
         ], fn ($q) => $q->orderByDesc('projects.created_at')->orderByDesc('projects.id'), 'projects.id');
 
@@ -459,7 +460,7 @@ class ProjectController extends Controller
 
     // ------------------------------------------------------------------ Apoyo
 
-    private function find(string $project): Project
+    public function find(string $project): Project
     {
         abort_unless(Str::isUuid($project), 404);
 
@@ -510,6 +511,8 @@ class ProjectController extends Controller
             'hours_pending' => $hours('sum(h.hours)', 'SUBMITTED'),
             'labor_cost' => $hours('sum(h.hours * h.hourly_cost)', 'APPROVED'),
             'other_cost' => "SELECT COALESCE(sum(c.amount), 0) FROM cost_entries c WHERE c.project_id = projects.id AND c.status = 'APPROVED'",
+            // Especialistas externos activos o completados: el subtotal de su orden de compra (RN-OPS-14).
+            'external_cost' => ServiceManagement::EXTERNAL_COST_SQL,
         ];
     }
 
@@ -522,7 +525,8 @@ class ProjectController extends Controller
         $revenue = (float) $project->budget_revenue;
         $labor = round((float) $project->labor_cost, 2);
         $other = round((float) $project->other_cost, 2);
-        $margin = round($revenue - $labor - $other, 2);
+        $external = round((float) $project->external_cost, 2);
+        $margin = round($revenue - $labor - $other - $external, 2);
 
         return [
             'id' => $project->id,
@@ -544,7 +548,8 @@ class ProjectController extends Controller
                 'pending_hours' => round((float) $project->hours_pending, 1),
                 'labor_cost' => $labor,
                 'other_cost' => $other,
-                'cost' => round($labor + $other, 2),
+                'external_cost' => $external,
+                'cost' => round($labor + $other + $external, 2),
                 'margin' => $margin,
                 'margin_pct' => $revenue > 0 ? (int) round($margin / $revenue * 100) : 0,
             ],
@@ -555,14 +560,16 @@ class ProjectController extends Controller
         ];
     }
 
-    private function detail(Project $project, Request $request): array
+    public function detail(Project $project, Request $request): array
     {
         $project = $this->listing()
             ->with('contract:id,contract_number', 'tasks.assignee:id,name')
             ->findOrFail($project->id);
 
+        $row = $this->row($project);
+
         return [
-            ...$this->row($project),
+            ...$row,
             'contract' => $project->contract ? ['id' => $project->contract->id, 'contract_number' => $project->contract->contract_number] : null,
             'tasks' => $project->tasks->sortBy('created_at')->values()->map(fn (Task $task) => [
                 'id' => $task->id,
@@ -591,6 +598,8 @@ class ProjectController extends Controller
                 ])
                 : null,
             'history' => AuditHistory::for('Project', $project->id),
+            // Gestión de servicios: fases e hitos, equipo, especialistas, bitácora, cambios, informes y rentabilidad.
+            'service' => ServiceManagement::payload($project, $row['metrics']),
         ];
     }
 

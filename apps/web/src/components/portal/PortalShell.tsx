@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type CSSPr
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Kanban,
   FileSignature, FileText, Folder, Home, Hourglass, KeyRound, Layers, LifeBuoy, Loader2, Lock, LogOut, Moon, Receipt, Send, Sun, ToggleLeft, Users,
   type LucideIcon,
 } from "lucide-react";
@@ -15,7 +16,7 @@ import { PORTAL_NAV, type PortalMe, type PortalSection } from "@/lib/portal";
 import { Btn, Field, INPUT, LoadError, Modal, useToasts } from "@/components/ui/proto";
 
 const ICONS: Record<PortalSection, LucideIcon> = {
-  home: Home, quotes: FileText, approve: FileText, services: Layers, sign: FileSignature, requests: Send,
+  home: Home, quotes: FileText, approve: FileText, services: Layers, projects: Kanban, milestones: Kanban, sign: FileSignature, requests: Send,
   documents: Folder, invoices: Receipt, pay: Receipt, support: LifeBuoy, support_write: LifeBuoy, users: Users,
 };
 

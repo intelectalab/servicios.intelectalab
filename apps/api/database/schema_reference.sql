@@ -2,7 +2,10 @@
 -- PostgreSQL database dump
 --
 
-\restrict 6u2ibVYzBhtUAfeuQjzPZYD0ed1BDPuxPXPaynetsIz6hs3CEXpI8xZkas1fbdP
+--
+-- PostgreSQL database dump
+--
+
 
 -- Dumped from database version 17.11 (Debian 17.11-1.pgdg13+2)
 -- Dumped by pg_dump version 17.11 (Debian 17.11-1.pgdg13+2)
@@ -447,6 +450,83 @@ CREATE FUNCTION public.check_portal_user() RETURNS trigger
 
 
 ALTER FUNCTION public.check_portal_user() OWNER TO erp_user;
+
+--
+-- Name: check_project_change_request_update(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.check_project_change_request_update() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    BEGIN
+        IF OLD.status IN ('REJECTED', 'APPLIED') AND NEW.status <> OLD.status THEN
+            RAISE EXCEPTION 'Una solicitud de cambio rechazada o aplicada no cambia de estado.' USING ERRCODE = 'check_violation';
+        END IF;
+        IF OLD.status <> 'DRAFT' AND (NEW.impact_hours IS DISTINCT FROM OLD.impact_hours OR NEW.impact_amount IS DISTINCT FROM OLD.impact_amount
+            OR NEW.currency IS DISTINCT FROM OLD.currency OR NEW.created_by IS DISTINCT FROM OLD.created_by) THEN
+            RAISE EXCEPTION 'El impacto de una solicitud enviada no cambia.' USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.check_project_change_request_update() OWNER TO erp_user;
+
+--
+-- Name: check_project_external_assignment_update(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.check_project_external_assignment_update() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    BEGIN
+        IF OLD.status IN ('COMPLETED', 'CANCELLED') AND NEW.status <> OLD.status THEN
+            RAISE EXCEPTION 'Una asignación completada o cancelada no cambia de estado.' USING ERRCODE = 'check_violation';
+        END IF;
+        IF OLD.status <> 'PROPOSED' AND (NEW.supplier_id IS DISTINCT FROM OLD.supplier_id OR NEW.purchase_order_id IS DISTINCT FROM OLD.purchase_order_id
+            OR NEW.rate_type IS DISTINCT FROM OLD.rate_type OR NEW.rate_amount IS DISTINCT FROM OLD.rate_amount OR NEW.currency IS DISTINCT FROM OLD.currency) THEN
+            RAISE EXCEPTION 'El especialista, la tarifa y la orden de compra no cambian después de activar la asignación.' USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.check_project_external_assignment_update() OWNER TO erp_user;
+
+--
+-- Name: check_project_milestone_update(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.check_project_milestone_update() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    BEGIN
+        IF OLD.status IN ('COMPLETED', 'CANCELLED') AND (NEW.status <> OLD.status OR NEW.billing_amount IS DISTINCT FROM OLD.billing_amount
+            OR NEW.client_approval_required IS DISTINCT FROM OLD.client_approval_required) THEN
+            RAISE EXCEPTION 'Un hito completado o cancelado no se modifica.' USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.check_project_milestone_update() OWNER TO erp_user;
+
+--
+-- Name: check_project_report_update(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.check_project_report_update() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    BEGIN
+        IF OLD.status = 'SENT' THEN
+            RAISE EXCEPTION 'Un informe enviado no se modifica.' USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.check_project_report_update() OWNER TO erp_user;
 
 --
 -- Name: check_purchase_receipt(); Type: FUNCTION; Schema: public; Owner: erp_user
@@ -4597,6 +4677,225 @@ CREATE TABLE public.portal_users (
 ALTER TABLE public.portal_users OWNER TO erp_user;
 
 --
+-- Name: project_change_requests; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.project_change_requests (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    project_id uuid NOT NULL,
+    code character varying(30) NOT NULL,
+    title character varying(200) NOT NULL,
+    description text NOT NULL,
+    origin character varying(8) DEFAULT 'CLIENT'::character varying NOT NULL,
+    requested_by_name character varying(150),
+    impact_hours numeric(10,2) DEFAULT 0 NOT NULL,
+    impact_amount numeric(14,2) DEFAULT 0 NOT NULL,
+    currency character(3) DEFAULT 'PEN'::bpchar NOT NULL,
+    status character varying(10) DEFAULT 'DRAFT'::character varying NOT NULL,
+    submitted_at timestamp with time zone,
+    decided_by uuid,
+    decided_at timestamp with time zone,
+    decision_note text,
+    applied_by uuid,
+    applied_at timestamp with time zone,
+    document_id uuid,
+    created_by uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT project_change_requests_applied_check CHECK ((((status)::text <> 'APPLIED'::text) OR (applied_at IS NOT NULL))),
+    CONSTRAINT project_change_requests_currency_check CHECK ((currency = ANY (ARRAY['PEN'::bpchar, 'USD'::bpchar]))),
+    CONSTRAINT project_change_requests_impact_check CHECK (((impact_hours >= (0)::numeric) AND (impact_amount >= (0)::numeric))),
+    CONSTRAINT project_change_requests_origin_check CHECK (((origin)::text = ANY ((ARRAY['CLIENT'::character varying, 'INTERNAL'::character varying])::text[]))),
+    CONSTRAINT project_change_requests_rejected_check CHECK ((((status)::text <> 'REJECTED'::text) OR (btrim(COALESCE(decision_note, ''::text)) <> ''::text))),
+    CONSTRAINT project_change_requests_segregation_check CHECK ((((status)::text <> ALL ((ARRAY['APPROVED'::character varying, 'APPLIED'::character varying])::text[])) OR ((decided_by IS NOT NULL) AND (decided_by <> created_by)))),
+    CONSTRAINT project_change_requests_status_check CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'SUBMITTED'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying, 'APPLIED'::character varying])::text[]))),
+    CONSTRAINT project_change_requests_text_check CHECK (((btrim((title)::text) <> ''::text) AND (btrim(description) <> ''::text)))
+);
+
+
+ALTER TABLE public.project_change_requests OWNER TO erp_user;
+
+--
+-- Name: project_external_assignments; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.project_external_assignments (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    project_id uuid NOT NULL,
+    phase_id uuid,
+    supplier_id uuid NOT NULL,
+    scope text NOT NULL,
+    rate_type character varying(6) NOT NULL,
+    rate_amount numeric(14,2) NOT NULL,
+    currency character(3) DEFAULT 'PEN'::bpchar NOT NULL,
+    hours_estimated numeric(10,2),
+    hours_actual numeric(10,2),
+    purchase_order_id uuid,
+    status character varying(10) DEFAULT 'PROPOSED'::character varying NOT NULL,
+    cancel_reason text,
+    activated_by uuid,
+    activated_at timestamp with time zone,
+    completed_at timestamp with time zone,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT project_external_assignments_cancel_check CHECK ((((status)::text <> 'CANCELLED'::text) OR (btrim(COALESCE(cancel_reason, ''::text)) <> ''::text))),
+    CONSTRAINT project_external_assignments_currency_check CHECK ((currency = ANY (ARRAY['PEN'::bpchar, 'USD'::bpchar]))),
+    CONSTRAINT project_external_assignments_hours_check CHECK (((((rate_type)::text <> 'HOURLY'::text) OR (hours_estimated > (0)::numeric)) AND ((hours_estimated IS NULL) OR (hours_estimated >= (0)::numeric)) AND ((hours_actual IS NULL) OR (hours_actual >= (0)::numeric)))),
+    CONSTRAINT project_external_assignments_po_check CHECK ((((status)::text <> ALL ((ARRAY['ACTIVE'::character varying, 'COMPLETED'::character varying])::text[])) OR (purchase_order_id IS NOT NULL))),
+    CONSTRAINT project_external_assignments_rate_check CHECK ((((rate_type)::text = ANY ((ARRAY['HOURLY'::character varying, 'FIXED'::character varying])::text[])) AND (rate_amount > (0)::numeric))),
+    CONSTRAINT project_external_assignments_scope_check CHECK ((btrim(scope) <> ''::text)),
+    CONSTRAINT project_external_assignments_status_check CHECK (((status)::text = ANY ((ARRAY['PROPOSED'::character varying, 'ACTIVE'::character varying, 'COMPLETED'::character varying, 'CANCELLED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.project_external_assignments OWNER TO erp_user;
+
+--
+-- Name: project_members; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.project_members (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    project_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    role character varying(100),
+    hours_allocated numeric(10,2),
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT project_members_hours_check CHECK (((hours_allocated IS NULL) OR (hours_allocated >= (0)::numeric)))
+);
+
+
+ALTER TABLE public.project_members OWNER TO erp_user;
+
+--
+-- Name: project_milestones; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.project_milestones (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    project_id uuid NOT NULL,
+    phase_id uuid,
+    "position" integer DEFAULT 0 NOT NULL,
+    name character varying(200) NOT NULL,
+    description text,
+    due_date date,
+    hours_estimated numeric(10,2),
+    client_approval_required boolean DEFAULT false NOT NULL,
+    billing_amount numeric(14,2),
+    status character varying(16) DEFAULT 'PENDING'::character varying NOT NULL,
+    submitted_at timestamp with time zone,
+    decided_by_portal_user_id uuid,
+    decided_at timestamp with time zone,
+    decision_note text,
+    completed_on date,
+    completed_by uuid,
+    cancel_reason text,
+    billable_event_id uuid,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT project_milestones_amounts_check CHECK ((((hours_estimated IS NULL) OR (hours_estimated >= (0)::numeric)) AND ((billing_amount IS NULL) OR (billing_amount > (0)::numeric)))),
+    CONSTRAINT project_milestones_cancel_check CHECK ((((status)::text <> 'CANCELLED'::text) OR (btrim(COALESCE(cancel_reason, ''::text)) <> ''::text))),
+    CONSTRAINT project_milestones_client_check CHECK ((((status)::text <> 'COMPLETED'::text) OR (NOT client_approval_required) OR (decided_by_portal_user_id IS NOT NULL))),
+    CONSTRAINT project_milestones_completed_check CHECK ((((status)::text <> 'COMPLETED'::text) OR (completed_on IS NOT NULL))),
+    CONSTRAINT project_milestones_name_check CHECK ((btrim((name)::text) <> ''::text)),
+    CONSTRAINT project_milestones_rejected_check CHECK ((((status)::text <> 'REJECTED'::text) OR (btrim(COALESCE(decision_note, ''::text)) <> ''::text))),
+    CONSTRAINT project_milestones_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'IN_PROGRESS'::character varying, 'AWAITING_CLIENT'::character varying, 'COMPLETED'::character varying, 'REJECTED'::character varying, 'CANCELLED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.project_milestones OWNER TO erp_user;
+
+--
+-- Name: project_phases; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.project_phases (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    project_id uuid NOT NULL,
+    "position" integer DEFAULT 0 NOT NULL,
+    name character varying(150) NOT NULL,
+    starts_on date,
+    ends_on date,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT project_phases_dates_check CHECK (((ends_on IS NULL) OR (starts_on IS NULL) OR (ends_on >= starts_on))),
+    CONSTRAINT project_phases_name_check CHECK ((btrim((name)::text) <> ''::text))
+);
+
+
+ALTER TABLE public.project_phases OWNER TO erp_user;
+
+--
+-- Name: project_reports; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.project_reports (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    project_id uuid NOT NULL,
+    code character varying(30) NOT NULL,
+    period_start date NOT NULL,
+    period_end date NOT NULL,
+    summary text NOT NULL,
+    snapshot jsonb DEFAULT '{}'::jsonb NOT NULL,
+    status character varying(6) DEFAULT 'DRAFT'::character varying NOT NULL,
+    document_id uuid,
+    sent_at timestamp with time zone,
+    sent_by uuid,
+    sent_to text,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT project_reports_dates_check CHECK ((period_end >= period_start)),
+    CONSTRAINT project_reports_sent_check CHECK ((((status)::text <> 'SENT'::text) OR ((sent_at IS NOT NULL) AND (document_id IS NOT NULL)))),
+    CONSTRAINT project_reports_status_check CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'SENT'::character varying])::text[]))),
+    CONSTRAINT project_reports_summary_check CHECK ((btrim(summary) <> ''::text))
+);
+
+
+ALTER TABLE public.project_reports OWNER TO erp_user;
+
+--
+-- Name: project_technical_logs; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.project_technical_logs (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    project_id uuid NOT NULL,
+    milestone_id uuid,
+    author_user_id uuid NOT NULL,
+    supplier_id uuid,
+    log_date date NOT NULL,
+    category character varying(16) NOT NULL,
+    title character varying(200) NOT NULL,
+    description text NOT NULL,
+    root_cause text,
+    solution text,
+    minutes integer,
+    budget_impact numeric(14,2),
+    schedule_impact_days integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT project_technical_logs_category_check CHECK (((category)::text = ANY ((ARRAY['BUG_FIX'::character varying, 'ARCHITECTURE'::character varying, 'FEATURE'::character varying, 'CONFIG'::character varying, 'PERFORMANCE'::character varying, 'SECURITY'::character varying, 'INTEGRATION'::character varying, 'DOCUMENTATION'::character varying, 'OTHER'::character varying])::text[]))),
+    CONSTRAINT project_technical_logs_minutes_check CHECK (((minutes IS NULL) OR (minutes >= 0))),
+    CONSTRAINT project_technical_logs_text_check CHECK (((btrim((title)::text) <> ''::text) AND (btrim(description) <> ''::text)))
+);
+
+
+ALTER TABLE public.project_technical_logs OWNER TO erp_user;
+
+--
 -- Name: projects; Type: TABLE; Schema: public; Owner: erp_user
 --
 
@@ -4623,6 +4922,8 @@ CREATE TABLE public.projects (
     created_by uuid,
     branch_id uuid,
     lock_version integer DEFAULT 0 NOT NULL,
+    alert_hours_at timestamp with time zone,
+    alert_budget_at timestamp with time zone,
     CONSTRAINT projects_cancel_reason_check CHECK ((((status)::text <> 'CANCELLED'::text) OR (btrim(COALESCE(cancel_reason, ''::text)) <> ''::text))),
     CONSTRAINT projects_dates_check CHECK (((start_date IS NULL) OR (end_date IS NULL) OR (end_date >= start_date))),
     CONSTRAINT projects_hold_reason_check CHECK ((((status)::text <> 'ON_HOLD'::text) OR (btrim(COALESCE(hold_reason, ''::text)) <> ''::text))),
@@ -4678,6 +4979,7 @@ CREATE TABLE public.purchase_orders (
     lock_version integer DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    project_id uuid,
     CONSTRAINT purchase_orders_amounts_check CHECK (((subtotal >= (0)::numeric) AND (tax >= (0)::numeric) AND (total >= subtotal))),
     CONSTRAINT purchase_orders_approved_check CHECK ((((status)::text <> ALL ((ARRAY['APPROVED'::character varying, 'PARTIALLY_RECEIVED'::character varying, 'RECEIVED'::character varying])::text[])) OR (approved_at IS NOT NULL))),
     CONSTRAINT purchase_orders_currency_check CHECK (((currency)::text = ANY ((ARRAY['PEN'::character varying, 'USD'::character varying])::text[]))),
@@ -7724,6 +8026,142 @@ ALTER TABLE ONLY public.portal_users
 
 
 --
+-- Name: project_change_requests project_change_requests_code_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_change_requests
+    ADD CONSTRAINT project_change_requests_code_key UNIQUE (tenant_id, code);
+
+
+--
+-- Name: project_change_requests project_change_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_change_requests
+    ADD CONSTRAINT project_change_requests_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: project_change_requests project_change_requests_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_change_requests
+    ADD CONSTRAINT project_change_requests_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: project_external_assignments project_external_assignments_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_external_assignments
+    ADD CONSTRAINT project_external_assignments_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: project_external_assignments project_external_assignments_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_external_assignments
+    ADD CONSTRAINT project_external_assignments_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: project_members project_members_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_members
+    ADD CONSTRAINT project_members_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: project_members project_members_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_members
+    ADD CONSTRAINT project_members_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: project_members project_members_user_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_members
+    ADD CONSTRAINT project_members_user_key UNIQUE (project_id, user_id);
+
+
+--
+-- Name: project_milestones project_milestones_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_milestones
+    ADD CONSTRAINT project_milestones_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: project_milestones project_milestones_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_milestones
+    ADD CONSTRAINT project_milestones_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: project_phases project_phases_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_phases
+    ADD CONSTRAINT project_phases_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: project_phases project_phases_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_phases
+    ADD CONSTRAINT project_phases_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: project_reports project_reports_code_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_reports
+    ADD CONSTRAINT project_reports_code_key UNIQUE (tenant_id, code);
+
+
+--
+-- Name: project_reports project_reports_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_reports
+    ADD CONSTRAINT project_reports_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: project_reports project_reports_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_reports
+    ADD CONSTRAINT project_reports_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: project_technical_logs project_technical_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_technical_logs
+    ADD CONSTRAINT project_technical_logs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: project_technical_logs project_technical_logs_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_technical_logs
+    ADD CONSTRAINT project_technical_logs_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
 -- Name: projects projects_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -9808,6 +10246,76 @@ CREATE INDEX platform_audit_logs_user_id_index ON public.platform_audit_logs USI
 
 
 --
+-- Name: project_change_requests_project_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX project_change_requests_project_idx ON public.project_change_requests USING btree (tenant_id, project_id, status);
+
+
+--
+-- Name: project_external_assignments_po_key; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE UNIQUE INDEX project_external_assignments_po_key ON public.project_external_assignments USING btree (purchase_order_id) WHERE ((purchase_order_id IS NOT NULL) AND ((status)::text <> 'CANCELLED'::text));
+
+
+--
+-- Name: project_external_assignments_project_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX project_external_assignments_project_idx ON public.project_external_assignments USING btree (tenant_id, project_id);
+
+
+--
+-- Name: project_members_user_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX project_members_user_idx ON public.project_members USING btree (tenant_id, user_id);
+
+
+--
+-- Name: project_milestones_project_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX project_milestones_project_idx ON public.project_milestones USING btree (tenant_id, project_id, "position");
+
+
+--
+-- Name: project_milestones_status_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX project_milestones_status_idx ON public.project_milestones USING btree (tenant_id, status);
+
+
+--
+-- Name: project_phases_project_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX project_phases_project_idx ON public.project_phases USING btree (tenant_id, project_id, "position");
+
+
+--
+-- Name: project_reports_project_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX project_reports_project_idx ON public.project_reports USING btree (tenant_id, project_id, period_end);
+
+
+--
+-- Name: project_technical_logs_project_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX project_technical_logs_project_idx ON public.project_technical_logs USING btree (tenant_id, project_id, log_date);
+
+
+--
+-- Name: purchase_orders_project_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX purchase_orders_project_idx ON public.purchase_orders USING btree (project_id) WHERE (project_id IS NOT NULL);
+
+
+--
 -- Name: quotation_authorizations_one_pending; Type: INDEX; Schema: public; Owner: erp_user
 --
 
@@ -10666,6 +11174,83 @@ CREATE TRIGGER trg_portal_users_check BEFORE INSERT OR UPDATE ON public.portal_u
 --
 
 CREATE TRIGGER trg_portal_users_updated_at BEFORE UPDATE ON public.portal_users FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: project_change_requests trg_project_change_request_update; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_project_change_request_update BEFORE UPDATE ON public.project_change_requests FOR EACH ROW EXECUTE FUNCTION public.check_project_change_request_update();
+
+
+--
+-- Name: project_change_requests trg_project_change_requests_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_project_change_requests_updated_at BEFORE UPDATE ON public.project_change_requests FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: project_external_assignments trg_project_external_assignment_update; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_project_external_assignment_update BEFORE UPDATE ON public.project_external_assignments FOR EACH ROW EXECUTE FUNCTION public.check_project_external_assignment_update();
+
+
+--
+-- Name: project_external_assignments trg_project_external_assignments_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_project_external_assignments_updated_at BEFORE UPDATE ON public.project_external_assignments FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: project_members trg_project_members_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_project_members_updated_at BEFORE UPDATE ON public.project_members FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: project_milestones trg_project_milestone_update; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_project_milestone_update BEFORE UPDATE ON public.project_milestones FOR EACH ROW EXECUTE FUNCTION public.check_project_milestone_update();
+
+
+--
+-- Name: project_milestones trg_project_milestones_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_project_milestones_updated_at BEFORE UPDATE ON public.project_milestones FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: project_phases trg_project_phases_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_project_phases_updated_at BEFORE UPDATE ON public.project_phases FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: project_reports trg_project_report_update; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_project_report_update BEFORE UPDATE ON public.project_reports FOR EACH ROW EXECUTE FUNCTION public.check_project_report_update();
+
+
+--
+-- Name: project_reports trg_project_reports_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_project_reports_updated_at BEFORE UPDATE ON public.project_reports FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: project_technical_logs trg_project_technical_logs_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_project_technical_logs_updated_at BEFORE UPDATE ON public.project_technical_logs FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 
 --
@@ -13816,6 +14401,302 @@ ALTER TABLE ONLY public.portal_users
 
 
 --
+-- Name: project_change_requests project_change_requests_applied_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_change_requests
+    ADD CONSTRAINT project_change_requests_applied_by_fkey FOREIGN KEY (applied_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: project_change_requests project_change_requests_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_change_requests
+    ADD CONSTRAINT project_change_requests_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id);
+
+
+--
+-- Name: project_change_requests project_change_requests_decided_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_change_requests
+    ADD CONSTRAINT project_change_requests_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: project_change_requests project_change_requests_document_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_change_requests
+    ADD CONSTRAINT project_change_requests_document_id_fkey FOREIGN KEY (document_id) REFERENCES public.documents(id);
+
+
+--
+-- Name: project_change_requests project_change_requests_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_change_requests
+    ADD CONSTRAINT project_change_requests_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id);
+
+
+--
+-- Name: project_change_requests project_change_requests_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_change_requests
+    ADD CONSTRAINT project_change_requests_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: project_external_assignments project_external_assignments_activated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_external_assignments
+    ADD CONSTRAINT project_external_assignments_activated_by_fkey FOREIGN KEY (activated_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: project_external_assignments project_external_assignments_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_external_assignments
+    ADD CONSTRAINT project_external_assignments_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: project_external_assignments project_external_assignments_phase_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_external_assignments
+    ADD CONSTRAINT project_external_assignments_phase_id_fkey FOREIGN KEY (phase_id) REFERENCES public.project_phases(id);
+
+
+--
+-- Name: project_external_assignments project_external_assignments_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_external_assignments
+    ADD CONSTRAINT project_external_assignments_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id);
+
+
+--
+-- Name: project_external_assignments project_external_assignments_purchase_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_external_assignments
+    ADD CONSTRAINT project_external_assignments_purchase_order_id_fkey FOREIGN KEY (purchase_order_id) REFERENCES public.purchase_orders(id);
+
+
+--
+-- Name: project_external_assignments project_external_assignments_supplier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_external_assignments
+    ADD CONSTRAINT project_external_assignments_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES public.suppliers(id);
+
+
+--
+-- Name: project_external_assignments project_external_assignments_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_external_assignments
+    ADD CONSTRAINT project_external_assignments_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: project_members project_members_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_members
+    ADD CONSTRAINT project_members_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: project_members project_members_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_members
+    ADD CONSTRAINT project_members_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id);
+
+
+--
+-- Name: project_members project_members_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_members
+    ADD CONSTRAINT project_members_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: project_members project_members_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_members
+    ADD CONSTRAINT project_members_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: project_milestones project_milestones_billable_event_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_milestones
+    ADD CONSTRAINT project_milestones_billable_event_id_fkey FOREIGN KEY (billable_event_id) REFERENCES public.billable_events(id) ON DELETE SET NULL;
+
+
+--
+-- Name: project_milestones project_milestones_completed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_milestones
+    ADD CONSTRAINT project_milestones_completed_by_fkey FOREIGN KEY (completed_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: project_milestones project_milestones_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_milestones
+    ADD CONSTRAINT project_milestones_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: project_milestones project_milestones_decided_by_portal_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_milestones
+    ADD CONSTRAINT project_milestones_decided_by_portal_user_id_fkey FOREIGN KEY (decided_by_portal_user_id) REFERENCES public.portal_users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: project_milestones project_milestones_phase_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_milestones
+    ADD CONSTRAINT project_milestones_phase_id_fkey FOREIGN KEY (phase_id) REFERENCES public.project_phases(id);
+
+
+--
+-- Name: project_milestones project_milestones_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_milestones
+    ADD CONSTRAINT project_milestones_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id);
+
+
+--
+-- Name: project_milestones project_milestones_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_milestones
+    ADD CONSTRAINT project_milestones_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: project_phases project_phases_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_phases
+    ADD CONSTRAINT project_phases_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: project_phases project_phases_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_phases
+    ADD CONSTRAINT project_phases_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id);
+
+
+--
+-- Name: project_phases project_phases_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_phases
+    ADD CONSTRAINT project_phases_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: project_reports project_reports_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_reports
+    ADD CONSTRAINT project_reports_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: project_reports project_reports_document_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_reports
+    ADD CONSTRAINT project_reports_document_id_fkey FOREIGN KEY (document_id) REFERENCES public.documents(id);
+
+
+--
+-- Name: project_reports project_reports_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_reports
+    ADD CONSTRAINT project_reports_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id);
+
+
+--
+-- Name: project_reports project_reports_sent_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_reports
+    ADD CONSTRAINT project_reports_sent_by_fkey FOREIGN KEY (sent_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: project_reports project_reports_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_reports
+    ADD CONSTRAINT project_reports_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: project_technical_logs project_technical_logs_author_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_technical_logs
+    ADD CONSTRAINT project_technical_logs_author_user_id_fkey FOREIGN KEY (author_user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: project_technical_logs project_technical_logs_milestone_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_technical_logs
+    ADD CONSTRAINT project_technical_logs_milestone_id_fkey FOREIGN KEY (milestone_id) REFERENCES public.project_milestones(id);
+
+
+--
+-- Name: project_technical_logs project_technical_logs_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_technical_logs
+    ADD CONSTRAINT project_technical_logs_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id);
+
+
+--
+-- Name: project_technical_logs project_technical_logs_supplier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_technical_logs
+    ADD CONSTRAINT project_technical_logs_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES public.suppliers(id);
+
+
+--
+-- Name: project_technical_logs project_technical_logs_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.project_technical_logs
+    ADD CONSTRAINT project_technical_logs_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
 -- Name: projects projects_branch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -13925,6 +14806,14 @@ ALTER TABLE ONLY public.purchase_orders
 
 ALTER TABLE ONLY public.purchase_orders
     ADD CONSTRAINT purchase_orders_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: purchase_orders purchase_orders_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.purchase_orders
+    ADD CONSTRAINT purchase_orders_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id);
 
 
 --
@@ -16192,6 +17081,48 @@ ALTER TABLE public.portal_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.portal_users ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: project_change_requests; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.project_change_requests ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: project_external_assignments; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.project_external_assignments ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: project_members; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.project_members ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: project_milestones; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.project_milestones ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: project_phases; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.project_phases ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: project_reports; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.project_reports ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: project_technical_logs; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.project_technical_logs ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: projects; Type: ROW SECURITY; Schema: public; Owner: erp_user
 --
 
@@ -17173,6 +18104,55 @@ CREATE POLICY tenant_isolation ON public.portal_requests USING ((tenant_id = pub
 --
 
 CREATE POLICY tenant_isolation ON public.portal_users USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: project_change_requests tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.project_change_requests USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: project_external_assignments tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.project_external_assignments USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: project_members tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.project_members USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: project_milestones tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.project_milestones USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: project_phases tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.project_phases USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: project_reports tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.project_reports USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: project_technical_logs tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.project_technical_logs USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
 
 
 --
@@ -18769,6 +19749,55 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.portal_users TO erp_app;
 
 
 --
+-- Name: TABLE project_change_requests; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.project_change_requests TO erp_app;
+
+
+--
+-- Name: TABLE project_external_assignments; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.project_external_assignments TO erp_app;
+
+
+--
+-- Name: TABLE project_members; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.project_members TO erp_app;
+
+
+--
+-- Name: TABLE project_milestones; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.project_milestones TO erp_app;
+
+
+--
+-- Name: TABLE project_phases; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.project_phases TO erp_app;
+
+
+--
+-- Name: TABLE project_reports; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.project_reports TO erp_app;
+
+
+--
+-- Name: TABLE project_technical_logs; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT ON TABLE public.project_technical_logs TO erp_app;
+
+
+--
 -- Name: TABLE projects; Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -19271,13 +20300,11 @@ ALTER DEFAULT PRIVILEGES FOR ROLE erp_user IN SCHEMA public GRANT SELECT,INSERT,
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 6u2ibVYzBhtUAfeuQjzPZYD0ed1BDPuxPXPaynetsIz6hs3CEXpI8xZkas1fbdP
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict Sw9NFn4p2dJnDtiWadXb3XNU9TM2P4tMSaKg2PhlbKOd2iOEv6yC6UK71n5jUXp
 
 -- Dumped from database version 17.11 (Debian 17.11-1.pgdg13+2)
 -- Dumped by pg_dump version 17.11 (Debian 17.11-1.pgdg13+2)
@@ -19386,6 +20413,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 92	2026_11_04_000100_credential_access_logs_clock_time	80
 93	2026_11_16_000100_personal_module	81
 94	2026_11_19_000100_hour_banks	82
+95	2026_11_19_000200_service_management	83
 \.
 
 
@@ -19634,12 +20662,11 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AG
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 94, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 95, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict Sw9NFn4p2dJnDtiWadXb3XNU9TM2P4tMSaKg2PhlbKOd2iOEv6yC6UK71n5jUXp
 

@@ -201,6 +201,10 @@ class TimeEntryController extends Controller
             // Si el servicio tiene una bolsa de horas vigente, se descuentan de su periodo (RN-COM-19).
             \App\Modules\Services\Support\HourBanks::assign(DB::table('time_entries')->where('id', $entry->id)->first(), $request->user()->id);
         });
+        // Aviso del proyecto al llegar al 80 % de sus horas o de su presupuesto.
+        if ($entry->project_id) {
+            \App\Modules\Operations\Support\ServiceManagement::checkAlerts($entry->project_id);
+        }
 
         return response()->json($this->row($entry->load('user:id,name', 'project:id,code,name', 'workOrder:id,code,title', 'task:id,title'), $request->user()->id));
     }

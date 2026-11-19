@@ -16,9 +16,9 @@ class PortalAccess
     public const MODULE = 'PORTAL';
 
     public const ROLES = [
-        'PORTAL_ADMIN' => ['Portal Admin', ['home', 'quotes', 'approve', 'services', 'sign', 'requests', 'documents', 'invoices', 'pay', 'support', 'support_write', 'users']],
+        'PORTAL_ADMIN' => ['Portal Admin', ['home', 'quotes', 'approve', 'services', 'projects', 'milestones', 'sign', 'requests', 'documents', 'invoices', 'pay', 'support', 'support_write', 'users']],
         'PORTAL_FINANCE' => ['Portal Finanzas', ['home', 'invoices', 'pay', 'documents']],
-        'PORTAL_VIEWER' => ['Portal Solo lectura', ['home', 'quotes', 'services', 'documents', 'invoices', 'support']],
+        'PORTAL_VIEWER' => ['Portal Solo lectura', ['home', 'quotes', 'services', 'projects', 'documents', 'invoices', 'support']],
     ];
 
     /** Sección => módulos de la empresa de los que salen sus datos (basta uno). */
@@ -26,6 +26,8 @@ class PortalAccess
         'quotes' => ['COTIZACIONES'],
         'approve' => ['COTIZACIONES'],
         'services' => ['CONTRATOS'],
+        'projects' => ['PROYECTOS'],
+        'milestones' => ['PROYECTOS'],
         'sign' => ['CONTRATOS'],
         'requests' => ['COTIZACIONES'],
         'invoices' => ['FINANZAS'],
@@ -36,6 +38,7 @@ class PortalAccess
 
     public const SECTION_LABELS = [
         'home' => 'Inicio', 'quotes' => 'Cotizaciones', 'approve' => 'Aprobar cotizaciones', 'services' => 'Mis servicios',
+        'projects' => 'Mis proyectos', 'milestones' => 'Aprobar hitos',
         'sign' => 'Firmar contratos', 'requests' => 'Solicitudes', 'documents' => 'Documentos', 'invoices' => 'Facturas',
         'pay' => 'Pagar en línea', 'support' => 'Soporte', 'support_write' => 'Crear y responder tickets', 'users' => 'Usuarios',
     ];
@@ -52,7 +55,7 @@ class PortalAccess
         'contracted_services' => [['view'], 'Sus servicios contratados y su renovación.'],
         'recurring' => [['view'], 'Fecha de renovación de sus servicios recurrentes.'],
         'work_orders' => [['view'], 'Sus trabajos en curso (asignados o en ejecución).'],
-        'projects' => [[], 'Aún no en el portal: solo ve los entregables aprobados de sus proyectos.'],
+        'projects' => [['view', 'approve'], 'Sus proyectos (sin borradores ni cancelados): avance, hitos, horas e informes, sin costos internos. Aprueba u observa los hitos que lo piden (Portal Admin).'],
         'deliverables' => [['view'], 'Los aprobados o entregados, con enlace temporal de descarga.'],
         'documents' => [['view'], 'Los marcados como visibles en el portal, con enlace temporal.'],
         'billing' => [['view'], 'Sus comprobantes emitidos, con su PDF.'],

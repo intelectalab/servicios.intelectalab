@@ -24,6 +24,7 @@ import {
   CostFormModal, DeliverableFormModal, ProjectFormModal, TaskFormModal, TimeEntryFormModal,
 } from "@/components/dashboard/operations/ProjectModals";
 import { DeliverableDocumentModal } from "@/components/dashboard/operations/DeliverableDocumentModal";
+import { ChangesTab, LogTab, PlanTab, ProfitabilityCard, ReportsTab, TeamTab } from "@/components/dashboard/operations/ServiceTabs";
 import { Margin } from "@/components/dashboard/operations/ProjectsList";
 import { PriorityChip } from "@/components/dashboard/operations/WorkOrdersList";
 import type {
@@ -44,7 +45,7 @@ const TASK_COLUMNS: KanbanColumn[] = [
   { id: "DONE", label: "Hechas", tone: "success" },
 ];
 
-type Tab = "tareas" | "horas" | "costos" | "entregables" | "resumen";
+type Tab = "tareas" | "plan" | "horas" | "costos" | "entregables" | "equipo" | "bitacora" | "cambios" | "informes" | "resumen";
 
 /** Acción que pide un motivo antes de ejecutarse. */
 type Reasoned = { title: string; text: string; label: string; confirm: string; run: (reason: string) => Promise<boolean> };
@@ -103,7 +104,7 @@ export default function ProjectDetail() {
   }, []);
 
   /** Ejecuta una acción sobre el proyecto y refresca la ficha con lo que devuelve la API. */
-  async function act(path: string, method: "POST" | "PATCH", body: unknown, done: string): Promise<boolean> {
+  async function act(path: string, method: "POST" | "PUT" | "PATCH" | "DELETE", body: unknown, done: string): Promise<boolean> {
     setBusy(true);
     try {
       const updated = await apiFetch<Project>(`/v1/projects/${id}/${path}`, { method, body: body ? JSON.stringify(body) : undefined });
@@ -212,6 +213,11 @@ export default function ProjectDetail() {
     (Object.entries(TASK_MOVES) as [TaskStatus, TaskStatus[]][]).filter(([, from]) => from.includes(task.status)).map(([to]) => [to, stateOf(TASK_STATES, to)[0]]);
 
   const deliverables = project.deliverables;
+  const service = project.service;
+  const ask = (spec: Reasoned) => setReasoning(spec);
+  const tabProps = { project, act, busy, toast, ask };
+  // Tras subir un archivo: la ficha que devuelve la API; si la respuesta llegó cortada, se vuelve a pedir.
+  const replaceProject = (next: Project | undefined) => (next?.id ? setProject(next) : setReload((n) => n + 1));
   const attaching = deliverables?.find((item) => item.id === attachingId) ?? null;
 
   return (
@@ -244,13 +250,19 @@ export default function ProjectDetail() {
       </Kpis>
 
       <Tabs
+        wrap
         value={tab}
         onChange={(next) => setTab(next as Tab)}
         tabs={[
           ["tareas", "Tareas", boardTasks.length],
+          ["plan", "Plan", service.milestones.filter((m) => m.status !== "CANCELLED").length],
           ["horas", "Horas", hoursTotal],
           ["costos", "Costos", costsTotal],
           ["entregables", "Entregables", deliverables?.length ?? null],
+          ["equipo", "Equipo y especialistas", service.members.length + service.external.filter((a) => a.status !== "CANCELLED").length],
+          ["bitacora", "Bitácora", service.logs.length],
+          ["cambios", "Cambios", service.change_requests.length],
+          ["informes", "Informes", service.reports.length],
           ["resumen", "Resumen y estados", null],
         ]}
       />
@@ -500,13 +512,19 @@ export default function ProjectDetail() {
         </Card>
       )}
 
+      {tab === "plan" && <PlanTab {...tabProps} />}
+      {tab === "equipo" && <TeamTab {...tabProps} />}
+      {tab === "bitacora" && <LogTab {...tabProps} />}
+      {tab === "cambios" && <ChangesTab {...tabProps} onProject={replaceProject} />}
+      {tab === "informes" && <ReportsTab {...tabProps} onProject={replaceProject} />}
+
       {tab === "resumen" && (
         <SortableBoard
           storageKey="erp.cards.project-summary"
           className="grid grid-cols-1 gap-x-4 lg:grid-cols-2"
           zones={[
             { className: "min-w-0 lg:min-h-24", cards: ["states"] },
-            { className: "min-w-0 lg:min-h-24", cards: ["budget"] },
+            { className: "min-w-0 lg:min-h-24", cards: ["budget", "profit"] },
           ]}
           cards={[
             {
@@ -576,13 +594,15 @@ export default function ProjectDetail() {
                       ["Horas aprobadas", `${hoursText(metrics.hours)}${metrics.pending_hours ? ` (${hoursText(metrics.pending_hours)} por aprobar)` : ""}`],
                       ["Costo de horas", money(metrics.labor_cost)],
                       ["Otros costos", money(metrics.other_cost)],
+                      ["Especialistas externos", money(metrics.external_cost, service.currency)],
                       ["Margen", <strong key="margin" className="font-semibold"><Margin project={project} /></strong>],
                     ]}
                   />
-                  <p className="app-muted text-xs">Margen = ingreso atribuible − costo real (horas y costos aprobados).</p>
+                  <p className="app-muted text-xs">Margen = ingreso atribuible − costo real (horas y costos aprobados y especialistas externos).</p>
                 </Card>
               ),
             },
+            { id: "profit", node: <ProfitabilityCard project={project} /> },
           ]}
         />
       )}

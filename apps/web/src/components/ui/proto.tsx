@@ -293,10 +293,16 @@ export function FilterSelect({
 }
 
 export function Tabs({
-  tabs, value, onChange,
-}: { tabs: [string, string, number | null][]; value: string; onChange: (value: string) => void }) {
+  tabs, value, onChange, wrap = false,
+}: {
+  tabs: [string, string, number | null][];
+  value: string;
+  onChange: (value: string) => void;
+  /** Con muchas pestañas: bajan a otra línea en vez de esconderse a la derecha. */
+  wrap?: boolean;
+}) {
   return (
-    <div role="tablist" className="mb-3.5 flex flex-wrap gap-0.5 overflow-x-auto border-b sm:flex-nowrap border-[color:var(--app-border)] [scrollbar-width:none]">
+    <div role="tablist" className={`mb-3.5 flex flex-wrap gap-0.5 overflow-x-auto border-b ${wrap ? "" : "sm:flex-nowrap"} border-[color:var(--app-border)] [scrollbar-width:none]`}>
       {tabs.map(([key, label, count]) => {
         const on = key === value;
         return (
