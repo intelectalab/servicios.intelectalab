@@ -4,7 +4,7 @@ import type { Customer } from "@/types/customer";
 export type Currency = "PEN" | "USD";
 
 export type BillableEventStatus = "PENDING" | "INVOICED" | "CANCELLED";
-export type BillableEventSource = "WORK_ORDER" | "RECURRING_CYCLE" | "CONTRACT_MILESTONE" | "TIME_ENTRY" | "MANUAL";
+export type BillableEventSource = "WORK_ORDER" | "RECURRING_CYCLE" | "CONTRACT_MILESTONE" | "TIME_ENTRY" | "HOUR_BANK_OVERAGE" | "MANUAL";
 
 export interface BillableEvent {
   id: string;

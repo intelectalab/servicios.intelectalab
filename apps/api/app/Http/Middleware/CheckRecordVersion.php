@@ -78,6 +78,7 @@ class CheckRecordVersion
         'employee' => 'employees',
         'position' => 'hr_positions',
         'leave' => 'hr_leave_requests',
+        'hourBank' => 'hour_banks',
     ];
 
     /** Tablas cuyo modelo filtra por el alcance del rol. */

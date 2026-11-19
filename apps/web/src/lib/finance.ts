@@ -19,6 +19,7 @@ export const EVENT_SOURCES: [BillableEventSource, string][] = [
   ["RECURRING_CYCLE", "Ciclo recurrente"],
   ["CONTRACT_MILESTONE", "Hito de contrato"],
   ["TIME_ENTRY", "Horas aprobadas"],
+  ["HOUR_BANK_OVERAGE", "Bolsa de horas (exceso)"],
   ["MANUAL", "Manual"],
 ];
 

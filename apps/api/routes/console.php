@@ -28,6 +28,9 @@ Illuminate\Support\Facades\Schedule::command('webhooks:deliver')->everyMinute()-
 // SaaS de RRHH: cambios recibidos que quedaron pendientes y envíos con reintentos.
 Illuminate\Support\Facades\Schedule::command('hr-saas:process')->everyMinute()->withoutOverlapping(10);
 
+// Bolsas de horas: cierra los periodos vencidos (factura el exceso), abre el del día y revisa el umbral.
+Illuminate\Support\Facades\Schedule::command('hour-banks:run')->dailyAt('00:20')->timezone('America/Lima');
+
 // Tipo de cambio diario (INT-FX): SUNAT publica el del día por la mañana; se intenta a las 09:00
 // y se reintenta a las 13:00 por si aún no estaba (no pisa lo que ya se guardó ese día).
 Illuminate\Support\Facades\Schedule::command('exchange-rates:sunat')->dailyAt('09:00')->timezone('America/Lima');

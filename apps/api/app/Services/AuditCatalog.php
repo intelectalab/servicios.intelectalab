@@ -13,6 +13,7 @@ class AuditCatalog
 {
     /** entity_type => nombre visible. */
     public const ENTITIES = [
+        'HourBank' => 'Bolsa de horas',
         'HrPosition' => 'Puesto',
         'LeaveRequest' => 'Ausencia',
         'LeaveType' => 'Tipo de ausencia',
@@ -91,6 +92,13 @@ class AuditCatalog
 
     /** Acciones cuyo texto no sale del verbo final. */
     public const ACTIONS = [
+        'hour_bank.create' => 'Alta de bolsa de horas',
+        'hour_bank.update' => 'Edición de bolsa de horas',
+        'hour_bank.suspend' => 'Suspensión de bolsa de horas',
+        'hour_bank.reactivate' => 'Reactivación de bolsa de horas',
+        'hour_bank.close' => 'Cierre de bolsa de horas',
+        'hour_bank.period_close' => 'Cierre de periodo de la bolsa',
+        'hour_bank.alert' => 'Aviso de umbral de la bolsa',
         'employee.create' => 'Alta de trabajador',
         'employee.update' => 'Edición de trabajador',
         'employee.terminate' => 'Cese de trabajador',

@@ -80,6 +80,18 @@ export default function BillableEvents() {
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  // El enlace desde una bolsa de horas llega con ?search= y busca su evento.
+  useEffect(() => {
+    async function fromLink() {
+      const q = new URLSearchParams(window.location.search).get("search");
+      if (q) {
+        setSearchInput(q);
+        setSearch(q);
+      }
+    }
+    fromLink();
+  }, []);
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setSearch(searchInput.trim());

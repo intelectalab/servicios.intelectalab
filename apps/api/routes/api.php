@@ -318,6 +318,24 @@ Route::prefix('v1')->group(function () {
         });
 
         // Contratos
+        // Bolsas de horas (kit v1.5, D-39): horas prepagadas por contrato y servicio (módulo Contratos).
+        Route::middleware('module:CONTRATOS')->group(function () {
+            $banks = \App\Modules\Services\Http\Controllers\HourBankController::class;
+            Route::middleware('permission:hour_banks.view')->group(function () use ($banks) {
+                Route::get('/hour-banks', [$banks, 'index']);
+                Route::get('/hour-banks/options', [$banks, 'options']);
+                Route::get('/hour-banks/{hourBank}', [$banks, 'show']);
+                Route::get('/hour-banks/{hourBank}/periods/{period}/entries', [$banks, 'periodEntries']);
+            });
+            Route::middleware('permission:hour_banks.create')->post('/hour-banks', [$banks, 'store']);
+            Route::middleware('permission:hour_banks.manage')->group(function () use ($banks) {
+                Route::patch('/hour-banks/{hourBank}', [$banks, 'update']);
+                Route::post('/hour-banks/{hourBank}/transitions', [$banks, 'transition']);
+                Route::post('/hour-banks/run', [$banks, 'run'])->middleware('throttle:10,1,hour-banks-run');
+            });
+            Route::middleware('permission:hour_banks.approve')->post('/hour-banks/{hourBank}/periods/{period}/close', [$banks, 'closePeriod']);
+        });
+
         Route::middleware('permission:contracts.view')->group(function () {
             Route::get('/contracts', [ContractController::class, 'index']);
             Route::get('/contracts/{contract}', [ContractController::class, 'show']);
@@ -1114,6 +1132,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('portal.section:approve')->post('/quotations/{quotation}/decision', [PortalCommercialController::class, 'decide']);
 
         Route::middleware('portal.section:services')->get('/services', [PortalCommercialController::class, 'services']);
+        Route::middleware('portal.section:services')->get('/hour-banks', [\App\Modules\Services\Http\Controllers\HourBankController::class, 'portal']);
         // PDF de un contrato: desde Mis servicios o desde Documentos (el controlador pide una de las dos secciones).
         Route::get('/contracts/{contract}', [PortalCommercialController::class, 'contract']);
         Route::middleware('portal.section:sign')->group(function () {

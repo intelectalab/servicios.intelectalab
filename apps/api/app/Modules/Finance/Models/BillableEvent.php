@@ -24,7 +24,7 @@ class BillableEvent extends Model
     /** Origen => texto visible. */
     public const SOURCES = [
         'WORK_ORDER' => 'OT completada', 'RECURRING_CYCLE' => 'Ciclo recurrente', 'CONTRACT_MILESTONE' => 'Hito de contrato',
-        'TIME_ENTRY' => 'Horas aprobadas', 'MANUAL' => 'Manual',
+        'TIME_ENTRY' => 'Horas aprobadas', 'MANUAL' => 'Manual', 'HOUR_BANK_OVERAGE' => 'Bolsa de horas (exceso)',
     ];
 
     protected $table = 'billable_events';

@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type CSSPr
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  FileSignature, FileText, Folder, Home, KeyRound, Layers, LifeBuoy, Loader2, Lock, LogOut, Moon, Receipt, Send, Sun, ToggleLeft, Users,
+  FileSignature, FileText, Folder, Home, Hourglass, KeyRound, Layers, LifeBuoy, Loader2, Lock, LogOut, Moon, Receipt, Send, Sun, ToggleLeft, Users,
   type LucideIcon,
 } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -18,6 +18,9 @@ const ICONS: Record<PortalSection, LucideIcon> = {
   home: Home, quotes: FileText, approve: FileText, services: Layers, sign: FileSignature, requests: Send,
   documents: Folder, invoices: Receipt, pay: Receipt, support: LifeBuoy, support_write: LifeBuoy, users: Users,
 };
+
+// Enlaces que comparten sección pero llevan su propio ícono.
+const HREF_ICONS: Record<string, LucideIcon> = { "/portal/hour-banks": Hourglass };
 
 type PortalContextValue = {
   me: PortalMe;
@@ -218,10 +221,10 @@ export default function PortalShell({ children }: { children: ReactNode }) {
             </div>
           </div>
 
-          {/* Los nueve enlaces no caben junto a la marca y la cuenta en un portátil: van en una segunda fila salvo en pantallas muy anchas. */}
+          {/* Los diez enlaces no caben junto a la marca y la cuenta en un portátil: van en una segunda fila salvo en pantallas muy anchas. */}
           <nav aria-label="Portal" className="order-3 flex w-full gap-0.5 overflow-x-auto [scrollbar-width:none] 2xl:order-none 2xl:w-auto 2xl:flex-1">
             {nav.map(([href, label, section]) => {
-              const Icon = ICONS[section];
+              const Icon = HREF_ICONS[href] ?? ICONS[section];
               const on = active(href);
               return (
                 <Link

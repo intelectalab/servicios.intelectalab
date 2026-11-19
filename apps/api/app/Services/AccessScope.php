@@ -51,6 +51,7 @@ class AccessScope
         'imports' => 'Importaciones',
         'employees' => 'Trabajadores',
         'leaves' => 'Ausencias',
+        'hour_banks' => 'Bolsas de horas',
     ];
 
     /** De menor a mayor alcance. */
@@ -196,6 +197,8 @@ class AccessScope
             // El trabajador es "propio" de su usuario; una ausencia, de quien la tiene o la pidió.
             'employees' => $query->whereIn("{$table}.user_id", $owners),
             'leaves' => $query->whereIn("{$table}.user_id", $owners)->orWhereIn("{$table}.created_by", $owners),
+            // Una bolsa es de quien vendió el contrato (o de quien la creó).
+            'hour_banks' => $query->whereIn("{$table}.owner_user_id", $owners)->orWhereIn("{$table}.created_by", $owners),
         };
     }
 

@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict tTYxNcwVfzlBrwr0ocxL2uCUaz4fOUNtRVsOTRrfU0w3frmn0gzKgGfSBD6tDjq
+\restrict 6u2ibVYzBhtUAfeuQjzPZYD0ed1BDPuxPXPaynetsIz6hs3CEXpI8xZkas1fbdP
 
 -- Dumped from database version 17.11 (Debian 17.11-1.pgdg13+2)
 -- Dumped by pg_dump version 17.11 (Debian 17.11-1.pgdg13+2)
@@ -308,6 +308,42 @@ CREATE FUNCTION public.check_document_update() RETURNS trigger
 
 
 ALTER FUNCTION public.check_document_update() OWNER TO erp_user;
+
+--
+-- Name: check_hour_bank_period_update(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.check_hour_bank_period_update() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    BEGIN
+        IF OLD.status = 'CLOSED' AND (NEW.status <> 'CLOSED' OR NEW.hours_used IS DISTINCT FROM OLD.hours_used
+            OR NEW.overage_hours IS DISTINCT FROM OLD.overage_hours OR NEW.hours_included IS DISTINCT FROM OLD.hours_included
+            OR NEW.hours_rolled_in IS DISTINCT FROM OLD.hours_rolled_in OR NEW.hours_rolled_out IS DISTINCT FROM OLD.hours_rolled_out) THEN
+            RAISE EXCEPTION 'Un periodo de bolsa cerrado no se modifica.' USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.check_hour_bank_period_update() OWNER TO erp_user;
+
+--
+-- Name: check_hour_bank_update(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.check_hour_bank_update() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    BEGIN
+        IF OLD.status = 'CLOSED' AND NEW.status <> 'CLOSED' THEN
+            RAISE EXCEPTION 'Una bolsa de horas cerrada no se reabre.' USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.check_hour_bank_update() OWNER TO erp_user;
 
 --
 -- Name: check_hr_leave_overlap(); Type: FUNCTION; Schema: public; Owner: erp_user
@@ -2053,7 +2089,7 @@ CREATE TABLE public.billable_events (
     CONSTRAINT billable_events_cancel_reason_check CHECK ((((status)::text <> 'CANCELLED'::text) OR (btrim(COALESCE(cancel_reason, ''::text)) <> ''::text))),
     CONSTRAINT billable_events_currency_check CHECK (((currency)::text = ANY ((ARRAY['PEN'::character varying, 'USD'::character varying])::text[]))),
     CONSTRAINT billable_events_invoiced_check CHECK ((((status)::text <> 'INVOICED'::text) OR (invoice_id IS NOT NULL))),
-    CONSTRAINT billable_events_source_check CHECK (((source_type)::text = ANY ((ARRAY['WORK_ORDER'::character varying, 'RECURRING_CYCLE'::character varying, 'TIME_ENTRY'::character varying, 'CONTRACT_MILESTONE'::character varying, 'MANUAL'::character varying])::text[]))),
+    CONSTRAINT billable_events_source_check CHECK (((source_type)::text = ANY ((ARRAY['WORK_ORDER'::character varying, 'RECURRING_CYCLE'::character varying, 'TIME_ENTRY'::character varying, 'CONTRACT_MILESTONE'::character varying, 'MANUAL'::character varying, 'HOUR_BANK_OVERAGE'::character varying])::text[]))),
     CONSTRAINT billable_events_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'INVOICED'::character varying, 'CANCELLED'::character varying])::text[])))
 );
 
@@ -3331,6 +3367,82 @@ CREATE TABLE public.fiscal_void_requests (
 
 
 ALTER TABLE public.fiscal_void_requests OWNER TO erp_user;
+
+--
+-- Name: hour_bank_periods; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.hour_bank_periods (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    hour_bank_id uuid NOT NULL,
+    period character varying(10) NOT NULL,
+    period_start date NOT NULL,
+    period_end date NOT NULL,
+    hours_included numeric(10,2) NOT NULL,
+    hours_rolled_in numeric(10,2) DEFAULT 0 NOT NULL,
+    hours_used numeric(10,2) DEFAULT 0 NOT NULL,
+    overage_hours numeric(10,2) DEFAULT 0 NOT NULL,
+    hours_rolled_out numeric(10,2) DEFAULT 0 NOT NULL,
+    alert_sent_at timestamp with time zone,
+    status character varying(8) DEFAULT 'OPEN'::character varying NOT NULL,
+    closed_at timestamp with time zone,
+    closed_by uuid,
+    billable_event_id uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT hour_bank_periods_closed_check CHECK ((((status)::text = 'OPEN'::text) OR (closed_at IS NOT NULL))),
+    CONSTRAINT hour_bank_periods_dates_check CHECK ((period_end >= period_start)),
+    CONSTRAINT hour_bank_periods_hours_check CHECK (((hours_included >= (0)::numeric) AND (hours_rolled_in >= (0)::numeric) AND (hours_used >= (0)::numeric) AND (overage_hours >= (0)::numeric) AND (hours_rolled_out >= (0)::numeric))),
+    CONSTRAINT hour_bank_periods_status_check CHECK (((status)::text = ANY ((ARRAY['OPEN'::character varying, 'CLOSED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.hour_bank_periods OWNER TO erp_user;
+
+--
+-- Name: hour_banks; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.hour_banks (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    code character varying(30) NOT NULL,
+    contract_id uuid NOT NULL,
+    contracted_service_id uuid NOT NULL,
+    service_id uuid NOT NULL,
+    customer_id uuid NOT NULL,
+    branch_id uuid,
+    owner_user_id uuid,
+    hours_per_period numeric(10,2) NOT NULL,
+    frequency character varying(10) DEFAULT 'MONTHLY'::character varying NOT NULL,
+    rollover character varying(12) DEFAULT 'NONE'::character varying NOT NULL,
+    max_rollover_hours numeric(10,2) DEFAULT 0 NOT NULL,
+    overage_rate numeric(14,2) NOT NULL,
+    currency character(3) DEFAULT 'PEN'::bpchar NOT NULL,
+    alert_pct numeric(5,2) DEFAULT 80 NOT NULL,
+    starts_on date NOT NULL,
+    ends_on date,
+    status character varying(10) DEFAULT 'ACTIVE'::character varying NOT NULL,
+    status_reason character varying(500),
+    notes text,
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT hour_banks_alert_check CHECK (((alert_pct >= (1)::numeric) AND (alert_pct <= (100)::numeric))),
+    CONSTRAINT hour_banks_currency_check CHECK ((currency = ANY (ARRAY['PEN'::bpchar, 'USD'::bpchar]))),
+    CONSTRAINT hour_banks_dates_check CHECK (((ends_on IS NULL) OR (ends_on >= starts_on))),
+    CONSTRAINT hour_banks_frequency_check CHECK (((frequency)::text = ANY ((ARRAY['MONTHLY'::character varying, 'QUARTERLY'::character varying, 'YEARLY'::character varying])::text[]))),
+    CONSTRAINT hour_banks_hours_check CHECK (((hours_per_period > (0)::numeric) AND (max_rollover_hours >= (0)::numeric) AND (overage_rate > (0)::numeric))),
+    CONSTRAINT hour_banks_reason_check CHECK ((((status)::text = 'ACTIVE'::text) OR (btrim((COALESCE(status_reason, ''::character varying))::text) <> ''::text))),
+    CONSTRAINT hour_banks_rollover_cap_check CHECK ((((rollover)::text = 'NEXT_PERIOD'::text) OR (max_rollover_hours = (0)::numeric))),
+    CONSTRAINT hour_banks_rollover_check CHECK (((rollover)::text = ANY ((ARRAY['NONE'::character varying, 'NEXT_PERIOD'::character varying])::text[]))),
+    CONSTRAINT hour_banks_status_check CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'SUSPENDED'::character varying, 'CLOSED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.hour_banks OWNER TO erp_user;
 
 --
 -- Name: hr_connections; Type: TABLE; Schema: public; Owner: erp_user
@@ -4986,7 +5098,7 @@ CREATE TABLE public.role_scopes (
     resource character varying(50) NOT NULL,
     scope character varying(30) DEFAULT 'OWN'::character varying NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT role_scopes_resource_check CHECK (((resource)::text = ANY ((ARRAY['quotations'::character varying, 'contracts'::character varying, 'orders'::character varying, 'portal'::character varying, 'leads'::character varying, 'opportunities'::character varying, 'activities'::character varying, 'contracted_services'::character varying, 'work_orders'::character varying, 'projects'::character varying, 'time_entries'::character varying, 'cost_entries'::character varying, 'agenda'::character varying, 'billing'::character varying, 'receivables'::character varying, 'payments'::character varying, 'recurring'::character varying, 'purchases'::character varying, 'payables'::character varying, 'budgets'::character varying, 'tickets'::character varying, 'warranty'::character varying, 'documents'::character varying, 'imports'::character varying, 'employees'::character varying, 'leaves'::character varying])::text[]))),
+    CONSTRAINT role_scopes_resource_check CHECK (((resource)::text = ANY ((ARRAY['quotations'::character varying, 'contracts'::character varying, 'orders'::character varying, 'portal'::character varying, 'leads'::character varying, 'opportunities'::character varying, 'activities'::character varying, 'contracted_services'::character varying, 'work_orders'::character varying, 'projects'::character varying, 'time_entries'::character varying, 'cost_entries'::character varying, 'agenda'::character varying, 'billing'::character varying, 'receivables'::character varying, 'payments'::character varying, 'recurring'::character varying, 'purchases'::character varying, 'payables'::character varying, 'budgets'::character varying, 'tickets'::character varying, 'warranty'::character varying, 'documents'::character varying, 'imports'::character varying, 'employees'::character varying, 'leaves'::character varying, 'hour_banks'::character varying])::text[]))),
     CONSTRAINT role_scopes_scope_check CHECK (((scope)::text = ANY ((ARRAY['OWN'::character varying, 'TEAM'::character varying, 'BRANCH'::character varying, 'TENANT'::character varying])::text[])))
 );
 
@@ -5783,6 +5895,7 @@ CREATE TABLE public.time_entries (
     branch_id uuid,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     lock_version integer DEFAULT 0 NOT NULL,
+    hour_bank_period_id uuid,
     CONSTRAINT time_entries_check CHECK ((ended_at >= started_at)),
     CONSTRAINT time_entries_context_check CHECK (((project_id IS NOT NULL) OR (work_order_id IS NOT NULL))),
     CONSTRAINT time_entries_duration_check CHECK (((ended_at > started_at) AND (ended_at <= (started_at + '12:00:00'::interval)))),
@@ -6968,6 +7081,54 @@ ALTER TABLE ONLY public.fiscal_series
 
 ALTER TABLE ONLY public.fiscal_void_requests
     ADD CONSTRAINT fiscal_void_requests_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: hour_bank_periods hour_bank_periods_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_bank_periods
+    ADD CONSTRAINT hour_bank_periods_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: hour_bank_periods hour_bank_periods_start_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_bank_periods
+    ADD CONSTRAINT hour_bank_periods_start_key UNIQUE (hour_bank_id, period_start);
+
+
+--
+-- Name: hour_bank_periods hour_bank_periods_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_bank_periods
+    ADD CONSTRAINT hour_bank_periods_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: hour_banks hour_banks_code_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_banks
+    ADD CONSTRAINT hour_banks_code_key UNIQUE (tenant_id, code);
+
+
+--
+-- Name: hour_banks hour_banks_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_banks
+    ADD CONSTRAINT hour_banks_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: hour_banks hour_banks_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_banks
+    ADD CONSTRAINT hour_banks_tenant_id_key UNIQUE (tenant_id, id);
 
 
 --
@@ -8499,6 +8660,27 @@ CREATE UNIQUE INDEX employees_user_key ON public.employees USING btree (tenant_i
 
 
 --
+-- Name: hour_bank_periods_open_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX hour_bank_periods_open_idx ON public.hour_bank_periods USING btree (tenant_id, status, period_end);
+
+
+--
+-- Name: hour_banks_contract_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX hour_banks_contract_idx ON public.hour_banks USING btree (tenant_id, contract_id, service_id);
+
+
+--
+-- Name: hour_banks_open_key; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE UNIQUE INDEX hour_banks_open_key ON public.hour_banks USING btree (tenant_id, contracted_service_id) WHERE ((status)::text <> 'CLOSED'::text);
+
+
+--
 -- Name: hr_inbound_events_pending_idx; Type: INDEX; Schema: public; Owner: erp_user
 --
 
@@ -9682,6 +9864,13 @@ CREATE UNIQUE INDEX tenants_login_slug_unique ON public.tenants USING btree (log
 
 
 --
+-- Name: time_entries_hour_bank_period_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX time_entries_hour_bank_period_idx ON public.time_entries USING btree (hour_bank_period_id) WHERE (hour_bank_period_id IS NOT NULL);
+
+
+--
 -- Name: uq_crm_campaign_members_lead; Type: INDEX; Schema: public; Owner: erp_user
 --
 
@@ -10218,6 +10407,34 @@ CREATE TRIGGER trg_guard_tenant_tables BEFORE INSERT OR DELETE OR UPDATE ON publ
 --
 
 CREATE TRIGGER trg_guard_tenant_tables BEFORE INSERT OR DELETE OR UPDATE ON public.tenants FOR EACH ROW EXECUTE FUNCTION public.guard_tenant_tables();
+
+
+--
+-- Name: hour_bank_periods trg_hour_bank_period_update; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_hour_bank_period_update BEFORE UPDATE ON public.hour_bank_periods FOR EACH ROW EXECUTE FUNCTION public.check_hour_bank_period_update();
+
+
+--
+-- Name: hour_bank_periods trg_hour_bank_periods_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_hour_bank_periods_updated_at BEFORE UPDATE ON public.hour_bank_periods FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: hour_banks trg_hour_bank_update; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_hour_bank_update BEFORE UPDATE ON public.hour_banks FOR EACH ROW EXECUTE FUNCTION public.check_hour_bank_update();
+
+
+--
+-- Name: hour_banks trg_hour_banks_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_hour_banks_updated_at BEFORE UPDATE ON public.hour_banks FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 
 --
@@ -12519,6 +12736,14 @@ ALTER TABLE ONLY public.employees
 
 
 --
+-- Name: hour_bank_periods fk_hour_bank_periods_bank; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_bank_periods
+    ADD CONSTRAINT fk_hour_bank_periods_bank FOREIGN KEY (tenant_id, hour_bank_id) REFERENCES public.hour_banks(tenant_id, id);
+
+
+--
 -- Name: hr_inbound_events fk_hr_inbound_connection; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -12684,6 +12909,94 @@ ALTER TABLE ONLY public.warranty_claims
 
 ALTER TABLE ONLY public.work_orders
     ADD CONSTRAINT fk_work_orders_customer_same_tenant FOREIGN KEY (tenant_id, customer_id) REFERENCES public.customers(tenant_id, id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hour_bank_periods hour_bank_periods_billable_event_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_bank_periods
+    ADD CONSTRAINT hour_bank_periods_billable_event_id_fkey FOREIGN KEY (billable_event_id) REFERENCES public.billable_events(id) ON DELETE SET NULL;
+
+
+--
+-- Name: hour_bank_periods hour_bank_periods_closed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_bank_periods
+    ADD CONSTRAINT hour_bank_periods_closed_by_fkey FOREIGN KEY (closed_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: hour_bank_periods hour_bank_periods_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_bank_periods
+    ADD CONSTRAINT hour_bank_periods_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: hour_banks hour_banks_branch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_banks
+    ADD CONSTRAINT hour_banks_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id) ON DELETE SET NULL;
+
+
+--
+-- Name: hour_banks hour_banks_contract_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_banks
+    ADD CONSTRAINT hour_banks_contract_id_fkey FOREIGN KEY (contract_id) REFERENCES public.contracts(id);
+
+
+--
+-- Name: hour_banks hour_banks_contracted_service_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_banks
+    ADD CONSTRAINT hour_banks_contracted_service_id_fkey FOREIGN KEY (contracted_service_id) REFERENCES public.contracted_services(id);
+
+
+--
+-- Name: hour_banks hour_banks_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_banks
+    ADD CONSTRAINT hour_banks_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: hour_banks hour_banks_customer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_banks
+    ADD CONSTRAINT hour_banks_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.customers(id);
+
+
+--
+-- Name: hour_banks hour_banks_owner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_banks
+    ADD CONSTRAINT hour_banks_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: hour_banks hour_banks_service_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_banks
+    ADD CONSTRAINT hour_banks_service_id_fkey FOREIGN KEY (service_id) REFERENCES public.services(id);
+
+
+--
+-- Name: hour_banks hour_banks_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.hour_banks
+    ADD CONSTRAINT hour_banks_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 
 --
@@ -14887,6 +15200,14 @@ ALTER TABLE ONLY public.time_entries
 
 
 --
+-- Name: time_entries time_entries_hour_bank_period_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.time_entries
+    ADD CONSTRAINT time_entries_hour_bank_period_id_fkey FOREIGN KEY (hour_bank_period_id) REFERENCES public.hour_bank_periods(id) ON DELETE SET NULL;
+
+
+--
 -- Name: time_entries time_entries_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -15653,6 +15974,18 @@ ALTER TABLE public.fiscal_series ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.fiscal_void_requests ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: hour_bank_periods; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.hour_bank_periods ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: hour_banks; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.hour_banks ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: hr_connections; Type: ROW SECURITY; Schema: public; Owner: erp_user
@@ -16580,6 +16913,20 @@ CREATE POLICY tenant_isolation ON public.fiscal_series USING ((tenant_id = publi
 --
 
 CREATE POLICY tenant_isolation ON public.fiscal_void_requests USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: hour_bank_periods tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.hour_bank_periods USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: hour_banks tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.hour_banks USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
 
 
 --
@@ -18068,6 +18415,20 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.fiscal_void_requests TO erp_app;
 
 
 --
+-- Name: TABLE hour_bank_periods; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.hour_bank_periods TO erp_app;
+
+
+--
+-- Name: TABLE hour_banks; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.hour_banks TO erp_app;
+
+
+--
 -- Name: TABLE hr_connections; Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -18910,13 +19271,13 @@ ALTER DEFAULT PRIVILEGES FOR ROLE erp_user IN SCHEMA public GRANT SELECT,INSERT,
 -- PostgreSQL database dump complete
 --
 
-\unrestrict tTYxNcwVfzlBrwr0ocxL2uCUaz4fOUNtRVsOTRrfU0w3frmn0gzKgGfSBD6tDjq
+\unrestrict 6u2ibVYzBhtUAfeuQjzPZYD0ed1BDPuxPXPaynetsIz6hs3CEXpI8xZkas1fbdP
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict rLK2ZhHKfCFdmBTUc1pHvaYdFlrFEk1hyUEkMfBsVf3AnGDXP2qV4QTxO8rXVXR
+\restrict Sw9NFn4p2dJnDtiWadXb3XNU9TM2P4tMSaKg2PhlbKOd2iOEv6yC6UK71n5jUXp
 
 -- Dumped from database version 17.11 (Debian 17.11-1.pgdg13+2)
 -- Dumped by pg_dump version 17.11 (Debian 17.11-1.pgdg13+2)
@@ -19024,6 +19385,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 91	2026_11_03_000300_local_date_defaults	79
 92	2026_11_04_000100_credential_access_logs_clock_time	80
 93	2026_11_16_000100_personal_module	81
+94	2026_11_19_000100_hour_banks	82
 \.
 
 
@@ -19032,6 +19394,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 --
 
 COPY public.module_catalog (id, code, name, description, category, is_core, active, display_order, created_at, updated_at, permission_prefixes) FROM stdin;
+f37e2815-31a3-45ee-bc9e-a58b90710d22	CONTRATOS	Contratos	Contratos y órdenes	COMERCIAL	f	t	4	2026-10-05 15:32:17+00	2026-11-19 15:06:13+00	["contracts", "orders", "hour_banks"]
 d0086684-0d29-4a7e-bebe-7c19e6ff2eed	PROYECTOS	Proyectos	Proyectos, tareas y entregables	OPERACIONES	f	t	6	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["projects", "tasks", "deliverables", "contracted_services"]
 e9eb34d0-a415-44ca-9ef7-f338099d1858	TIMESHEETS	Horas y costos	Horas trabajadas y costos	OPERACIONES	f	t	7	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["operations", "time_entries", "cost_entries"]
 6a817634-48d9-41ff-9a86-11550cef4844	AGENDA	Agenda	Citas y programación	OPERACIONES	f	t	8	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["agenda"]
@@ -19042,7 +19405,6 @@ e9eb34d0-a415-44ca-9ef7-f338099d1858	TIMESHEETS	Horas y costos	Horas trabajadas 
 88706a66-8602-4361-a363-00dfb7045318	CLIENTES	Clientes y actores	Clientes, proveedores, empleados y contactos	CORE	t	t	1	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["core"]
 dd274508-76e7-4643-a09b-97bb9fc60342	SERVICIOS	Servicios	Catálogo de servicios y precios	COMERCIAL	f	t	2	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["services"]
 b58612ee-af59-409a-aa8d-7f43b924eede	COTIZACIONES	Cotizaciones	Cotizaciones y solicitudes del portal	COMERCIAL	f	t	3	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["quotations", "portal"]
-f37e2815-31a3-45ee-bc9e-a58b90710d22	CONTRATOS	Contratos	Contratos y órdenes	COMERCIAL	f	t	4	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["contracts", "orders"]
 74ab6560-a68f-492b-b8ac-92ff3fb59091	ORDENES_TRABAJO	Órdenes de trabajo	Órdenes de trabajo, servicios contratados, checklists y app del técnico	OPERACIONES	f	t	5	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["operations", "work_orders", "contracted_services", "checklists"]
 c0441528-3359-4834-bf39-1b461fca73b8	CRM	CRM	Leads, pipeline, actividades, campañas y puntuación	CRM	f	t	13	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["leads", "opportunities", "activities", "campaigns", "scoring"]
 50cefc7d-6700-44dd-afff-9eecd17f2954	PORTAL	Portal de clientes	Acceso externo para los clientes: cotizaciones, servicios, documentos, facturas, solicitudes y soporte.	PORTAL	f	t	14	2026-10-22 16:35:29+00	2026-10-23 00:59:03+00	["portal_users"]
@@ -19248,6 +19610,11 @@ e23eeb7e-469d-42af-a0fd-58e3b0feaa7a	leaves.create	Pedir ausencias	Registrar sol
 5ff3ca0b-85bd-4d0c-be3a-f3367eee0199	hr_sync.manage	Gestionar la conexión con RRHH	Configurar la conexión con el SaaS de RRHH, enviar o reenviar y resolver la bandeja.	2026-11-17 01:19:10.497288+00
 95049b13-139b-420f-be62-6db84040ac0d	hr_sync.approve	Sincronizar con RRHH	Activar la conexión, hacer la carga inicial y releer todo desde el SaaS de RRHH.	2026-11-17 01:19:10.497288+00
 a2c51ee6-d714-4784-a581-8c4ba1a22c69	hr_sync.export	Exportar envíos	Exportar la lista de envíos y descargar su archivo.	2026-11-17 01:19:10.497288+00
+dc319886-833a-4eca-b6df-fd94554cce1f	hour_banks.view	Ver bolsas de horas	Ver las bolsas de horas, sus periodos y el consumo.	2026-11-19 15:06:13.469182+00
+19a40a24-e729-4e0a-ae11-e06bc3e76565	hour_banks.create	Crear bolsas de horas	Crear bolsas de horas para un contrato y servicio.	2026-11-19 15:06:13.469182+00
+a0c50653-71ff-484a-aea7-ab3c2f455d8d	hour_banks.manage	Gestionar bolsas de horas	Editar bolsas de horas, suspenderlas, reactivarlas o cerrarlas.	2026-11-19 15:06:13.469182+00
+52f0907c-bf08-40ef-ac55-82e673657ada	hour_banks.approve	Cerrar periodos de bolsas	Cerrar un periodo: factura el exceso y arrastra el saldo.	2026-11-19 15:06:13.469182+00
+15e449ea-dad6-434d-825a-873025748ab2	hour_banks.export	Exportar bolsas de horas	Exportar la lista de bolsas y sus periodos.	2026-11-19 15:06:13.469182+00
 \.
 
 
@@ -19267,12 +19634,12 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AG
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 93, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 94, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict rLK2ZhHKfCFdmBTUc1pHvaYdFlrFEk1hyUEkMfBsVf3AnGDXP2qV4QTxO8rXVXR
+\unrestrict Sw9NFn4p2dJnDtiWadXb3XNU9TM2P4tMSaKg2PhlbKOd2iOEv6yC6UK71n5jUXp
 

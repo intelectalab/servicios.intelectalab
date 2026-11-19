@@ -198,6 +198,8 @@ class TimeEntryController extends Controller
         DB::transaction(function () use ($request, $entry) {
             $entry->update(['status' => 'APPROVED', 'approved' => true, 'approved_by' => $request->user()->id, 'approved_at' => now(), 'reject_reason' => null]);
             $this->audit($request, $entry, 'time_entry.approve', ['from' => 'SUBMITTED', 'to' => 'APPROVED']);
+            // Si el servicio tiene una bolsa de horas vigente, se descuentan de su periodo (RN-COM-19).
+            \App\Modules\Services\Support\HourBanks::assign(DB::table('time_entries')->where('id', $entry->id)->first(), $request->user()->id);
         });
 
         return response()->json($this->row($entry->load('user:id,name', 'project:id,code,name', 'workOrder:id,code,title', 'task:id,title'), $request->user()->id));

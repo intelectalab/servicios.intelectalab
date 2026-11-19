@@ -65,6 +65,7 @@ class ListExport
         'api/v1/integration-deliveries' => 'integrations',
         'api/v1/users' => 'users',
         'api/v1/hr/employees' => 'employees',
+        'api/v1/hour-banks' => 'hour_banks',
         'api/v1/hr/positions' => 'employees',
         'api/v1/hr/leaves' => 'leaves',
         'api/v1/hr/payroll-exports' => 'hr_sync',

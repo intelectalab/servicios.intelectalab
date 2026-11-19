@@ -41,7 +41,7 @@ class BaseRoles
         'users' => ['users', 'roles'], 'purchases' => ['purchases'], 'payables' => ['payables'], 'treasury' => ['treasury'],
         'accounting' => ['accounting'], 'budgets' => ['budgets'], 'fiscal' => ['fiscal'], 'portal_users' => ['portal_users'],
         'messaging' => ['messaging'], 'imports' => ['imports'],
-        'employees' => ['employees'], 'leaves' => ['leaves'], 'hr_sync' => ['hr_sync'],
+        'employees' => ['employees'], 'leaves' => ['leaves'], 'hr_sync' => ['hr_sync'], 'hour_banks' => ['hour_banks'],
     ];
 
     /** Matriz del kit: recurso => [Gerencia, Ventas, Operaciones, Técnico, Finanzas, Soporte]. */
@@ -88,6 +88,7 @@ class BaseRoles
         'employees' => ['vx:TENANT', '', 'v:BRANCH', '', 'v:TENANT', ''],
         'leaves' => ['vcax:TENANT', 'vc:OWN', 'vca:BRANCH', 'vc:OWN', 'vc:OWN', 'vc:OWN'],
         'hr_sync' => ['vax:TENANT', '', '', '', 'vceax:TENANT', ''],
+        'hour_banks' => ['vcax:TENANT', 'vc:OWN', 'v:BRANCH', '', 'vcex:TENANT', 'v:TENANT'],
     ];
 
     private const LETTERS = ['v' => 'view', 'c' => 'create', 'e' => 'manage', 'd' => 'delete', 'a' => 'approve', 'x' => 'export', 'u' => 'use', 'r' => 'reveal'];

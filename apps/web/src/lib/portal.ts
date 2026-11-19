@@ -146,6 +146,7 @@ export const PORTAL_NAV: [string, string, PortalSection][] = [
   ["/portal", "Inicio", "home"],
   ["/portal/quotations", "Cotizaciones", "quotes"],
   ["/portal/services", "Mis servicios", "services"],
+  ["/portal/hour-banks", "Bolsas de horas", "services"],
   ["/portal/signatures", "Firmas", "sign"],
   ["/portal/requests", "Solicitudes", "requests"],
   ["/portal/documents", "Documentos", "documents"],
