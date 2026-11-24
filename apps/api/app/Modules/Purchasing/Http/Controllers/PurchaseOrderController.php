@@ -129,6 +129,15 @@ class PurchaseOrderController extends Controller
             'cost_centers' => Purchasing::costCenters($tenantId, false),
             'expense_accounts' => Purchasing::purchaseAccounts($tenantId),
             'default_account' => Purchasing::DEFAULT_EXPENSE_ACCOUNT,
+            // Inventario: lo que entra al almacén lleva su artículo y su almacén (RN-INV-04).
+            'inventory' => \App\Modules\Subscription\Support\TenantModules::isEnabled((string) $tenantId, 'INVENTARIO') ? [
+                'items' => DB::table('inv_items')->where('tenant_id', $tenantId)->where('active', true)->where('track_stock', true)->orderBy('code')
+                    ->get(['id', 'code', 'name', 'unit', 'default_cost', 'account_code'])->map(fn ($i) => [
+                        'id' => $i->id, 'code' => $i->code, 'name' => $i->name, 'unit' => $i->unit, 'default_cost' => (float) $i->default_cost, 'account_code' => $i->account_code,
+                    ]),
+                'warehouses' => DB::table('inv_warehouses')->where('tenant_id', $tenantId)->where('active', true)->where('kind', '<>', 'MOBILE')->orderBy('code')
+                    ->get(['id', 'code', 'name']),
+            ] : null,
         ]);
     }
 
@@ -280,24 +289,79 @@ class PurchaseOrderController extends Controller
         return response()->json($this->detail($order, $request));
     }
 
-    /** Recepción conforme por porcentaje. Lo acumulado no pasa del 100 % (también lo impide la base). */
+    /**
+     * Recepción conforme. Por porcentaje, como siempre; si la orden lleva artículos de inventario,
+     * además con la cantidad recibida de cada uno, que entra a su almacén al costo de la orden (en
+     * soles al tipo de cambio del día si es en dólares; RN-INV-04). Si todas las líneas son de
+     * artículos, el porcentaje sale de lo recibido. Lo acumulado no pasa del 100 % (también lo
+     * impide la base) ni de lo pedido.
+     */
     public function receive(string $purchaseOrder, Request $request)
     {
         $order = $this->find($purchaseOrder);
         if (! in_array($order->status, PurchaseOrder::RECEIVABLE, true)) {
             throw ValidationException::withMessages(['status' => ['Solo se recibe una orden aprobada.']]);
         }
+        $stockLines = PurchaseOrderItem::where('purchase_order_id', $order->id)->whereNotNull('item_id')->get()->keyBy('id');
+        $allStock = $stockLines->isNotEmpty() && $stockLines->count() === PurchaseOrderItem::where('purchase_order_id', $order->id)->count();
         $data = $request->validate([
-            'pct' => ['required', 'numeric', 'gt:0', 'max:100'],
+            'pct' => [$allStock ? 'nullable' : 'required', 'numeric', 'gt:0', 'max:100'],
             'note' => ['nullable', 'string', 'max:1000'],
-        ], ['pct.required' => 'Indica el porcentaje recibido.', 'pct.gt' => 'El porcentaje debe ser mayor a cero.']);
-        $pct = round((float) $data['pct'], 2);
+            'lines' => [$stockLines->isNotEmpty() ? 'required' : 'prohibited', 'array'],
+            'lines.*.id' => ['required', 'uuid'],
+            'lines.*.quantity' => ['required', 'numeric', 'min:0', 'max:99999999'],
+        ], [
+            'pct.required' => 'Indica el porcentaje recibido.', 'pct.gt' => 'El porcentaje debe ser mayor a cero.',
+            'lines.required' => 'Indica la cantidad recibida de cada artículo.',
+        ]);
         $note = trim((string) ($data['note'] ?? ''));
+        $quantities = collect($data['lines'] ?? [])->mapWithKeys(fn ($l) => [$l['id'] => round((float) $l['quantity'], 3)]);
+        foreach ($quantities as $id => $qty) {
+            if (! $stockLines->has($id)) {
+                throw ValidationException::withMessages(['lines' => ['Una de las líneas no es un artículo de esta orden.']]);
+            }
+        }
+        if ($stockLines->isNotEmpty() && $quantities->sum() <= 0) {
+            throw ValidationException::withMessages(['lines' => ['Indica cuánto llegó de al menos un artículo.']]);
+        }
+        $rate = 1.0;
+        if ($stockLines->isNotEmpty() && $order->currency === 'USD') {
+            $rate = Purchasing::rate() ?? throw ValidationException::withMessages(['lines' => ['Falta el tipo de cambio de hoy para valorizar el ingreso en soles (Finanzas → Monedas y tipo de cambio).']]);
+        }
 
-        DB::transaction(function () use ($request, $order, $pct, $note) {
+        DB::transaction(function () use ($request, $order, $data, $note, $stockLines, $allStock, $quantities, $rate) {
             // La orden se bloquea hasta terminar: dos recepciones a la vez no pasan juntas del 100 %.
             $order = PurchaseOrder::ignoringAccessScope()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $done = round((float) DB::table('purchase_receipts')->where('purchase_order_id', $order->id)->sum('received_pct'), 2);
+            $moved = [];
+            foreach ($quantities as $id => $qty) {
+                $line = $stockLines[$id];
+                $fresh = DB::table('purchase_order_items')->where('id', $id)->lockForUpdate()->first();
+                if ($qty <= 0) {
+                    continue;
+                }
+                if ((float) $fresh->received_qty + $qty > (float) $fresh->quantity + 0.0005) {
+                    $code = DB::table('inv_items')->where('id', $line->item_id)->value('code');
+                    $left = rtrim(rtrim(number_format((float) $fresh->quantity - (float) $fresh->received_qty, 3, '.', ''), '0'), '.');
+                    throw ValidationException::withMessages(['lines' => ["De {$code} quedan por recibir {$left}."]]);
+                }
+                DB::table('purchase_order_items')->where('id', $id)->update(['received_qty' => round((float) $fresh->received_qty + $qty, 3)]);
+                $movement = \App\Modules\Inventory\Support\Inventory::move($order->tenant_id, $request->user()->id, [
+                    'item_id' => $line->item_id, 'warehouse_id' => $line->warehouse_id, 'type' => 'PURCHASE_RECEIPT', 'quantity' => $qty,
+                    'unit_cost' => round((float) $line->unit_cost * $rate, 6), 'purchase_order_item_id' => $id, 'reason' => "Orden de compra {$order->order_number}",
+                ]);
+                $moved[] = $movement->number;
+            }
+            if ($allStock) {
+                // Todo es inventario: el avance es lo recibido valorizado sobre el total de la orden.
+                $total = (float) DB::table('purchase_order_items')->where('purchase_order_id', $order->id)->sum(DB::raw('quantity * unit_cost'));
+                $received = (float) DB::table('purchase_order_items')->where('purchase_order_id', $order->id)->sum(DB::raw('received_qty * unit_cost'));
+                $complete = ! DB::table('purchase_order_items')->where('purchase_order_id', $order->id)->whereColumn('received_qty', '<', 'quantity')->exists();
+                $pct = $complete ? round(100 - $done, 2) : round(min(100, $total > 0 ? $received / $total * 100 : 0) - $done, 2);
+                $pct = max($pct, 0.01);
+            } else {
+                $pct = round((float) $data['pct'], 2);
+            }
             if ($done + $pct > 100.001) {
                 $pending = rtrim(rtrim(number_format(100 - $done, 2, '.', ''), '0'), '.');
                 throw ValidationException::withMessages(['pct' => ["Porcentaje inválido. Pendiente por recibir: {$pending} %."]]);
@@ -308,7 +372,8 @@ class PurchaseOrderController extends Controller
                 'received_pct' => $pct, 'note' => $note !== '' ? $note : null, 'received_by' => $request->user()->id,
             ]);
             $shown = rtrim(rtrim(number_format($pct, 2, '.', ''), '0'), '.');
-            $this->move($request, $order, $done + $pct >= 99.999 ? 'RECEIVED' : 'PARTIALLY_RECEIVED', 'purchase_order.receive', "Conformidad {$shown} %".($note !== '' ? " · {$note}" : ''), true);
+            $text = "Conformidad {$shown} %".($moved ? ' · ingreso al almacén '.implode(', ', $moved) : '').($note !== '' ? " · {$note}" : '');
+            $this->move($request, $order, $done + $pct >= 99.999 ? 'RECEIVED' : 'PARTIALLY_RECEIVED', 'purchase_order.receive', $text, true);
         });
 
         return response()->json($this->detail($order, $request));
@@ -356,7 +421,10 @@ class PurchaseOrderController extends Controller
             'items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:99999999'],
             'items.*.unit_cost' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
             'items.*.account_code' => ['required', 'string', Purchasing::purchaseAccountRule($request->attributes->get('tenant_id'))],
+            'items.*.item_id' => ['nullable', 'uuid'],
+            'items.*.warehouse_id' => ['nullable', 'uuid', 'required_with:items.*.item_id'],
         ], [
+            'items.*.warehouse_id.required_with' => 'Una línea con artículo necesita el almacén donde entra.',
             'supplier_id.required' => 'Selecciona un proveedor.',
             'cost_center_id.required' => 'Selecciona el centro de costo.',
             'items.required' => 'Agrega al menos una línea.',
@@ -382,7 +450,25 @@ class PurchaseOrderController extends Controller
             'quantity' => round((float) $item['quantity'], 3),
             'unit_cost' => round((float) $item['unit_cost'], 2),
             'account_code' => (string) $item['account_code'],
+            'item_id' => $item['item_id'] ?? null,
+            'warehouse_id' => ! empty($item['item_id']) ? ($item['warehouse_id'] ?? null) : null,
         ], $data['items']));
+        foreach ($items as $item) {
+            if (! $item['item_id']) {
+                continue;
+            }
+            $inv = DB::table('inv_items')->where('tenant_id', $tenantId)->where('id', $item['item_id'])->first();
+            if (! $inv || ! $inv->active || ! $inv->track_stock) {
+                throw ValidationException::withMessages(['items' => ['Una línea tiene un artículo que no existe o está inactivo.']]);
+            }
+            if (! DB::table('inv_warehouses')->where('tenant_id', $tenantId)->where('id', $item['warehouse_id'])->where('active', true)->exists()) {
+                throw ValidationException::withMessages(['items' => ["El almacén de {$inv->code} no existe o está inactivo."]]);
+            }
+            // Lo que entra al almacén va a su cuenta 25, no a gasto: así no se cuenta dos veces al consumirlo.
+            if (! Purchasing::isInventoryAccount($item['account_code'])) {
+                throw ValidationException::withMessages(['items' => ["La línea de {$inv->code} entra al almacén: usa su cuenta 25 ({$inv->account_code})."]]);
+            }
+        }
         $subtotal = round(array_sum(array_map(fn (array $item) => round($item['quantity'] * $item['unit_cost'], 2), $items)), 2);
         $total = Purchasing::withTax($subtotal);
 
@@ -486,6 +572,9 @@ class PurchaseOrderController extends Controller
                 'id' => $item->id, 'description' => $item->description, 'quantity' => (float) $item->quantity, 'unit_cost' => (float) $item->unit_cost,
                 'account_code' => $item->account_code, 'account' => Purchasing::accountLabel($item->account_code),
                 'subtotal' => round((float) $item->quantity * (float) $item->unit_cost, 2),
+                'item_id' => $item->item_id, 'warehouse_id' => $item->warehouse_id, 'received_qty' => (float) $item->received_qty,
+                'item' => $item->item_id ? DB::table('inv_items')->where('id', $item->item_id)->first(['code', 'name', 'unit']) : null,
+                'warehouse' => $item->warehouse_id ? DB::table('inv_warehouses')->where('id', $item->warehouse_id)->value(DB::raw("code || ' · ' || name")) : null,
             ])->values(),
             'receipts' => DB::table('purchase_receipts')->leftJoin('users', 'users.id', '=', 'purchase_receipts.received_by')
                 ->where('purchase_receipts.purchase_order_id', $order->id)->orderBy('purchase_receipts.received_at')

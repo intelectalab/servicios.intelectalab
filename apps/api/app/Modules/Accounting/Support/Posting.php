@@ -34,6 +34,7 @@ class Posting
         ['event' => 'bank.transfer', 'label' => 'Transferencia entre cuentas', 'lines' => 'D cuenta destino · H cuenta origen'],
         ['event' => 'bank.opening', 'label' => 'Saldo de apertura de una cuenta', 'lines' => 'D 1041/1011 · H 5911 Resultados acumulados'],
         ...\App\Modules\Assets\Support\AssetPosting::RULES,
+        ...\App\Modules\Inventory\Support\InventoryPosting::RULES,
     ];
 
     /** Cuenta de gasto de caja chica cuando el gasto no indica una del plan. */

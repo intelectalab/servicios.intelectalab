@@ -42,7 +42,7 @@ class BaseRoles
         'accounting' => ['accounting'], 'budgets' => ['budgets'], 'fiscal' => ['fiscal'], 'portal_users' => ['portal_users'],
         'messaging' => ['messaging'], 'imports' => ['imports'],
         'employees' => ['employees'], 'leaves' => ['leaves'], 'hr_sync' => ['hr_sync'], 'hour_banks' => ['hour_banks'], 'rate_cards' => ['rate_cards'],
-        'assets' => ['assets'],
+        'assets' => ['assets'], 'inventory' => ['inventory'],
     ];
 
     /** Matriz del kit: recurso => [Gerencia, Ventas, Operaciones, Técnico, Finanzas, Soporte]. */
@@ -94,6 +94,8 @@ class BaseRoles
         'rate_cards' => ['vcex:TENANT', 'v:TENANT', 'v:TENANT', '', 'v:TENANT', ''],
         // Activos fijos (kit 06-PERMISOS): el técnico ve los que tiene a su cargo.
         'assets' => ['vax:TENANT', '', 'vce:BRANCH', 'v:OWN', 'vceax:TENANT', ''],
+        // Inventario (kit 06-PERMISOS): Operaciones en su sede; el técnico, en su almacén móvil.
+        'inventory' => ['vax:TENANT', '', 'vcea:BRANCH', 'vc:OWN', 'vx:TENANT', ''],
     ];
 
     private const LETTERS = ['v' => 'view', 'c' => 'create', 'e' => 'manage', 'd' => 'delete', 'a' => 'approve', 'x' => 'export', 'u' => 'use', 'r' => 'reveal'];

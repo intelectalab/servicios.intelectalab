@@ -118,6 +118,50 @@ CREATE FUNCTION public.apply_ast_depreciation_line() RETURNS trigger
 ALTER FUNCTION public.apply_ast_depreciation_line() OWNER TO erp_user;
 
 --
+-- Name: apply_inv_movement(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.apply_inv_movement() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+    DECLARE s inv_stock%ROWTYPE; it inv_items%ROWTYPE; wh inv_warehouses%ROWTYPE; q numeric; avgc numeric;
+    BEGIN
+        SELECT * INTO it FROM inv_items WHERE id = NEW.item_id AND tenant_id = NEW.tenant_id;
+        IF NOT it.track_stock THEN
+            RAISE EXCEPTION 'El artículo % no lleva stock.', it.code USING ERRCODE = 'check_violation';
+        END IF;
+        SELECT * INTO wh FROM inv_warehouses WHERE id = NEW.warehouse_id AND tenant_id = NEW.tenant_id;
+        IF NOT wh.active AND NEW.direction = 'IN' AND NEW.type <> 'TRANSFER_IN' THEN
+            RAISE EXCEPTION 'El almacén % está inactivo.', wh.code USING ERRCODE = 'check_violation';
+        END IF;
+        INSERT INTO inv_stock (tenant_id, item_id, warehouse_id) VALUES (NEW.tenant_id, NEW.item_id, NEW.warehouse_id)
+            ON CONFLICT (tenant_id, item_id, warehouse_id) DO NOTHING;
+        SELECT * INTO s FROM inv_stock WHERE tenant_id = NEW.tenant_id AND item_id = NEW.item_id AND warehouse_id = NEW.warehouse_id FOR UPDATE;
+        IF NEW.direction = 'OUT' THEN
+            IF NEW.quantity > s.quantity - s.reserved THEN
+                RAISE EXCEPTION 'INSUFFICIENT_STOCK: % tiene % % disponibles en %.', it.code, trim_scale(s.quantity - s.reserved), it.unit, wh.code
+                    USING ERRCODE = 'check_violation';
+            END IF;
+            -- La salida se valoriza al promedio vigente y no lo cambia.
+            NEW.unit_cost := s.avg_cost;
+            q := s.quantity - NEW.quantity;
+            avgc := s.avg_cost;
+        ELSE
+            q := s.quantity + NEW.quantity;
+            avgc := round((s.quantity * s.avg_cost + NEW.quantity * NEW.unit_cost) / q, 6);
+        END IF;
+        NEW.total_cost := round(NEW.quantity * NEW.unit_cost, 2);
+        NEW.balance_qty_after := q;
+        NEW.avg_cost_after := avgc;
+        UPDATE inv_stock SET quantity = q, avg_cost = avgc, last_movement_at = NEW.moved_at, updated_at = now() WHERE id = s.id;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.apply_inv_movement() OWNER TO erp_user;
+
+--
 -- Name: apply_payable_movement(); Type: FUNCTION; Schema: public; Owner: erp_user
 --
 
@@ -472,6 +516,137 @@ CREATE FUNCTION public.check_hr_payroll_export_update() RETURNS trigger
 
 
 ALTER FUNCTION public.check_hr_payroll_export_update() OWNER TO erp_user;
+
+--
+-- Name: check_inv_count_line(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.check_inv_count_line() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    DECLARE st text;
+    BEGIN
+        SELECT status INTO st FROM inv_counts WHERE id = NEW.count_id AND tenant_id = NEW.tenant_id;
+        IF TG_OP = 'INSERT' THEN
+            IF st NOT IN ('DRAFT', 'COUNTING') THEN
+                RAISE EXCEPTION 'La toma ya no admite artículos nuevos.' USING ERRCODE = 'check_violation';
+            END IF;
+            RETURN NEW;
+        END IF;
+        IF NEW.system_qty <> OLD.system_qty OR NEW.unit_cost <> OLD.unit_cost OR NEW.item_id <> OLD.item_id OR NEW.count_id <> OLD.count_id THEN
+            RAISE EXCEPTION 'La cantidad del sistema de una toma queda congelada al iniciar el conteo.' USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.counted_qty IS DISTINCT FROM OLD.counted_qty AND st <> 'COUNTING' THEN
+            RAISE EXCEPTION 'Lo contado solo cambia mientras la toma está en conteo.' USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.check_inv_count_line() OWNER TO erp_user;
+
+--
+-- Name: check_inv_count_update(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.check_inv_count_update() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    BEGIN
+        IF OLD.status IN ('APPROVED', 'CANCELLED') AND (to_jsonb(NEW) - 'lock_version' - 'updated_at') <> (to_jsonb(OLD) - 'lock_version' - 'updated_at') THEN
+            RAISE EXCEPTION 'Una toma aprobada o anulada ya no cambia.' USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.warehouse_id <> OLD.warehouse_id OR NEW.created_by <> OLD.created_by THEN
+            RAISE EXCEPTION 'El almacén y el autor de una toma no cambian.' USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.check_inv_count_update() OWNER TO erp_user;
+
+--
+-- Name: check_inv_return(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.check_inv_return() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+    DECLARE orig inv_movements%ROWTYPE; returned numeric;
+    BEGIN
+        IF NEW.type <> 'RETURN' THEN
+            RETURN NEW;
+        END IF;
+        SELECT * INTO orig FROM inv_movements WHERE id = NEW.reverses_id AND tenant_id = NEW.tenant_id FOR UPDATE;
+        IF orig.type <> 'CONSUMPTION' OR orig.item_id <> NEW.item_id OR orig.warehouse_id <> NEW.warehouse_id THEN
+            RAISE EXCEPTION 'Una devolución corresponde a un consumo del mismo artículo y almacén.' USING ERRCODE = 'check_violation';
+        END IF;
+        SELECT coalesce(sum(quantity), 0) INTO returned FROM inv_movements WHERE reverses_id = orig.id AND type = 'RETURN' AND tenant_id = NEW.tenant_id;
+        IF returned + NEW.quantity > orig.quantity THEN
+            RAISE EXCEPTION 'Se devuelve más de lo consumido (% de %).', trim_scale(returned + NEW.quantity), trim_scale(orig.quantity) USING ERRCODE = 'check_violation';
+        END IF;
+        NEW.unit_cost := orig.unit_cost;
+        NEW.work_order_id := orig.work_order_id;
+        NEW.project_id := orig.project_id;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.check_inv_return() OWNER TO erp_user;
+
+--
+-- Name: check_inv_transfer_line(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.check_inv_transfer_line() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    DECLARE st text;
+    BEGIN
+        SELECT status INTO st FROM inv_transfers WHERE id = coalesce(NEW.transfer_id, OLD.transfer_id) AND tenant_id = coalesce(NEW.tenant_id, OLD.tenant_id);
+        IF TG_OP = 'DELETE' THEN
+            IF st <> 'DRAFT' THEN
+                RAISE EXCEPTION 'Solo se quitan artículos de un traslado en borrador.' USING ERRCODE = 'check_violation';
+            END IF;
+            RETURN OLD;
+        END IF;
+        IF TG_OP = 'INSERT' AND st <> 'DRAFT' THEN
+            RAISE EXCEPTION 'Solo se agregan artículos a un traslado en borrador.' USING ERRCODE = 'check_violation';
+        END IF;
+        IF TG_OP = 'UPDATE' THEN
+            IF st <> 'DRAFT' AND (NEW.quantity <> OLD.quantity OR NEW.item_id <> OLD.item_id) THEN
+                RAISE EXCEPTION 'Un traslado despachado no cambia sus cantidades.' USING ERRCODE = 'check_violation';
+            END IF;
+            IF NEW.received_quantity IS DISTINCT FROM OLD.received_quantity AND st <> 'IN_TRANSIT' THEN
+                RAISE EXCEPTION 'Lo recibido se registra solo al recibir el traslado.' USING ERRCODE = 'check_violation';
+            END IF;
+        END IF;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.check_inv_transfer_line() OWNER TO erp_user;
+
+--
+-- Name: check_inv_transfer_update(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.check_inv_transfer_update() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    BEGIN
+        IF OLD.status IN ('RECEIVED', 'CANCELLED') AND (to_jsonb(NEW) - 'lock_version' - 'updated_at') <> (to_jsonb(OLD) - 'lock_version' - 'updated_at') THEN
+            RAISE EXCEPTION 'Un traslado recibido o anulado ya no cambia.' USING ERRCODE = 'check_violation';
+        END IF;
+        IF OLD.status <> 'DRAFT' AND (NEW.from_warehouse_id <> OLD.from_warehouse_id OR NEW.to_warehouse_id <> OLD.to_warehouse_id) THEN
+            RAISE EXCEPTION 'Un traslado despachado no cambia de almacenes.' USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.check_inv_transfer_update() OWNER TO erp_user;
 
 --
 -- Name: check_portal_user(); Type: FUNCTION; Schema: public; Owner: erp_user
@@ -1676,19 +1851,22 @@ ALTER FUNCTION public.protect_purchase_order() OWNER TO erp_user;
 CREATE FUNCTION public.protect_purchase_order_items() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-    DECLARE
-        parent_id uuid;
-        parent_status text;
-    BEGIN
-        parent_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.purchase_order_id ELSE NEW.purchase_order_id END;
-        SELECT status INTO parent_status FROM purchase_orders WHERE id = parent_id;
-        -- Sin orden (se está borrando la empresa entera) no hay nada que proteger.
-        IF FOUND AND parent_status <> 'DRAFT' THEN
-            RAISE EXCEPTION 'Las líneas de una orden de compra solo se modifican en borrador' USING ERRCODE = 'check_violation';
+DECLARE
+    parent_id uuid;
+    parent_status text;
+BEGIN
+    parent_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.purchase_order_id ELSE NEW.purchase_order_id END;
+    SELECT status INTO parent_status FROM purchase_orders WHERE id = parent_id;
+    IF FOUND AND parent_status <> 'DRAFT' THEN
+        IF TG_OP = 'UPDATE' AND parent_status IN ('APPROVED', 'PARTIALLY_RECEIVED')
+            AND (to_jsonb(NEW) - 'received_qty') = (to_jsonb(OLD) - 'received_qty') AND NEW.received_qty >= OLD.received_qty THEN
+            RETURN NEW;
         END IF;
-        RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
-    END;
-    $$;
+        RAISE EXCEPTION 'Las líneas de una orden de compra solo se modifican en borrador' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END;
+$$;
 
 
 ALTER FUNCTION public.protect_purchase_order_items() OWNER TO erp_user;
@@ -2013,7 +2191,7 @@ CREATE TABLE public.acc_journal_entries (
     CONSTRAINT acc_journal_entries_period_check CHECK (((period)::text = to_char((entry_date)::timestamp with time zone, 'YYYY-MM'::text))),
     CONSTRAINT acc_journal_entries_reversal_check CHECK ((((source_type)::text <> 'REVERSAL'::text) OR (reversal_of IS NOT NULL))),
     CONSTRAINT acc_journal_entries_reversed_check CHECK ((((status)::text = 'POSTED'::text) OR ((reversed_by IS NOT NULL) AND (btrim(COALESCE(reason, ''::text)) <> ''::text)))),
-    CONSTRAINT acc_journal_entries_source_check CHECK (((source_type)::text = ANY ((ARRAY['MANUAL'::character varying, 'REVERSAL'::character varying, 'OPENING'::character varying, 'INVOICE'::character varying, 'PAYMENT'::character varying, 'REFUND'::character varying, 'WITHHOLDING'::character varying, 'FX'::character varying, 'SUPPLIER_INVOICE'::character varying, 'SUPPLIER_PAYMENT'::character varying, 'CASH_EXPENSE'::character varying, 'BANK_FEE'::character varying, 'UNIDENTIFIED'::character varying, 'TRANSFER'::character varying, 'YEAR_CLOSE'::character varying, 'IMPORT'::character varying, 'ASSET'::character varying, 'DEPRECIATION'::character varying, 'ASSET_DISPOSAL'::character varying])::text[]))),
+    CONSTRAINT acc_journal_entries_source_check CHECK (((source_type)::text = ANY ((ARRAY['MANUAL'::character varying, 'REVERSAL'::character varying, 'OPENING'::character varying, 'INVOICE'::character varying, 'PAYMENT'::character varying, 'REFUND'::character varying, 'WITHHOLDING'::character varying, 'FX'::character varying, 'SUPPLIER_INVOICE'::character varying, 'SUPPLIER_PAYMENT'::character varying, 'CASH_EXPENSE'::character varying, 'BANK_FEE'::character varying, 'UNIDENTIFIED'::character varying, 'TRANSFER'::character varying, 'YEAR_CLOSE'::character varying, 'IMPORT'::character varying, 'ASSET'::character varying, 'DEPRECIATION'::character varying, 'ASSET_DISPOSAL'::character varying, 'INVENTORY'::character varying])::text[]))),
     CONSTRAINT acc_journal_entries_status_check CHECK (((status)::text = ANY ((ARRAY['POSTED'::character varying, 'REVERSED'::character varying])::text[]))),
     CONSTRAINT acc_journal_entries_year_close_check CHECK ((((source_type)::text <> 'YEAR_CLOSE'::text) OR (to_char((entry_date)::timestamp with time zone, 'MM-DD'::text) = '12-31'::text)))
 );
@@ -2927,6 +3105,7 @@ CREATE TABLE public.cost_entries (
     branch_id uuid,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     lock_version integer DEFAULT 0 NOT NULL,
+    inventory_movement_id uuid,
     CONSTRAINT cost_entries_amount_check CHECK ((amount >= (0)::numeric)),
     CONSTRAINT cost_entries_quantity_check CHECK (((quantity > (0)::numeric) AND (unit_cost >= (0)::numeric))),
     CONSTRAINT cost_entries_reject_reason_check CHECK ((((status)::text <> 'REJECTED'::text) OR (btrim(COALESCE(reject_reason, ''::text)) <> ''::text))),
@@ -4198,6 +4377,244 @@ CREATE TABLE public.integration_dead_letters (
 ALTER TABLE public.integration_dead_letters OWNER TO erp_user;
 
 --
+-- Name: inv_count_lines; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.inv_count_lines (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    count_id uuid NOT NULL,
+    item_id uuid NOT NULL,
+    system_qty numeric(14,3) NOT NULL,
+    counted_qty numeric(14,3),
+    unit_cost numeric(12,6) DEFAULT 0 NOT NULL,
+    counted_by uuid,
+    counted_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT inv_count_lines_qty_check CHECK (((system_qty >= (0)::numeric) AND ((counted_qty IS NULL) OR (counted_qty >= (0)::numeric)) AND (unit_cost >= (0)::numeric)))
+);
+
+
+ALTER TABLE public.inv_count_lines OWNER TO erp_user;
+
+--
+-- Name: inv_counts; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.inv_counts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    number character varying(30) NOT NULL,
+    warehouse_id uuid NOT NULL,
+    status character varying(12) DEFAULT 'DRAFT'::character varying NOT NULL,
+    started_at timestamp with time zone,
+    submitted_at timestamp with time zone,
+    approved_by uuid,
+    approved_at timestamp with time zone,
+    cancel_reason character varying(500),
+    note text,
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_by uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT inv_counts_approval_check CHECK (((((status)::text = 'APPROVED'::text) = ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL))) AND ((approved_by IS NULL) OR (approved_by <> created_by)))),
+    CONSTRAINT inv_counts_cancel_check CHECK ((((status)::text <> 'CANCELLED'::text) OR (btrim((COALESCE(cancel_reason, ''::character varying))::text) <> ''::text))),
+    CONSTRAINT inv_counts_started_check CHECK ((((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'CANCELLED'::character varying])::text[])) OR (started_at IS NOT NULL))),
+    CONSTRAINT inv_counts_status_check CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'COUNTING'::character varying, 'SUBMITTED'::character varying, 'APPROVED'::character varying, 'CANCELLED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.inv_counts OWNER TO erp_user;
+
+--
+-- Name: inv_items; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.inv_items (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    code character varying(40) NOT NULL,
+    name character varying(200) NOT NULL,
+    kind character varying(12) NOT NULL,
+    unit character varying(10) DEFAULT 'NIU'::character varying NOT NULL,
+    track_stock boolean DEFAULT true NOT NULL,
+    min_stock numeric(14,3) DEFAULT 0 NOT NULL,
+    reorder_qty numeric(14,3) DEFAULT 0 NOT NULL,
+    default_cost numeric(14,2) DEFAULT 0 NOT NULL,
+    currency character(3) DEFAULT 'PEN'::bpchar NOT NULL,
+    account_code character varying(20) NOT NULL,
+    barcode character varying(60),
+    description text,
+    active boolean DEFAULT true NOT NULL,
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_by uuid,
+    updated_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT inv_items_account_check CHECK (((account_code)::text ~ '^25[0-9]{0,8}$'::text)),
+    CONSTRAINT inv_items_currency_check CHECK ((currency = 'PEN'::bpchar)),
+    CONSTRAINT inv_items_kind_check CHECK (((kind)::text = ANY ((ARRAY['MATERIAL'::character varying, 'REPUESTO'::character varying, 'CONSUMIBLE'::character varying, 'HERRAMIENTA'::character varying])::text[]))),
+    CONSTRAINT inv_items_name_check CHECK (((btrim((name)::text) <> ''::text) AND (btrim((code)::text) <> ''::text))),
+    CONSTRAINT inv_items_qty_check CHECK (((min_stock >= (0)::numeric) AND (reorder_qty >= (0)::numeric) AND (default_cost >= (0)::numeric))),
+    CONSTRAINT inv_items_unit_check CHECK (((unit)::text ~ '^[A-Z0-9]{1,10}$'::text))
+);
+
+
+ALTER TABLE public.inv_items OWNER TO erp_user;
+
+--
+-- Name: inv_movements; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.inv_movements (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    number character varying(30) NOT NULL,
+    item_id uuid NOT NULL,
+    warehouse_id uuid NOT NULL,
+    type character varying(20) NOT NULL,
+    direction character varying(3) NOT NULL,
+    quantity numeric(14,3) NOT NULL,
+    unit_cost numeric(12,6) DEFAULT 0 NOT NULL,
+    total_cost numeric(14,2) DEFAULT 0 NOT NULL,
+    balance_qty_after numeric(14,3) DEFAULT 0 NOT NULL,
+    avg_cost_after numeric(12,6) DEFAULT 0 NOT NULL,
+    work_order_id uuid,
+    project_id uuid,
+    purchase_order_item_id uuid,
+    transfer_id uuid,
+    count_id uuid,
+    reverses_id uuid,
+    reason character varying(500),
+    moved_at timestamp with time zone DEFAULT now() NOT NULL,
+    user_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT inv_movements_quantity_check CHECK (((quantity > (0)::numeric) AND (unit_cost >= (0)::numeric) AND (total_cost >= (0)::numeric) AND (balance_qty_after >= (0)::numeric) AND (avg_cost_after >= (0)::numeric))),
+    CONSTRAINT inv_movements_source_check CHECK (((((type)::text <> 'CONSUMPTION'::text) OR ((work_order_id IS NOT NULL) OR (project_id IS NOT NULL))) AND (((type)::text <> 'RETURN'::text) OR (reverses_id IS NOT NULL)) AND (((type)::text <> ALL ((ARRAY['TRANSFER_IN'::character varying, 'TRANSFER_OUT'::character varying])::text[])) OR (transfer_id IS NOT NULL)) AND (((type)::text <> 'PURCHASE_RECEIPT'::text) OR (purchase_order_item_id IS NOT NULL)) AND (((type)::text <> ALL ((ARRAY['ADJUSTMENT_IN'::character varying, 'ADJUSTMENT_OUT'::character varying])::text[])) OR (count_id IS NOT NULL) OR (btrim((COALESCE(reason, ''::character varying))::text) <> ''::text)))),
+    CONSTRAINT inv_movements_type_check CHECK (((((type)::text = ANY ((ARRAY['INITIAL'::character varying, 'PURCHASE_RECEIPT'::character varying, 'RETURN'::character varying, 'TRANSFER_IN'::character varying, 'ADJUSTMENT_IN'::character varying])::text[])) AND ((direction)::text = 'IN'::text)) OR (((type)::text = ANY ((ARRAY['CONSUMPTION'::character varying, 'TRANSFER_OUT'::character varying, 'ADJUSTMENT_OUT'::character varying])::text[])) AND ((direction)::text = 'OUT'::text))))
+);
+
+
+ALTER TABLE public.inv_movements OWNER TO erp_user;
+
+--
+-- Name: inv_reorder_notices; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.inv_reorder_notices (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    item_id uuid NOT NULL,
+    warehouse_id uuid NOT NULL,
+    notified_on date NOT NULL,
+    quantity numeric(14,3) NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+ALTER TABLE public.inv_reorder_notices OWNER TO erp_user;
+
+--
+-- Name: inv_stock; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.inv_stock (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    item_id uuid NOT NULL,
+    warehouse_id uuid NOT NULL,
+    quantity numeric(14,3) DEFAULT 0 NOT NULL,
+    reserved numeric(14,3) DEFAULT 0 NOT NULL,
+    avg_cost numeric(12,6) DEFAULT 0 NOT NULL,
+    last_movement_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT inv_stock_quantity_check CHECK (((quantity >= (0)::numeric) AND (reserved >= (0)::numeric) AND (reserved <= quantity) AND (avg_cost >= (0)::numeric)))
+);
+
+
+ALTER TABLE public.inv_stock OWNER TO erp_user;
+
+--
+-- Name: inv_transfer_lines; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.inv_transfer_lines (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    transfer_id uuid NOT NULL,
+    item_id uuid NOT NULL,
+    quantity numeric(14,3) NOT NULL,
+    received_quantity numeric(14,3),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT inv_transfer_lines_quantity_check CHECK (((quantity > (0)::numeric) AND ((received_quantity IS NULL) OR ((received_quantity >= (0)::numeric) AND (received_quantity <= quantity)))))
+);
+
+
+ALTER TABLE public.inv_transfer_lines OWNER TO erp_user;
+
+--
+-- Name: inv_transfers; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.inv_transfers (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    number character varying(30) NOT NULL,
+    from_warehouse_id uuid NOT NULL,
+    to_warehouse_id uuid NOT NULL,
+    status character varying(12) DEFAULT 'DRAFT'::character varying NOT NULL,
+    shipped_at timestamp with time zone,
+    shipped_by uuid,
+    received_at timestamp with time zone,
+    received_by uuid,
+    difference_reason character varying(500),
+    cancel_reason character varying(500),
+    note text,
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT inv_transfers_cancel_check CHECK ((((status)::text <> 'CANCELLED'::text) OR (btrim((COALESCE(cancel_reason, ''::character varying))::text) <> ''::text))),
+    CONSTRAINT inv_transfers_received_check CHECK ((((status)::text = 'RECEIVED'::text) = (received_at IS NOT NULL))),
+    CONSTRAINT inv_transfers_shipped_check CHECK ((((status)::text = ANY ((ARRAY['IN_TRANSIT'::character varying, 'RECEIVED'::character varying])::text[])) = (shipped_at IS NOT NULL))),
+    CONSTRAINT inv_transfers_status_check CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'IN_TRANSIT'::character varying, 'RECEIVED'::character varying, 'CANCELLED'::character varying])::text[]))),
+    CONSTRAINT inv_transfers_warehouses_check CHECK ((from_warehouse_id <> to_warehouse_id))
+);
+
+
+ALTER TABLE public.inv_transfers OWNER TO erp_user;
+
+--
+-- Name: inv_warehouses; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.inv_warehouses (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    code character varying(30) NOT NULL,
+    name character varying(150) NOT NULL,
+    kind character varying(10) NOT NULL,
+    branch_id uuid,
+    custodian_id uuid,
+    address character varying(300),
+    active boolean DEFAULT true NOT NULL,
+    notes text,
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_by uuid,
+    updated_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT inv_warehouses_branch_check CHECK ((((kind)::text <> 'BRANCH'::text) OR (branch_id IS NOT NULL))),
+    CONSTRAINT inv_warehouses_kind_check CHECK (((kind)::text = ANY ((ARRAY['MAIN'::character varying, 'BRANCH'::character varying, 'MOBILE'::character varying])::text[]))),
+    CONSTRAINT inv_warehouses_mobile_check CHECK ((((kind)::text <> 'MOBILE'::text) OR (custodian_id IS NOT NULL))),
+    CONSTRAINT inv_warehouses_name_check CHECK (((btrim((name)::text) <> ''::text) AND (btrim((code)::text) <> ''::text)))
+);
+
+
+ALTER TABLE public.inv_warehouses OWNER TO erp_user;
+
+--
 -- Name: invoice_items; Type: TABLE; Schema: public; Owner: erp_user
 --
 
@@ -5253,6 +5670,10 @@ CREATE TABLE public.purchase_order_items (
     quantity numeric(14,3) NOT NULL,
     unit_cost numeric(18,4) NOT NULL,
     account_code character varying(30) NOT NULL,
+    item_id uuid,
+    warehouse_id uuid,
+    received_qty numeric(14,3) DEFAULT 0 NOT NULL,
+    CONSTRAINT purchase_order_items_inventory_check CHECK ((((item_id IS NULL) = (warehouse_id IS NULL)) AND (received_qty >= (0)::numeric) AND (received_qty <= quantity) AND ((item_id IS NOT NULL) OR (received_qty = (0)::numeric)))),
     CONSTRAINT purchase_order_items_values_check CHECK (((quantity > (0)::numeric) AND (unit_cost > (0)::numeric) AND (btrim(description) <> ''::text)))
 );
 
@@ -5768,7 +6189,7 @@ CREATE TABLE public.role_scopes (
     resource character varying(50) NOT NULL,
     scope character varying(30) DEFAULT 'OWN'::character varying NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT role_scopes_resource_check CHECK (((resource)::text = ANY ((ARRAY['quotations'::character varying, 'contracts'::character varying, 'orders'::character varying, 'portal'::character varying, 'leads'::character varying, 'opportunities'::character varying, 'activities'::character varying, 'contracted_services'::character varying, 'work_orders'::character varying, 'projects'::character varying, 'time_entries'::character varying, 'cost_entries'::character varying, 'agenda'::character varying, 'billing'::character varying, 'receivables'::character varying, 'payments'::character varying, 'recurring'::character varying, 'purchases'::character varying, 'payables'::character varying, 'budgets'::character varying, 'tickets'::character varying, 'warranty'::character varying, 'documents'::character varying, 'imports'::character varying, 'employees'::character varying, 'leaves'::character varying, 'hour_banks'::character varying, 'assets'::character varying])::text[]))),
+    CONSTRAINT role_scopes_resource_check CHECK (((resource)::text = ANY ((ARRAY['quotations'::character varying, 'contracts'::character varying, 'orders'::character varying, 'portal'::character varying, 'leads'::character varying, 'opportunities'::character varying, 'activities'::character varying, 'contracted_services'::character varying, 'work_orders'::character varying, 'projects'::character varying, 'time_entries'::character varying, 'cost_entries'::character varying, 'agenda'::character varying, 'billing'::character varying, 'receivables'::character varying, 'payments'::character varying, 'recurring'::character varying, 'purchases'::character varying, 'payables'::character varying, 'budgets'::character varying, 'tickets'::character varying, 'warranty'::character varying, 'documents'::character varying, 'imports'::character varying, 'employees'::character varying, 'leaves'::character varying, 'hour_banks'::character varying, 'assets'::character varying, 'inventory'::character varying])::text[]))),
     CONSTRAINT role_scopes_scope_check CHECK (((scope)::text = ANY ((ARRAY['OWN'::character varying, 'TEAM'::character varying, 'BRANCH'::character varying, 'TENANT'::character varying])::text[])))
 );
 
@@ -8206,6 +8627,222 @@ ALTER TABLE ONLY public.integration_dead_letters
 
 
 --
+-- Name: inv_count_lines inv_count_lines_item_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_count_lines
+    ADD CONSTRAINT inv_count_lines_item_key UNIQUE (tenant_id, count_id, item_id);
+
+
+--
+-- Name: inv_count_lines inv_count_lines_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_count_lines
+    ADD CONSTRAINT inv_count_lines_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: inv_count_lines inv_count_lines_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_count_lines
+    ADD CONSTRAINT inv_count_lines_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: inv_counts inv_counts_number_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_counts
+    ADD CONSTRAINT inv_counts_number_key UNIQUE (tenant_id, number);
+
+
+--
+-- Name: inv_counts inv_counts_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_counts
+    ADD CONSTRAINT inv_counts_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: inv_counts inv_counts_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_counts
+    ADD CONSTRAINT inv_counts_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: inv_items inv_items_code_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_items
+    ADD CONSTRAINT inv_items_code_key UNIQUE (tenant_id, code);
+
+
+--
+-- Name: inv_items inv_items_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_items
+    ADD CONSTRAINT inv_items_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: inv_items inv_items_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_items
+    ADD CONSTRAINT inv_items_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: inv_movements inv_movements_number_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_movements
+    ADD CONSTRAINT inv_movements_number_key UNIQUE (tenant_id, number);
+
+
+--
+-- Name: inv_movements inv_movements_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_movements
+    ADD CONSTRAINT inv_movements_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: inv_movements inv_movements_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_movements
+    ADD CONSTRAINT inv_movements_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: inv_reorder_notices inv_reorder_notices_day_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_reorder_notices
+    ADD CONSTRAINT inv_reorder_notices_day_key UNIQUE (tenant_id, item_id, warehouse_id, notified_on);
+
+
+--
+-- Name: inv_reorder_notices inv_reorder_notices_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_reorder_notices
+    ADD CONSTRAINT inv_reorder_notices_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: inv_reorder_notices inv_reorder_notices_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_reorder_notices
+    ADD CONSTRAINT inv_reorder_notices_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: inv_stock inv_stock_item_warehouse_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_stock
+    ADD CONSTRAINT inv_stock_item_warehouse_key UNIQUE (tenant_id, item_id, warehouse_id);
+
+
+--
+-- Name: inv_stock inv_stock_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_stock
+    ADD CONSTRAINT inv_stock_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: inv_stock inv_stock_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_stock
+    ADD CONSTRAINT inv_stock_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: inv_transfer_lines inv_transfer_lines_item_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_transfer_lines
+    ADD CONSTRAINT inv_transfer_lines_item_key UNIQUE (tenant_id, transfer_id, item_id);
+
+
+--
+-- Name: inv_transfer_lines inv_transfer_lines_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_transfer_lines
+    ADD CONSTRAINT inv_transfer_lines_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: inv_transfer_lines inv_transfer_lines_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_transfer_lines
+    ADD CONSTRAINT inv_transfer_lines_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: inv_transfers inv_transfers_number_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_transfers
+    ADD CONSTRAINT inv_transfers_number_key UNIQUE (tenant_id, number);
+
+
+--
+-- Name: inv_transfers inv_transfers_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_transfers
+    ADD CONSTRAINT inv_transfers_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: inv_transfers inv_transfers_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_transfers
+    ADD CONSTRAINT inv_transfers_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: inv_warehouses inv_warehouses_code_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_warehouses
+    ADD CONSTRAINT inv_warehouses_code_key UNIQUE (tenant_id, code);
+
+
+--
+-- Name: inv_warehouses inv_warehouses_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_warehouses
+    ADD CONSTRAINT inv_warehouses_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: inv_warehouses inv_warehouses_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_warehouses
+    ADD CONSTRAINT inv_warehouses_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
 -- Name: invoice_items invoice_items_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -9752,6 +10389,13 @@ CREATE INDEX collection_runs_receivable_idx ON public.collection_runs USING btre
 
 
 --
+-- Name: cost_entries_inventory_movement_key; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE UNIQUE INDEX cost_entries_inventory_movement_key ON public.cost_entries USING btree (tenant_id, inventory_movement_id) WHERE (inventory_movement_id IS NOT NULL);
+
+
+--
 -- Name: credential_access_logs_credential_idx; Type: INDEX; Schema: public; Owner: erp_user
 --
 
@@ -10879,6 +11523,62 @@ CREATE INDEX integration_attempts_delivery_idx ON public.integration_attempts US
 
 
 --
+-- Name: inv_counts_open_key; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE UNIQUE INDEX inv_counts_open_key ON public.inv_counts USING btree (tenant_id, warehouse_id) WHERE ((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'COUNTING'::character varying, 'SUBMITTED'::character varying])::text[]));
+
+
+--
+-- Name: inv_items_barcode_key; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE UNIQUE INDEX inv_items_barcode_key ON public.inv_items USING btree (tenant_id, barcode) WHERE (barcode IS NOT NULL);
+
+
+--
+-- Name: inv_movements_item_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX inv_movements_item_idx ON public.inv_movements USING btree (tenant_id, item_id, warehouse_id, moved_at);
+
+
+--
+-- Name: inv_movements_project_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX inv_movements_project_idx ON public.inv_movements USING btree (tenant_id, project_id) WHERE (project_id IS NOT NULL);
+
+
+--
+-- Name: inv_movements_reverses_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX inv_movements_reverses_idx ON public.inv_movements USING btree (tenant_id, reverses_id) WHERE (reverses_id IS NOT NULL);
+
+
+--
+-- Name: inv_movements_wo_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX inv_movements_wo_idx ON public.inv_movements USING btree (tenant_id, work_order_id) WHERE (work_order_id IS NOT NULL);
+
+
+--
+-- Name: inv_stock_warehouse_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX inv_stock_warehouse_idx ON public.inv_stock USING btree (tenant_id, warehouse_id);
+
+
+--
+-- Name: inv_transfers_status_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX inv_transfers_status_idx ON public.inv_transfers USING btree (tenant_id, status);
+
+
+--
 -- Name: jobs_queue_index; Type: INDEX; Schema: public; Owner: erp_user
 --
 
@@ -11765,6 +12465,83 @@ CREATE TRIGGER trg_hr_sync_unmatched_updated_at BEFORE UPDATE ON public.hr_sync_
 --
 
 CREATE TRIGGER trg_integration_connections_updated_at BEFORE UPDATE ON public.integration_connections FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: inv_count_lines trg_inv_count_line; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_inv_count_line BEFORE INSERT OR UPDATE ON public.inv_count_lines FOR EACH ROW EXECUTE FUNCTION public.check_inv_count_line();
+
+
+--
+-- Name: inv_counts trg_inv_count_update; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_inv_count_update BEFORE UPDATE ON public.inv_counts FOR EACH ROW EXECUTE FUNCTION public.check_inv_count_update();
+
+
+--
+-- Name: inv_counts trg_inv_counts_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_inv_counts_updated_at BEFORE UPDATE ON public.inv_counts FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: inv_items trg_inv_items_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_inv_items_updated_at BEFORE UPDATE ON public.inv_items FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: inv_movements trg_inv_movement_a_return; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_inv_movement_a_return BEFORE INSERT ON public.inv_movements FOR EACH ROW EXECUTE FUNCTION public.check_inv_return();
+
+
+--
+-- Name: inv_movements trg_inv_movement_b_stock; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_inv_movement_b_stock BEFORE INSERT ON public.inv_movements FOR EACH ROW EXECUTE FUNCTION public.apply_inv_movement();
+
+
+--
+-- Name: inv_stock trg_inv_stock_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_inv_stock_updated_at BEFORE UPDATE ON public.inv_stock FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: inv_transfer_lines trg_inv_transfer_line; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_inv_transfer_line BEFORE INSERT OR DELETE OR UPDATE ON public.inv_transfer_lines FOR EACH ROW EXECUTE FUNCTION public.check_inv_transfer_line();
+
+
+--
+-- Name: inv_transfers trg_inv_transfer_update; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_inv_transfer_update BEFORE UPDATE ON public.inv_transfers FOR EACH ROW EXECUTE FUNCTION public.check_inv_transfer_update();
+
+
+--
+-- Name: inv_transfers trg_inv_transfers_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_inv_transfers_updated_at BEFORE UPDATE ON public.inv_transfers FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: inv_warehouses trg_inv_warehouses_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_inv_warehouses_updated_at BEFORE UPDATE ON public.inv_warehouses FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 
 --
@@ -14333,6 +15110,14 @@ ALTER TABLE ONLY public.contracted_services
 
 
 --
+-- Name: cost_entries fk_cost_entries_inventory_movement; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.cost_entries
+    ADD CONSTRAINT fk_cost_entries_inventory_movement FOREIGN KEY (tenant_id, inventory_movement_id) REFERENCES public.inv_movements(tenant_id, id);
+
+
+--
 -- Name: crm_opportunities fk_crm_opportunities_customer_same_tenant; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -14445,6 +15230,134 @@ ALTER TABLE ONLY public.hr_sync_unmatched
 
 
 --
+-- Name: inv_count_lines fk_inv_count_lines_count; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_count_lines
+    ADD CONSTRAINT fk_inv_count_lines_count FOREIGN KEY (tenant_id, count_id) REFERENCES public.inv_counts(tenant_id, id);
+
+
+--
+-- Name: inv_count_lines fk_inv_count_lines_item; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_count_lines
+    ADD CONSTRAINT fk_inv_count_lines_item FOREIGN KEY (tenant_id, item_id) REFERENCES public.inv_items(tenant_id, id);
+
+
+--
+-- Name: inv_counts fk_inv_counts_warehouse; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_counts
+    ADD CONSTRAINT fk_inv_counts_warehouse FOREIGN KEY (tenant_id, warehouse_id) REFERENCES public.inv_warehouses(tenant_id, id);
+
+
+--
+-- Name: inv_movements fk_inv_movements_count; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_movements
+    ADD CONSTRAINT fk_inv_movements_count FOREIGN KEY (tenant_id, count_id) REFERENCES public.inv_counts(tenant_id, id);
+
+
+--
+-- Name: inv_movements fk_inv_movements_item; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_movements
+    ADD CONSTRAINT fk_inv_movements_item FOREIGN KEY (tenant_id, item_id) REFERENCES public.inv_items(tenant_id, id);
+
+
+--
+-- Name: inv_movements fk_inv_movements_reverses; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_movements
+    ADD CONSTRAINT fk_inv_movements_reverses FOREIGN KEY (tenant_id, reverses_id) REFERENCES public.inv_movements(tenant_id, id);
+
+
+--
+-- Name: inv_movements fk_inv_movements_transfer; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_movements
+    ADD CONSTRAINT fk_inv_movements_transfer FOREIGN KEY (tenant_id, transfer_id) REFERENCES public.inv_transfers(tenant_id, id);
+
+
+--
+-- Name: inv_movements fk_inv_movements_warehouse; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_movements
+    ADD CONSTRAINT fk_inv_movements_warehouse FOREIGN KEY (tenant_id, warehouse_id) REFERENCES public.inv_warehouses(tenant_id, id);
+
+
+--
+-- Name: inv_reorder_notices fk_inv_reorder_notices_item; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_reorder_notices
+    ADD CONSTRAINT fk_inv_reorder_notices_item FOREIGN KEY (tenant_id, item_id) REFERENCES public.inv_items(tenant_id, id);
+
+
+--
+-- Name: inv_reorder_notices fk_inv_reorder_notices_warehouse; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_reorder_notices
+    ADD CONSTRAINT fk_inv_reorder_notices_warehouse FOREIGN KEY (tenant_id, warehouse_id) REFERENCES public.inv_warehouses(tenant_id, id);
+
+
+--
+-- Name: inv_stock fk_inv_stock_item; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_stock
+    ADD CONSTRAINT fk_inv_stock_item FOREIGN KEY (tenant_id, item_id) REFERENCES public.inv_items(tenant_id, id);
+
+
+--
+-- Name: inv_stock fk_inv_stock_warehouse; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_stock
+    ADD CONSTRAINT fk_inv_stock_warehouse FOREIGN KEY (tenant_id, warehouse_id) REFERENCES public.inv_warehouses(tenant_id, id);
+
+
+--
+-- Name: inv_transfer_lines fk_inv_transfer_lines_item; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_transfer_lines
+    ADD CONSTRAINT fk_inv_transfer_lines_item FOREIGN KEY (tenant_id, item_id) REFERENCES public.inv_items(tenant_id, id);
+
+
+--
+-- Name: inv_transfer_lines fk_inv_transfer_lines_transfer; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_transfer_lines
+    ADD CONSTRAINT fk_inv_transfer_lines_transfer FOREIGN KEY (tenant_id, transfer_id) REFERENCES public.inv_transfers(tenant_id, id);
+
+
+--
+-- Name: inv_transfers fk_inv_transfers_from; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_transfers
+    ADD CONSTRAINT fk_inv_transfers_from FOREIGN KEY (tenant_id, from_warehouse_id) REFERENCES public.inv_warehouses(tenant_id, id);
+
+
+--
+-- Name: inv_transfers fk_inv_transfers_to; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_transfers
+    ADD CONSTRAINT fk_inv_transfers_to FOREIGN KEY (tenant_id, to_warehouse_id) REFERENCES public.inv_warehouses(tenant_id, id);
+
+
+--
 -- Name: invoices fk_invoices_customer_same_tenant; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -14466,6 +15379,22 @@ ALTER TABLE ONLY public.order_items
 
 ALTER TABLE ONLY public.projects
     ADD CONSTRAINT fk_projects_customer_same_tenant FOREIGN KEY (tenant_id, customer_id) REFERENCES public.customers(tenant_id, id) ON DELETE RESTRICT;
+
+
+--
+-- Name: purchase_order_items fk_purchase_order_items_inv_item; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.purchase_order_items
+    ADD CONSTRAINT fk_purchase_order_items_inv_item FOREIGN KEY (tenant_id, item_id) REFERENCES public.inv_items(tenant_id, id);
+
+
+--
+-- Name: purchase_order_items fk_purchase_order_items_inv_warehouse; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.purchase_order_items
+    ADD CONSTRAINT fk_purchase_order_items_inv_warehouse FOREIGN KEY (tenant_id, warehouse_id) REFERENCES public.inv_warehouses(tenant_id, id);
 
 
 --
@@ -14898,6 +15827,206 @@ ALTER TABLE ONLY public.integration_connections
 
 ALTER TABLE ONLY public.integration_dead_letters
     ADD CONSTRAINT integration_dead_letters_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: inv_count_lines inv_count_lines_counted_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_count_lines
+    ADD CONSTRAINT inv_count_lines_counted_by_fkey FOREIGN KEY (counted_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: inv_count_lines inv_count_lines_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_count_lines
+    ADD CONSTRAINT inv_count_lines_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: inv_counts inv_counts_approved_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_counts
+    ADD CONSTRAINT inv_counts_approved_by_fkey FOREIGN KEY (approved_by) REFERENCES public.users(id);
+
+
+--
+-- Name: inv_counts inv_counts_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_counts
+    ADD CONSTRAINT inv_counts_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id);
+
+
+--
+-- Name: inv_counts inv_counts_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_counts
+    ADD CONSTRAINT inv_counts_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: inv_items inv_items_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_items
+    ADD CONSTRAINT inv_items_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: inv_items inv_items_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_items
+    ADD CONSTRAINT inv_items_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: inv_items inv_items_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_items
+    ADD CONSTRAINT inv_items_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: inv_movements inv_movements_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_movements
+    ADD CONSTRAINT inv_movements_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id);
+
+
+--
+-- Name: inv_movements inv_movements_purchase_order_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_movements
+    ADD CONSTRAINT inv_movements_purchase_order_item_id_fkey FOREIGN KEY (purchase_order_item_id) REFERENCES public.purchase_order_items(id);
+
+
+--
+-- Name: inv_movements inv_movements_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_movements
+    ADD CONSTRAINT inv_movements_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: inv_movements inv_movements_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_movements
+    ADD CONSTRAINT inv_movements_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: inv_movements inv_movements_work_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_movements
+    ADD CONSTRAINT inv_movements_work_order_id_fkey FOREIGN KEY (work_order_id) REFERENCES public.work_orders(id);
+
+
+--
+-- Name: inv_reorder_notices inv_reorder_notices_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_reorder_notices
+    ADD CONSTRAINT inv_reorder_notices_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: inv_stock inv_stock_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_stock
+    ADD CONSTRAINT inv_stock_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: inv_transfer_lines inv_transfer_lines_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_transfer_lines
+    ADD CONSTRAINT inv_transfer_lines_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: inv_transfers inv_transfers_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_transfers
+    ADD CONSTRAINT inv_transfers_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: inv_transfers inv_transfers_received_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_transfers
+    ADD CONSTRAINT inv_transfers_received_by_fkey FOREIGN KEY (received_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: inv_transfers inv_transfers_shipped_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_transfers
+    ADD CONSTRAINT inv_transfers_shipped_by_fkey FOREIGN KEY (shipped_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: inv_transfers inv_transfers_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_transfers
+    ADD CONSTRAINT inv_transfers_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: inv_warehouses inv_warehouses_branch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_warehouses
+    ADD CONSTRAINT inv_warehouses_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+
+--
+-- Name: inv_warehouses inv_warehouses_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_warehouses
+    ADD CONSTRAINT inv_warehouses_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: inv_warehouses inv_warehouses_custodian_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_warehouses
+    ADD CONSTRAINT inv_warehouses_custodian_id_fkey FOREIGN KEY (custodian_id) REFERENCES public.users(id);
+
+
+--
+-- Name: inv_warehouses inv_warehouses_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_warehouses
+    ADD CONSTRAINT inv_warehouses_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: inv_warehouses inv_warehouses_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.inv_warehouses
+    ADD CONSTRAINT inv_warehouses_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -18167,6 +19296,60 @@ ALTER TABLE public.integration_connections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.integration_dead_letters ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: inv_count_lines; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.inv_count_lines ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: inv_counts; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.inv_counts ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: inv_items; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.inv_items ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: inv_movements; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.inv_movements ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: inv_reorder_notices; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.inv_reorder_notices ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: inv_stock; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.inv_stock ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: inv_transfer_lines; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.inv_transfer_lines ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: inv_transfers; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.inv_transfers ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: inv_warehouses; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.inv_warehouses ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: invoice_items; Type: ROW SECURITY; Schema: public; Owner: erp_user
 --
 
@@ -19229,6 +20412,69 @@ CREATE POLICY tenant_isolation ON public.integration_connections USING ((tenant_
 --
 
 CREATE POLICY tenant_isolation ON public.integration_dead_letters USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: inv_count_lines tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.inv_count_lines USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: inv_counts tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.inv_counts USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: inv_items tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.inv_items USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: inv_movements tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.inv_movements USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: inv_reorder_notices tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.inv_reorder_notices USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: inv_stock tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.inv_stock USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: inv_transfer_lines tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.inv_transfer_lines USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: inv_transfers tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.inv_transfers USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: inv_warehouses tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.inv_warehouses USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
 
 
 --
@@ -20850,6 +22096,69 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.integration_dead_letters TO er
 
 
 --
+-- Name: TABLE inv_count_lines; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.inv_count_lines TO erp_app;
+
+
+--
+-- Name: TABLE inv_counts; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.inv_counts TO erp_app;
+
+
+--
+-- Name: TABLE inv_items; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.inv_items TO erp_app;
+
+
+--
+-- Name: TABLE inv_movements; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT ON TABLE public.inv_movements TO erp_app;
+
+
+--
+-- Name: TABLE inv_reorder_notices; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT ON TABLE public.inv_reorder_notices TO erp_app;
+
+
+--
+-- Name: TABLE inv_stock; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT ON TABLE public.inv_stock TO erp_app;
+
+
+--
+-- Name: TABLE inv_transfer_lines; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.inv_transfer_lines TO erp_app;
+
+
+--
+-- Name: TABLE inv_transfers; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.inv_transfers TO erp_app;
+
+
+--
+-- Name: TABLE inv_warehouses; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.inv_warehouses TO erp_app;
+
+
+--
 -- Name: TABLE invoice_items; Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -21664,6 +22973,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE erp_user IN SCHEMA public GRANT SELECT,INSERT,
 -- PostgreSQL database dump complete
 --
 
+
 --
 -- PostgreSQL database dump
 --
@@ -21781,6 +23091,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 97	2026_11_19_000400_rate_cards	85
 98	2026_11_19_000500_sla_rules	86
 99	2026_11_19_000600_fixed_assets	87
+100	2026_11_23_000100_inventory	88
 \.
 
 
@@ -21817,6 +23128,7 @@ d49b65d8-5553-4bd4-b41b-45ccc995bf5b	PAGOS_COBRANZAS	Pagos y cobranzas	Gestión 
 6ae2ed7c-c219-4130-b3c5-4308cd34917b	INTEGRACIONES	Integraciones	Webhooks salientes firmados hacia otros sistemas, con reintentos, y el estado de las conexiones (SUNAT, correo, pagos).	CONTROL	f	t	16	\N	\N	["integrations"]
 f7a54ccd-cf3f-4ed1-b5c1-5168a69c274e	PERSONAL	Personal	Trabajadores, puestos y costo por hora; vacaciones y ausencias que bloquean la agenda; envío mensual de horas a la planilla y conexión con el SaaS de RRHH.	OPERACIONES	f	t	17	\N	\N	["employees", "leaves", "hr_sync"]
 38f0e2d3-0baa-4d16-8d57-40a30f953fee	ACTIVOS	Activos fijos	Equipos, vehículos y mobiliario con su custodio y mantenimientos; depreciación mensual con su asiento contable y baja de activos.	FINANZAS	f	t	18	\N	\N	["assets"]
+8970c40a-af8a-4ef3-9ecb-119459659391	INVENTARIO	Inventario y almacén	Artículos, almacenes (también el móvil del técnico), stock con costo promedio, kárdex valorizado, ingreso desde la orden de compra, consumo en OT y proyectos, traslados y tomas de inventario.	OPERACIONES	f	t	19	\N	\N	["inventory"]
 \.
 
 
@@ -22020,6 +23332,11 @@ e206f72b-958b-4521-ac22-3233fd13f690	assets.view	Ver activos fijos	Ver los activ
 5811193e-3aad-485c-b29d-94393041223c	assets.manage	Gestionar activos fijos	Editar activos, trasladarlos, registrar mantenimientos, enviarlos a reparación y correr la depreciación.	2026-11-19 18:24:52.413063+00
 c3e196f2-7107-4695-95f6-fd6df0170205	assets.approve	Dar de baja activos fijos	Dar de baja un activo por venta, siniestro, obsolescencia, donación o robo.	2026-11-19 18:24:52.413063+00
 0105cc50-67b4-4b3b-b57a-3aa87499cf8d	assets.export	Exportar activos fijos	Exportar la lista de activos, su cuadro de depreciación y sus mantenimientos.	2026-11-19 18:24:52.413063+00
+50104eb6-9dd0-4c33-a218-f0dfa4f0b0ef	inventory.view	Ver inventario	Ver artículos, almacenes, stock, kárdex, traslados y tomas de inventario.	2026-11-24 04:29:48.330152+00
+d930486a-a09b-4e45-aea8-a960dbde7e51	inventory.approve	Aprobar tomas de inventario	Aprobar una toma de inventario y sus ajustes (no la propia).	2026-11-24 04:29:48.330152+00
+b2d59fd9-9804-4ad3-918b-f547e1d0a9dd	inventory.export	Exportar inventario	Exportar artículos, stock, kárdex, valorización, traslados y tomas.	2026-11-24 04:29:48.330152+00
+7e6de3d1-1cbe-406d-ba98-cb3d6de01d88	inventory.create	Registrar movimientos de inventario	Registrar saldos iniciales, consumos en OT y proyectos, devoluciones y ajustes; crear traslados y tomas de inventario.	2026-11-24 04:29:48.330152+00
+0bcaa7c0-7207-43a4-95e6-6afef729420e	inventory.manage	Gestionar inventario	Crear, editar e importar artículos y almacenes; despachar, recibir y anular traslados; registrar conteos.	2026-11-24 04:29:48.330152+00
 \.
 
 
@@ -22029,9 +23346,10 @@ c3e196f2-7107-4695-95f6-fd6df0170205	assets.approve	Dar de baja activos fijos	Da
 
 COPY public.saas_plans (id, code, name, active, limits, modules, created_at, updated_at, description, display_order, is_public, monthly_price, annual_price, currency, has_trial, trial_days, requires_payment_upfront, auto_renew_default, default_billing_period, features, support_level, support_tickets_month, support_sla_hours, support_channels, consumption) FROM stdin;
 88caead2-f8c5-4782-bb8e-400d54335c13	BASE	Plan Base	t	{"sites": 3, "users": 10, "clients": 100, "branches": 1, "products": 100, "projects": 10, "services": 50, "crm_leads": 500, "documents": 1000, "max_users": 20, "work_orders": 100, "portal_users": 20, "project_users": 20, "timesheet_hours": 1000, "crm_opportunities": 200}	{"AGENDA": true, "PORTAL": true, "CLIENTES": true, "CONTRATOS": true, "SERVICIOS": true, "DOCUMENTOS": true, "COTIZACIONES": true}	2026-09-07 16:33:36.858468+00	2026-10-23 00:59:03+00	Para pequeños emprendedores.	1	t	99.0000	990.0000	PEN	t	30	f	t	MONTHLY	{"api": false, "mfa": false, "audit": true, "automations": false, "integrations": false, "multi_tenant": true, "client_portal": false, "advanced_reports": false, "roles_permissions": true, "electronic_billing": false}	STANDARD	10	24	{"email": false, "portal": false, "whatsapp": false, "priority_attention": false}	{"storage_gb": 20, "files_count": 5000, "exports_month": 100, "backups_included": 7, "api_requests_month": 10000, "documents_generated": 3000}
-bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"ACTIVOS": true, "CRM": true, "AGENDA": true, "PORTAL": true, "COMPRAS": true, "CLIENTES": true, "FINANZAS": true, "PERSONAL": true, "CONTRATOS": true, "PROYECTOS": true, "SERVICIOS": true, "DOCUMENTOS": true, "TIMESHEETS": true, "CONTABILIDAD": true, "COTIZACIONES": true, "ORDENES_TRABAJO": true}	2026-09-07 16:33:36.858468+00	2026-10-23 00:59:03+00	Para empresas en constante crecimiento y optimización.	2	t	199.0000	1990.0000	PEN	f	0	f	t	MONTHLY	{}	STANDARD	\N	\N	{"email": false, "portal": false, "whatsapp": false, "priority_attention": false}	{}
+bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AGENDA": true, "PORTAL": true, "ACTIVOS": true, "COMPRAS": true, "CLIENTES": true, "FINANZAS": true, "PERSONAL": true, "CONTRATOS": true, "PROYECTOS": true, "SERVICIOS": true, "DOCUMENTOS": true, "INVENTARIO": true, "TIMESHEETS": true, "CONTABILIDAD": true, "COTIZACIONES": true, "ORDENES_TRABAJO": true}	2026-09-07 16:33:36.858468+00	2026-11-24 04:29:48.330152+00	Para empresas en constante crecimiento y optimización.	2	t	199.0000	1990.0000	PEN	f	0	f	t	MONTHLY	{}	STANDARD	\N	\N	{"email": false, "portal": false, "whatsapp": false, "priority_attention": false}	{}
 01a0f803-8fd8-7127-86f5-c4bdfe64100d	Plan6	Plan 6	t	{"sites": 3, "users": 18, "clients": 100, "branches": 1, "products": 100, "projects": 10, "services": 50, "crm_leads": 500, "documents": 1000, "work_orders": 100, "portal_users": 20, "project_users": 20, "timesheet_hours": 1000, "crm_opportunities": 200}	{"AGENDA": true, "COMPRAS": true, "CLIENTES": true, "FINANZAS": true, "CONTRATOS": true, "PROYECTOS": true, "SERVICIOS": true, "DOCUMENTOS": true, "CONTABILIDAD": true, "COTIZACIONES": true, "ORDENES_TRABAJO": true}	2026-10-01 15:09:38+00	2026-10-23 00:59:03+00	Plan Enterprise	1	f	200.0000	400.0000	PEN	t	30	f	t	MONTHLY	{"api": false, "mfa": true, "audit": true, "automations": false, "integrations": false, "multi_tenant": true, "client_portal": false, "advanced_reports": false, "roles_permissions": true, "electronic_billing": false}	STANDARD	100	24	{"email": true, "portal": true, "whatsapp": false, "priority_attention": false}	{}
-4eb52f95-87a2-40d9-bc7f-f210a23acde1	ENTERPRISE	Plan Enterprise	t	{}	{"ACTIVOS": true, "CRM": true, "AGENDA": true, "PORTAL": true, "COMPRAS": true, "SOPORTE": true, "CLIENTES": true, "FINANZAS": true, "PERSONAL": true, "CONTRATOS": true, "PROYECTOS": true, "SERVICIOS": true, "DOCUMENTOS": true, "TIMESHEETS": true, "CONTABILIDAD": true, "COTIZACIONES": true, "INTEGRACIONES": true, "ORDENES_TRABAJO": true}	2026-09-07 16:33:36.858468+00	2026-11-01 23:33:07.566227+00	Para empresas ya consolidadas.	3	t	349.0000	3490.0000	PEN	t	15	t	t	MONTHLY	{}	STANDARD	\N	\N	{"email": false, "portal": false, "whatsapp": false, "priority_attention": false}	{}
+01a1a501-a6e6-7390-b72d-191dff30bc82	E2E	Plan E2E	t	{"users": 5, "crm_leads": 5}	{"CRM": true, "COTIZACIONES": true, "ORDENES_TRABAJO": true}	2026-11-04 05:21:51+00	2026-11-19 05:58:29+00	Solo para las pruebas de punta a punta.	0	f	1.0000	10.0000	PEN	f	0	f	t	MONTHLY	{}	STANDARD	\N	\N	{"email": false, "portal": false, "whatsapp": false, "priority_attention": false}	{}
+4eb52f95-87a2-40d9-bc7f-f210a23acde1	ENTERPRISE	Plan Enterprise	t	{}	{"CRM": true, "AGENDA": true, "PORTAL": true, "ACTIVOS": true, "COMPRAS": true, "SOPORTE": true, "CLIENTES": true, "FINANZAS": true, "PERSONAL": true, "CONTRATOS": true, "PROYECTOS": true, "SERVICIOS": true, "DOCUMENTOS": true, "INVENTARIO": true, "TIMESHEETS": true, "CONTABILIDAD": true, "COTIZACIONES": true, "INTEGRACIONES": true, "ORDENES_TRABAJO": true}	2026-09-07 16:33:36.858468+00	2026-11-24 04:29:48.330152+00	Para empresas ya consolidadas.	3	t	349.0000	3490.0000	PEN	t	15	t	t	MONTHLY	{}	STANDARD	\N	\N	{"email": false, "portal": false, "whatsapp": false, "priority_attention": false}	{}
 \.
 
 
@@ -22039,7 +23357,7 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"ACTIVOS": true,
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 99, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 100, true);
 
 
 --

@@ -26,6 +26,11 @@ class Chart
         '16' => ['Cuentas por cobrar diversas – terceros', 'ASSET', false],
         '1629' => ['Otras cuentas por cobrar diversas (detracciones y retenciones por recibir)', 'ASSET', true],
         '1653' => ['Venta de activo inmovilizado – por cobrar', 'ASSET', true],
+        // Inventario: materiales, suministros y repuestos que se guardan en almacén.
+        '25' => ['Materiales auxiliares, suministros y repuestos', 'ASSET', false],
+        '2511' => ['Materiales auxiliares', 'ASSET', true],
+        '2521' => ['Suministros', 'ASSET', true],
+        '2531' => ['Repuestos', 'ASSET', true],
         // Activos fijos (Finanzas → Activos fijos): costo por tipo de bien y depreciación acumulada.
         '33' => ['Propiedad, planta y equipo', 'ASSET', false],
         '3331' => ['Maquinarias y equipos de explotación', 'ASSET', true],

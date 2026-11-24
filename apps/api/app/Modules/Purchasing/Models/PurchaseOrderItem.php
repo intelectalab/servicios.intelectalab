@@ -14,9 +14,9 @@ class PurchaseOrderItem extends Model
     public $incrementing = false;
     public $timestamps = false;
 
-    protected $fillable = ['tenant_id', 'purchase_order_id', 'position', 'description', 'quantity', 'unit_cost', 'account_code'];
+    protected $fillable = ['tenant_id', 'purchase_order_id', 'position', 'description', 'quantity', 'unit_cost', 'account_code', 'item_id', 'warehouse_id'];
 
-    protected $casts = ['quantity' => 'decimal:3', 'unit_cost' => 'decimal:4'];
+    protected $casts = ['quantity' => 'decimal:3', 'unit_cost' => 'decimal:4', 'received_qty' => 'decimal:3'];
 
     protected static function boot()
     {

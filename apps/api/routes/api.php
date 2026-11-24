@@ -362,6 +362,53 @@ Route::prefix('v1')->group(function () {
             Route::middleware('permission:assets.approve')->post('/assets/{asset}/dispose', [$assets, 'dispose'])->whereUuid('asset');
         });
 
+
+        // Inventario y almacén (kit v1.5 D-42, P-INV-01…05): artículos, almacenes, stock y kárdex, traslados y tomas.
+        Route::middleware('module:INVENTARIO')->prefix('inventory')->group(function () {
+            $items = \App\Modules\Inventory\Http\Controllers\ItemController::class;
+            $warehouses = \App\Modules\Inventory\Http\Controllers\WarehouseController::class;
+            $stock = \App\Modules\Inventory\Http\Controllers\StockController::class;
+            $transfers = \App\Modules\Inventory\Http\Controllers\TransferController::class;
+            $counts = \App\Modules\Inventory\Http\Controllers\CountController::class;
+            Route::middleware('permission:inventory.view')->group(function () use ($items, $warehouses, $stock, $transfers, $counts) {
+                Route::get('/items', [$items, 'index']);
+                Route::get('/items/options', [$items, 'options']);
+                Route::get('/items/{item}', [$items, 'show'])->whereUuid('item');
+                Route::get('/warehouses', [$warehouses, 'index']);
+                Route::get('/warehouses/options', [$warehouses, 'options']);
+                Route::get('/warehouses/{warehouse}', [$warehouses, 'show'])->whereUuid('warehouse');
+                Route::get('/stock', [$stock, 'stock']);
+                Route::get('/movements', [$stock, 'movements']);
+                Route::get('/valuation', [$stock, 'valuation']);
+                Route::get('/materials', [$stock, 'materials']);
+                Route::get('/transfers', [$transfers, 'index']);
+                Route::get('/transfers/{transfer}', [$transfers, 'show'])->whereUuid('transfer');
+                Route::get('/counts', [$counts, 'index']);
+                Route::get('/counts/{count}', [$counts, 'show'])->whereUuid('count');
+            });
+            // Registrar: saldos iniciales, consumos, devoluciones y ajustes; crear traslados y tomas.
+            Route::middleware('permission:inventory.create')->group(function () use ($stock, $transfers, $counts) {
+                Route::post('/movements', [$stock, 'store'])->middleware('throttle:120,1,inventory-moves');
+                Route::post('/transfers', [$transfers, 'store']);
+                Route::post('/counts', [$counts, 'store']);
+            });
+            // Gestionar: artículos y almacenes; despachar, recibir y anular traslados; contar y mover las tomas
+            // (aprobar una toma además exige inventory.approve).
+            Route::middleware('permission:inventory.manage')->group(function () use ($items, $warehouses, $transfers, $counts) {
+                Route::post('/items', [$items, 'store']);
+                Route::patch('/items/{item}', [$items, 'update'])->whereUuid('item');
+                Route::get('/items/template', [$items, 'template']);
+                Route::post('/items/import', [$items, 'import'])->middleware('throttle:10,1,inventory-import');
+                Route::post('/warehouses', [$warehouses, 'store']);
+                Route::patch('/warehouses/{warehouse}', [$warehouses, 'update'])->whereUuid('warehouse');
+                Route::patch('/transfers/{transfer}', [$transfers, 'update'])->whereUuid('transfer');
+                Route::post('/transfers/{transfer}/transitions', [$transfers, 'transition'])->whereUuid('transfer');
+                Route::post('/transfers/{transfer}/receive', [$transfers, 'receive'])->whereUuid('transfer');
+                Route::put('/counts/{count}/lines', [$counts, 'lines'])->whereUuid('count');
+            });
+            Route::middleware('permission:inventory.view')->post('/counts/{count}/transitions', [$counts, 'transition'])->whereUuid('count');
+        });
+
         Route::middleware('permission:contracts.view')->group(function () {
             Route::get('/contracts', [ContractController::class, 'index']);
             Route::get('/contracts/{contract}', [ContractController::class, 'show']);

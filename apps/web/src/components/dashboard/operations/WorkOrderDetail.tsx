@@ -17,6 +17,7 @@ import {
   Badge, Btn, Card, Chip, Field, INPUT, Kv, LoadError, Modal, Notice, PageHead, Screen, StateTrack, Timeline, Who, deniedText, useToasts,
 } from "@/components/ui/proto";
 import { SortableBoard } from "@/components/ui/sortable-cards";
+import { MaterialsCard } from "@/components/dashboard/inventory/MaterialsCard";
 import { ReasonModal } from "@/components/dashboard/crm/CrmModals";
 import { TimeEntryFormModal } from "@/components/dashboard/operations/ProjectModals";
 import { AssignWorkOrderModal, EvidencePreviewModal, WorkOrderFormModal } from "@/components/dashboard/operations/WorkOrderModals";
@@ -273,7 +274,7 @@ export default function WorkOrderDetail() {
         storageKey="erp.cards.work-order-detail"
         className="grid grid-cols-1 gap-x-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
         zones={[
-          { className: "min-w-0 lg:min-h-24", cards: ["states", "checklist", "evidence"] },
+          { className: "min-w-0 lg:min-h-24", cards: ["states", "checklist", "evidence", "materials"] },
           { className: "min-w-0 lg:min-h-24", cards: ["detail", "history"] },
         ]}
         cards={[
@@ -478,6 +479,7 @@ export default function WorkOrderDetail() {
               </Card>
             ),
           },
+          { id: "materials", node: <MaterialsCard workOrderId={order.id} label={order.code} toast={toast} /> },
           {
             id: "detail",
             node: (

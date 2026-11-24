@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   BellRing,
   Tags,
+  ArrowLeftRight, Boxes, ClipboardCheck, Warehouse,
   Bell, BookOpen, CalendarOff, FileSpreadsheet, RefreshCw, Users, UsersRound, BriefcaseBusiness, Calendar, CalendarClock, CalendarDays, ChartColumn, ChartLine, ChartPie,
   Clock, Coins, Contact, Crosshair, Eye, FileSignature, FileText, Filter, Folder, Globe, HandCoins, Home, Hourglass, Key,
   KeyRound, Landmark, Laptop, Layers, LifeBuoy, ListChecks, ListTree, Lock, Package, Plug, Receipt, ReceiptText, Repeat,
@@ -75,6 +76,12 @@ const MENU_ITEMS: MenuItem[] = [
   { href: "/supplier-invoices", label: "Comprobantes de proveedor", module: "COMPRAS", requiredPermission: "payables.view", icon: ReceiptText, superModule: "Compras" },
   { href: "/payables", label: "Cuentas por pagar", module: "COMPRAS", requiredPermission: "payables.view", icon: HandCoins, superModule: "Compras" },
 
+  { href: "/inventory/items", label: "Artículos", module: "INVENTARIO", requiredPermission: "inventory.view", icon: Boxes, superModule: "Inventario" },
+  { href: "/inventory/stock", label: "Stock y kárdex", module: "INVENTARIO", requiredPermission: "inventory.view", icon: Layers, superModule: "Inventario" },
+  { href: "/inventory/warehouses", label: "Almacenes", module: "INVENTARIO", requiredPermission: "inventory.view", icon: Warehouse, superModule: "Inventario" },
+  { href: "/inventory/transfers", label: "Traslados", module: "INVENTARIO", requiredPermission: "inventory.view", icon: ArrowLeftRight, superModule: "Inventario" },
+  { href: "/inventory/counts", label: "Tomas de inventario", module: "INVENTARIO", requiredPermission: "inventory.view", icon: ClipboardCheck, superModule: "Inventario" },
+
   { href: "/journal", label: "Libro diario", module: "CONTABILIDAD", requiredPermission: "accounting.view", icon: BookOpen, superModule: "Contabilidad" },
   { href: "/ledger", label: "Mayor y balance", module: "CONTABILIDAD", requiredPermission: "accounting.view", icon: Scale, superModule: "Contabilidad" },
   { href: "/financial-statements", label: "Estados financieros", module: "CONTABILIDAD", requiredPermission: "accounting.view", icon: ChartPie, superModule: "Contabilidad" },
@@ -116,6 +123,7 @@ const GROUP_ICONS = {
   Operaciones: Wrench,
   Finanzas: Coins,
   Compras: ShoppingCart,
+  Inventario: Package,
   Contabilidad: BookOpen,
   Soporte: LifeBuoy,
   Personal: Users,

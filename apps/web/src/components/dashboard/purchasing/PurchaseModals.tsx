@@ -107,9 +107,9 @@ function CostCenterField({
   );
 }
 
-type Line = { description: string; quantity: string; unit_cost: string; account_code: string };
+type Line = { description: string; quantity: string; unit_cost: string; account_code: string; item_id: string; warehouse_id: string };
 
-const emptyLine = (account: string): Line => ({ description: "", quantity: "", unit_cost: "", account_code: account });
+const emptyLine = (account: string): Line => ({ description: "", quantity: "", unit_cost: "", account_code: account, item_id: "", warehouse_id: "" });
 
 /** "Nueva orden de compra" o edición de un borrador. */
 export function PurchaseOrderFormModal({
@@ -130,7 +130,10 @@ export function PurchaseOrderFormModal({
   // Como el prototipo, el formulario nace con tres líneas; se pueden agregar más.
   const [lines, setLines] = useState<Line[]>(() =>
     order
-      ? order.items.map((item) => ({ description: item.description, quantity: String(item.quantity), unit_cost: String(item.unit_cost), account_code: item.account_code }))
+      ? order.items.map((item) => ({
+        description: item.description, quantity: String(item.quantity), unit_cost: String(item.unit_cost), account_code: item.account_code,
+        item_id: item.item_id ?? "", warehouse_id: item.warehouse_id ?? "",
+      }))
       : [emptyLine(""), emptyLine(""), emptyLine("")],
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -165,7 +168,10 @@ export function PurchaseOrderFormModal({
         body: JSON.stringify({
           supplier_id: supplierId, cost_center_id: centerId, currency, needed_by: neededBy || null, notes: notes.trim() || null, submit,
           // Solo las líneas con descripción, como en el prototipo.
-          items: filled.map((line) => ({ description: line.description.trim(), quantity: Number(line.quantity), unit_cost: Number(line.unit_cost), account_code: line.account_code })),
+          items: filled.map((line) => ({
+            description: line.description.trim(), quantity: Number(line.quantity), unit_cost: Number(line.unit_cost), account_code: line.account_code,
+            item_id: line.item_id || null, warehouse_id: line.item_id ? line.warehouse_id || null : null,
+          })),
         }),
       });
       onSaved(saved, submit);
@@ -233,9 +239,30 @@ export function PurchaseOrderFormModal({
                 <Field label="Costo unit. (sin IGV)">
                   <input className={INPUT} type="number" min="0" step="0.01" inputMode="decimal" value={line.unit_cost} onChange={(e) => setLine(index, { unit_cost: e.target.value })} />
                 </Field>
-                <Field label="Cuenta de gasto o activo" span={2}>
-                  <PickSelect className={INPUT} ariaLabel={`Cuenta de gasto ${index + 1}`} searchable disabled={!options} value={line.account_code} onChange={(value) => setLine(index, { account_code: value })} options={accountOptions(options)} />
+                <Field label="Cuenta de gasto o activo" span={2} hint={line.item_id ? "Entra al almacén: cuenta 25 del artículo." : undefined}>
+                  <PickSelect className={INPUT} ariaLabel={`Cuenta de gasto ${index + 1}`} searchable disabled={!options || Boolean(line.item_id)} value={line.account_code} onChange={(value) => setLine(index, { account_code: value })} options={accountOptions(options)} />
                 </Field>
+                {options?.inventory && (
+                  <>
+                    <Field label="Artículo de inventario" hint="Opcional: si entra al almacén.">
+                      <PickSelect className={INPUT} ariaLabel={`Artículo ${index + 1}`} searchable value={line.item_id}
+                        onChange={(value) => {
+                          const item = options.inventory?.items.find((i) => i.id === value);
+                          setLine(index, item
+                            ? { item_id: value, account_code: item.account_code, description: line.description.trim() ? line.description : `${item.code} · ${item.name}`,
+                              unit_cost: line.unit_cost || (item.default_cost ? String(item.default_cost) : ""), warehouse_id: line.warehouse_id || options.inventory?.warehouses[0]?.id || "" }
+                            : { item_id: "", warehouse_id: "", account_code: options.default_account });
+                        }}
+                        options={[["", "No entra al almacén"], ...options.inventory.items.map((i): [string, string] => [i.id, `${i.code} · ${i.name} (${i.unit})`])]} />
+                    </Field>
+                    {line.item_id && (
+                      <Field label="Almacén donde entra" required span={2}>
+                        <PickSelect className={INPUT} ariaLabel={`Almacén ${index + 1}`} value={line.warehouse_id} onChange={(value) => setLine(index, { warehouse_id: value })}
+                          options={[["", "Seleccionar…"], ...options.inventory.warehouses.map((w): [string, string] => [w.id, `${w.code} · ${w.name}`])]} />
+                      </Field>
+                    )}
+                  </>
+                )}
               </FormGrid>
               {lines.length > 1 && (
                 <div className="flex justify-end">
@@ -267,6 +294,12 @@ export function PurchaseOrderFormModal({
 /** "Registrar recepción": conformidad por porcentaje. */
 export function ReceiptModal({ order, onClose, onDone }: { order: PurchaseOrderDetail; onClose: () => void; onDone: (order: PurchaseOrderDetail) => void }) {
   const pending = round2(100 - order.received_pct);
+  // Líneas de artículos de inventario: se indica la cantidad que llegó (entra a su almacén).
+  const stockLines = order.items.filter((item) => item.item_id);
+  const allStock = stockLines.length > 0 && stockLines.length === order.items.length;
+  const [quantities, setQuantities] = useState<Record<string, string>>(
+    () => Object.fromEntries(stockLines.map((item) => [item.id, String(Math.max(0, Math.round((item.quantity - (item.received_qty ?? 0)) * 1000) / 1000))])),
+  );
   const [pct, setPct] = useState(String(pending));
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -279,11 +312,14 @@ export function ReceiptModal({ order, onClose, onDone }: { order: PurchaseOrderD
     setError("");
     setErrors({});
     try {
-      onDone(await apiFetch<PurchaseOrderDetail>(`/v1/purchase-orders/${order.id}/receipts`, { method: "POST", body: JSON.stringify({ pct: Number(pct), note: note.trim() || null }) }));
+      const body: Record<string, unknown> = { note: note.trim() || null };
+      if (!allStock) body.pct = Number(pct);
+      if (stockLines.length) body.lines = stockLines.map((item) => ({ id: item.id, quantity: Number(quantities[item.id] || 0) }));
+      onDone(await apiFetch<PurchaseOrderDetail>(`/v1/purchase-orders/${order.id}/receipts`, { method: "POST", body: JSON.stringify(body) }));
     } catch (err) {
       const fields = fieldErrors(err);
       setErrors(fields);
-      if (!fields.pct && !fields.note) setError(firstError(err, "No se pudo registrar la recepción."));
+      if (!fields.pct && !fields.note || fields.lines) setError(fields.lines ?? firstError(err, "No se pudo registrar la recepción."));
       setSaving(false);
     }
   }
@@ -302,9 +338,31 @@ export function ReceiptModal({ order, onClose, onDone }: { order: PurchaseOrderD
     >
       <form id="receipt-form" onSubmit={submit} className="grid gap-3">
         {error && <Notice tone="warn">{error}</Notice>}
-        <Field label="Porcentaje recibido (%)" required error={errors.pct} hint={`Pendiente por recibir: ${pctText(pending)} %`}>
-          <input className={INPUT} type="number" min="0.01" max={pending} step="0.01" inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} required autoFocus />
-        </Field>
+        {stockLines.length > 0 && (
+          <div className="grid gap-2">
+            <span className="text-[12.5px] font-medium">Cantidad recibida de cada artículo (entra a su almacén)</span>
+            {stockLines.map((item) => {
+              const left = Math.round((item.quantity - (item.received_qty ?? 0)) * 1000) / 1000;
+              return (
+                <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_110px] items-center gap-2">
+                  <div className="min-w-0 text-[13px]">
+                    <strong className="font-semibold">{item.item?.code}</strong> {item.item?.name}
+                    <small className="app-muted block text-xs">{item.warehouse} · por recibir {left.toLocaleString("es-PE")} {item.item?.unit}</small>
+                  </div>
+                  <input className={INPUT} type="number" min="0" max={left} step="any" inputMode="decimal" aria-label={`Recibido de ${item.item?.code}`}
+                    value={quantities[item.id] ?? ""} onChange={(e) => setQuantities((current) => ({ ...current, [item.id]: e.target.value }))} disabled={left <= 0} />
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {allStock ? (
+          <p className="app-muted text-xs">El porcentaje recibido se calcula de lo que llega. Pendiente por recibir: {pctText(pending)} %.</p>
+        ) : (
+          <Field label="Porcentaje recibido (%)" required error={errors.pct} hint={`Pendiente por recibir: ${pctText(pending)} %`}>
+            <input className={INPUT} type="number" min="0.01" max={pending} step="0.01" inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} required autoFocus />
+          </Field>
+        )}
         <Field label="Observación / guía de remisión" error={errors.note}>
           <textarea className={INPUT} rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
         </Field>

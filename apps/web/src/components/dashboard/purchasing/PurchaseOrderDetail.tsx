@@ -235,7 +235,7 @@ export default function PurchaseOrderDetail() {
                     <tbody>
                       {order.items.map((item) => (
                         <tr key={item.id}>
-                          <td className={TD} data-label="Descripción"><strong className="font-semibold">{item.description}</strong></td>
+                          <td className={TD} data-label="Descripción"><strong className="font-semibold">{item.description}</strong>{item.item_id && <small className="app-muted block text-xs">Entra a {item.warehouse} · recibido {(item.received_qty ?? 0).toLocaleString("es-PE")} de {item.quantity.toLocaleString("es-PE")} {item.item?.unit}</small>}</td>
                           <td className={TD} data-label="Cuenta"><small className="text-xs">{item.account}</small></td>
                           <td className={`${TD} text-right tabular-nums`} data-label="Cant.">{item.quantity}</td>
                           <td className={`${TD} whitespace-nowrap text-right tabular-nums`} data-label="Costo unit.">{money(item.unit_cost, currency)}</td>

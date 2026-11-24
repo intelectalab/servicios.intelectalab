@@ -16,6 +16,7 @@ import {
   Badge, Btn, Card, Kpi, Kpis, Kv, LoadError, Notice, PageHead, Screen, StateTrack, TD, TH, Tabs, Timeline, Who, deniedText, useToasts,
 } from "@/components/ui/proto";
 import { SortableBoard } from "@/components/ui/sortable-cards";
+import { MaterialsCard } from "@/components/dashboard/inventory/MaterialsCard";
 import { Kanban, type KanbanColumn, MoveLocked } from "@/components/ui/kanban";
 import { PickSelect } from "@/components/ui/pick-select";
 import { ReasonModal } from "@/components/dashboard/crm/CrmModals";
@@ -523,7 +524,7 @@ export default function ProjectDetail() {
           storageKey="erp.cards.project-summary"
           className="grid grid-cols-1 gap-x-4 lg:grid-cols-2"
           zones={[
-            { className: "min-w-0 lg:min-h-24", cards: ["states"] },
+            { className: "min-w-0 lg:min-h-24", cards: ["states", "materials"] },
             { className: "min-w-0 lg:min-h-24", cards: ["budget", "profit"] },
           ]}
           cards={[
@@ -603,6 +604,7 @@ export default function ProjectDetail() {
               ),
             },
             { id: "profit", node: <ProfitabilityCard project={project} /> },
+            { id: "materials", node: <MaterialsCard projectId={project.id} label={project.code} toast={toast} onChanged={() => setReload((n) => n + 1)} /> },
           ]}
         />
       )}

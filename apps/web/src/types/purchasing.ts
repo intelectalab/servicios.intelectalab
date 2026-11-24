@@ -28,6 +28,11 @@ export interface PurchaseOptions {
   cost_centers: CostCenter[];
   expense_accounts: ExpenseAccount[];
   default_account: string;
+  /** Con el módulo Inventario: artículos y almacenes para las líneas que entran al almacén. */
+  inventory?: {
+    items: { id: string; code: string; name: string; unit: string; default_cost: number; account_code: string }[];
+    warehouses: { id: string; code: string; name: string }[];
+  } | null;
 }
 
 export interface PurchaseOrder {
@@ -58,6 +63,11 @@ export interface PurchaseOrderItem {
   account_code: string;
   account: string;
   subtotal: number;
+  item_id?: string | null;
+  warehouse_id?: string | null;
+  received_qty?: number;
+  item?: { code: string; name: string; unit: string } | null;
+  warehouse?: string | null;
 }
 
 export interface PurchaseReceipt {

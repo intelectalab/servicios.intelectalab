@@ -58,6 +58,16 @@ return Application::configure(basePath: dirname(__DIR__))
             }
         });
 
+        // Inventario (RN-INV-01): una salida mayor al disponible. La base la rechaza aunque dos
+        // personas descuenten a la vez; el mensaje dice cuánto queda.
+        $exceptions->render(function (\Illuminate\Database\QueryException $e, \Illuminate\Http\Request $request) {
+            if ($request->is('api/*') && preg_match('/INSUFFICIENT_STOCK: ([^\n]+?)(\s*\(SQL|\s*CONTEXT|$)/', $e->getMessage(), $m)) {
+                $message = 'Stock insuficiente: '.trim($m[1]);
+
+                return response()->json(['message' => $message, 'code' => 'INSUFFICIENT_STOCK', 'errors' => ['quantity' => [$message]]], 422);
+            }
+        });
+
         // Dos peticiones a la vez sobre lo mismo (p. ej. convertir dos veces una cotización):
         // la base deja pasar solo una; la otra recibe un aviso claro, no un fallo interno.
         $exceptions->render(function (\Illuminate\Database\UniqueConstraintViolationException $e, \Illuminate\Http\Request $request) {

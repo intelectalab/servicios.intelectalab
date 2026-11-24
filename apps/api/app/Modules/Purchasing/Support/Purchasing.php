@@ -136,15 +136,28 @@ class Purchasing
         return collect(Chart::options($tenantId, ['EXPENSE']))->map(fn (array $account) => ['code' => $account['code'], 'name' => $account['name']])->values()->all();
     }
 
-    /** Lo que se compra: cuentas de gasto y, para un bien que será activo fijo, las de la cuenta 33. */
+    /**
+     * Lo que se compra: cuentas de gasto; para un bien que será activo fijo, las de la cuenta 33; y
+     * para lo que entra al almacén (Inventario), las de la cuenta 25.
+     */
     public static function purchaseAccounts(string $tenantId): array
     {
-        Chart::require($tenantId, \App\Modules\Assets\Support\AssetPosting::ACCOUNTS);
+        Chart::require($tenantId, [...\App\Modules\Assets\Support\AssetPosting::ACCOUNTS, ...\App\Modules\Inventory\Support\InventoryPosting::ACCOUNTS]);
 
         return collect(Chart::options($tenantId, ['EXPENSE', 'ASSET']))
-            ->filter(fn (array $account) => $account['type'] === 'EXPENSE' || self::isAssetAccount($account['code']))
-            ->map(fn (array $account) => ['code' => $account['code'], 'name' => $account['type'] === 'ASSET' ? "{$account['name']} (activo fijo)" : $account['name']])
+            ->filter(fn (array $account) => $account['type'] === 'EXPENSE' || self::isAssetAccount($account['code']) || self::isInventoryAccount($account['code']))
+            ->map(fn (array $account) => ['code' => $account['code'], 'name' => match (true) {
+                self::isAssetAccount($account['code']) => "{$account['name']} (activo fijo)",
+                self::isInventoryAccount($account['code']) => "{$account['name']} (almacén)",
+                default => $account['name'],
+            }])
             ->values()->all();
+    }
+
+    /** Cuenta 25 (materiales, suministros y repuestos): lo comprado entra al almacén, no es gasto todavía. */
+    public static function isInventoryAccount(?string $code): bool
+    {
+        return is_string($code) && str_starts_with($code, '25');
     }
 
     /** Cuenta 33 (propiedad, planta y equipo): lo comprado es un activo fijo, no un gasto. */
@@ -158,8 +171,9 @@ class Purchasing
     {
         return function (string $attribute, $value, \Closure $fail) use ($tenantId) {
             $code = is_string($value) ? $value : null;
-            if (! Chart::postable($tenantId, $code, ['EXPENSE']) && ! (self::isAssetAccount($code) && Chart::postable($tenantId, $code, ['ASSET']))) {
-                $fail('Selecciona una cuenta de gasto o de activo fijo (33) del plan de cuentas.');
+            if (! Chart::postable($tenantId, $code, ['EXPENSE'])
+                && ! ((self::isAssetAccount($code) || self::isInventoryAccount($code)) && Chart::postable($tenantId, $code, ['ASSET']))) {
+                $fail('Selecciona una cuenta de gasto, de activo fijo (33) o de almacén (25) del plan de cuentas.');
             }
         };
     }

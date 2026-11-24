@@ -80,6 +80,10 @@ class CheckRecordVersion
         'leave' => 'hr_leave_requests',
         'hourBank' => 'hour_banks',
         'asset' => 'ast_assets',
+        'item' => 'inv_items',
+        'warehouse' => 'inv_warehouses',
+        'transfer' => 'inv_transfers',
+        'count' => 'inv_counts',
     ];
 
     /** Tablas cuyo modelo filtra por el alcance del rol. */
@@ -107,6 +111,7 @@ class CheckRecordVersion
         'support_tickets' => \App\Modules\Support\Models\SupportTicket::class,
         'warranty_claims' => \App\Modules\Support\Models\WarrantyClaim::class,
         'ast_assets' => \App\Modules\Assets\Models\Asset::class,
+        'inv_warehouses' => \App\Modules\Inventory\Models\Warehouse::class,
     ];
 
     public function handle(Request $request, Closure $next): Response

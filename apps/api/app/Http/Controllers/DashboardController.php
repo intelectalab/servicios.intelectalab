@@ -299,6 +299,20 @@ class DashboardController extends Controller
                 ->whereColumn('ast_assets.accumulated_depreciation', '<', DB::raw('ast_assets.acquisition_cost - ast_assets.salvage_value'))->count(),
                 "activos sin depreciar en ".\App\Modules\Assets\Support\Depreciation::periodLabel($month), '/assets');
         }
+        if ($this->on('inventory.manage') && \App\Modules\Subscription\Support\TenantModules::isEnabled($this->tenantId, 'INVENTARIO')) {
+            $any = \App\Modules\Inventory\Support\Inventory::anyWarehouse();
+            $items[] = $item('inventory_low', 'warning', 'package', DB::table('inv_stock as s')->join('inv_items as i', 'i.id', '=', 's.item_id')
+                ->join('inv_warehouses as w', 'w.id', '=', 's.warehouse_id')->where('s.tenant_id', $this->tenantId)->whereRaw("s.warehouse_id {$any}")
+                ->where('w.kind', '<>', 'MOBILE')->where('w.active', true)->where('i.active', true)->where('i.min_stock', '>', 0)
+                ->whereColumn('s.quantity', '<=', 'i.min_stock')->count(), 'artículos bajo su mínimo en almacén', '/inventory/stock?status=LOW');
+            $items[] = $item('inventory_receive', 'info', 'package', DB::table('inv_transfers')->where('tenant_id', $this->tenantId)->where('status', 'IN_TRANSIT')
+                ->whereRaw("to_warehouse_id {$any}")->count(), 'traslados por recibir', '/inventory/transfers?status=IN_TRANSIT');
+        }
+        if ($this->on('inventory.approve') && \App\Modules\Subscription\Support\TenantModules::isEnabled($this->tenantId, 'INVENTARIO')) {
+            $items[] = $item('inventory_counts', 'info', 'package', DB::table('inv_counts')->where('tenant_id', $this->tenantId)->where('status', 'SUBMITTED')
+                ->where('created_by', '<>', $this->userId)->whereRaw('warehouse_id '.\App\Modules\Inventory\Support\Inventory::anyWarehouse())->count(),
+                'tomas de inventario por aprobar', '/inventory/counts?status=SUBMITTED');
+        }
         if ($this->isTechnician()) {
             $items[] = $item('my_work_orders', 'info', 'wrench', WorkOrder::where('assigned_user_id', $this->userId)->whereIn('status', ['ASSIGNED', 'IN_PROGRESS'])->count(),
                 'órdenes asignadas a ti', '/campo');

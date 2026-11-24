@@ -53,6 +53,7 @@ class AccessScope
         'leaves' => 'Ausencias',
         'hour_banks' => 'Bolsas de horas',
         'assets' => 'Activos fijos',
+        'inventory' => 'Inventario',
     ];
 
     /** De menor a mayor alcance. */
@@ -204,6 +205,8 @@ class AccessScope
             'hour_banks' => $query->whereIn("{$table}.owner_user_id", $owners)->orWhereIn("{$table}.created_by", $owners),
             // Un activo fijo es propio de quien lo tiene a su cargo (custodio) y de quien lo registró.
             'assets' => $query->whereIn("{$table}.custodian_user_id", $owners)->orWhereIn("{$table}.created_by", $owners),
+            // Un almacén es propio de quien lo custodia (el móvil del técnico) y de quien lo creó.
+            'inventory' => $query->whereIn("{$table}.custodian_id", $owners)->orWhereIn("{$table}.created_by", $owners),
         };
     }
 

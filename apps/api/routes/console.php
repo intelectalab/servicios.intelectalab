@@ -43,5 +43,8 @@ Illuminate\Support\Facades\Schedule::command('collections:run')->dailyAt('08:00'
 // Activos fijos (HU-JOB-DEPRECIATION): el día 1 de cada mes deprecia el mes anterior con su asiento.
 Illuminate\Support\Facades\Schedule::command('assets:depreciate')->monthlyOn(1, '01:00')->timezone('America/Lima');
 
+// Inventario (HU-JOB-INV-REORDER): cada mañana avisa los artículos bajo su mínimo, una vez por artículo, almacén y día.
+Illuminate\Support\Facades\Schedule::command('inventory:reorder')->dailyAt('07:30')->timezone('America/Lima');
+
 // SLA de tickets (HU-JOB-SLA): cada minuto avisa una sola vez los que entran en riesgo y los que vencen.
 Illuminate\Support\Facades\Schedule::command('sla:watch')->everyMinute()->withoutOverlapping(10);
