@@ -190,4 +190,123 @@ class OperationsFieldTest extends TestCase
             $this->assertNotSame($action, AuditCatalog::actionLabel($action), "Falta el texto de {$action}");
         }
     }
+
+    public function test_field_app_records_material_consumption_from_mobile_warehouse_and_updates_costs(): void
+    {
+        $tenantId = $this->makeTenant(['ORDENES_TRABAJO', 'PROYECTOS', 'TIMESHEETS', 'CONTRATOS', 'INVENTARIO']);
+        $admin = $this->makeUser('Admin', self::ADMIN);
+
+        $tito = $this->makeUser('Tito Técnico', ['work_orders.view', 'work_orders.manage', 'inventory.view', 'inventory.create'], 'OWN');
+        $contracted = $this->makeContracted();
+
+        // Almacén móvil de Tito
+        $warehouseId = (string) Str::uuid();
+        DB::table('inv_warehouses')->insert([
+            'id' => $warehouseId,
+            'tenant_id' => $tenantId,
+            'code' => 'ALM-MOV-01',
+            'name' => 'Camioneta Tito',
+            'kind' => 'MOBILE',
+            'custodian_id' => $tito->id,
+            'active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Artículo de repuesto
+        $itemId = (string) Str::uuid();
+        DB::table('inv_items')->insert([
+            'id' => $itemId,
+            'tenant_id' => $tenantId,
+            'code' => 'REP-001',
+            'name' => 'Filtro de aire',
+            'kind' => 'REPUESTO',
+            'unit' => 'NIU',
+            'barcode' => '7751234567890',
+            'account_code' => '2531',
+            'min_stock' => 1,
+            'reorder_qty' => 5,
+            'default_cost' => 25.00,
+            'track_stock' => true,
+            'active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Saldo inicial de 5 unidades a S/ 25.00 c/u mediante el kárdex
+        \App\Modules\Inventory\Support\Inventory::move($tenantId, $admin->id, [
+            'item_id' => $itemId,
+            'warehouse_id' => $warehouseId,
+            'type' => 'INITIAL',
+            'quantity' => 5,
+            'unit_cost' => 25.00,
+        ]);
+
+        // Orden de trabajo asignada a Tito
+        $order = $this->order($admin, $contracted, [
+            'title' => 'Mantenimiento en campo',
+            'assigned_user_id' => $tito->id,
+            'scheduled_start' => $this->at(2, 9),
+        ]);
+
+        // Tito consulta su ruta: debe incluir su almacén móvil y el stock disponible
+        $this->as($tito);
+        $route = $this->getJson('/api/v1/field/route')->assertOk();
+        $this->assertEquals('ALM-MOV-01', $route->json('mobile_warehouse.code'));
+        $this->assertEquals('Camioneta Tito', $route->json('mobile_warehouse.name'));
+
+        $stockItem = collect($route->json('stock_items'))->firstWhere('code', 'REP-001');
+        $this->assertNotNull($stockItem);
+        $this->assertEquals(5, $stockItem['available']);
+        $this->assertEquals('7751234567890', $stockItem['barcode']);
+
+        // Tito inicia la visita y consume 2 unidades del repuesto
+        $this->postJson("/api/v1/work-orders/{$order['id']}/start")->assertOk();
+
+        $resp = $this->postJson("/api/v1/work-orders/{$order['id']}/materials", [
+            'item_id' => $itemId,
+            'warehouse_id' => $warehouseId,
+            'quantity' => 2,
+            'reason' => 'Cambio preventivo de filtro',
+        ])->assertStatus(201);
+
+        $this->assertEquals(2, $resp->json('quantity'));
+        $this->assertEquals(25.00, $resp->json('unit_cost'));
+        $this->assertEquals(50.00, $resp->json('total_cost'));
+
+        // Verifica descuento en stock (5 - 2 = 3)
+        $stockAfter = DB::table('inv_stock')->where('item_id', $itemId)->where('warehouse_id', $warehouseId)->first();
+        $this->assertEquals(3, (float) $stockAfter->quantity);
+
+        // Verifica que se generó el costo directo en la orden de trabajo (cost_entries)
+        $this->assertDatabaseHas('cost_entries', [
+            'tenant_id' => $tenantId,
+            'work_order_id' => $order['id'],
+            'category' => 'Materiales',
+            'amount' => 50.00,
+            'status' => 'APPROVED',
+        ]);
+
+        // Consulta la ruta de nuevo: la orden ahora reporta los materiales usados
+        $routeAfter = $this->getJson('/api/v1/field/route')->assertOk();
+        $orderInRoute = collect($routeAfter->json('orders'))->firstWhere('id', $order['id']);
+        $this->assertCount(1, $orderInRoute['materials']);
+        $this->assertEquals('REP-001', $orderInRoute['materials'][0]['code']);
+        $this->assertEquals(2, $orderInRoute['materials'][0]['quantity']);
+
+        // Validar intento de consumir más de lo que queda (3 disponibles, intenta 10)
+        $this->postJson("/api/v1/work-orders/{$order['id']}/materials", [
+            'item_id' => $itemId,
+            'warehouse_id' => $warehouseId,
+            'quantity' => 10,
+        ])->assertStatus(422);
+
+        // Completar orden: no debe permitir registrar más materiales
+        $this->postJson("/api/v1/work-orders/{$order['id']}/complete")->assertOk();
+        $this->postJson("/api/v1/work-orders/{$order['id']}/materials", [
+            'item_id' => $itemId,
+            'warehouse_id' => $warehouseId,
+            'quantity' => 1,
+        ])->assertStatus(422);
+    }
 }

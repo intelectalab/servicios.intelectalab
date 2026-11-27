@@ -283,6 +283,29 @@ export interface AgendaOptions {
   customers: { id: string; name: string }[] | null;
 }
 
+export interface FieldMaterial {
+  id: string;
+  item_id: string;
+  code: string;
+  name: string;
+  unit: string;
+  quantity: number;
+  unit_cost: number;
+  total_cost: number;
+  reason: string | null;
+  created_at: string;
+}
+
+export interface FieldStockItem {
+  id: string;
+  code: string;
+  name: string;
+  unit: string;
+  barcode: string | null;
+  available: number;
+  avg_cost: number;
+}
+
 /** Visita pendiente de un técnico, tal como la muestra su app. */
 export interface FieldOrder {
   id: string;
@@ -297,6 +320,7 @@ export interface FieldOrder {
   customer: string | null;
   blocked_reason: string | null;
   checklist_status: ChecklistStatus | null;
+  materials?: FieldMaterial[];
   checklist_items: {
     id: string;
     label: string;
@@ -315,6 +339,10 @@ export interface FieldRoute {
   technician: { id: string; name: string | null };
   /** Técnicos cuya app puede ver quien mira; vacío si solo alcanza lo propio. */
   technicians: { id: string; name: string }[];
+  /** Almacén móvil asignado al técnico (camioneta/maletín). */
+  mobile_warehouse?: { id: string; code: string; name: string; kind?: string } | null;
+  /** Artículos e inventario disponible en el almacén móvil para trabajar sin conexión. */
+  stock_items?: FieldStockItem[];
   /** En el orden sugerido de recorrido. */
   orders: FieldOrder[];
 }

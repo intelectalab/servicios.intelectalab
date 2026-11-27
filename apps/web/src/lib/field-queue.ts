@@ -8,7 +8,7 @@ import type { FieldRoute, WorkOrderStatus } from "@/types/operations";
  * de la API: ella valida estado y permisos, y lo que ya no vale se rechaza sin frenar lo demás.
  */
 
-export type FieldOpKind = "start" | "block" | "unblock" | "complete" | "check" | "evidence" | "evidence_remove";
+export type FieldOpKind = "start" | "block" | "unblock" | "complete" | "check" | "evidence" | "evidence_remove" | "material";
 
 export interface FieldOp {
   /** También es la clave de envío repetido: reintentar no aplica dos veces el cambio. */
@@ -17,6 +17,8 @@ export interface FieldOp {
   workOrderId: string;
   kind: FieldOpKind;
   itemId?: string;
+  warehouseId?: string;
+  quantity?: number;
   documentId?: string;
   done?: boolean;
   reason?: string;
@@ -130,6 +132,17 @@ async function send(op: FieldOp): Promise<void> {
   } else if (op.kind === "evidence_remove") {
     const qs = op.documentId ? `?document_id=${op.documentId}` : "";
     await apiFetch(`${base}/checklist-items/${op.itemId}/evidence${qs}`, { method: "DELETE", headers });
+  } else if (op.kind === "material") {
+    await apiFetch(`${base}/materials`, {
+      method: "POST",
+      body: JSON.stringify({
+        item_id: op.itemId,
+        warehouse_id: op.warehouseId,
+        quantity: op.quantity,
+        reason: op.reason,
+      }),
+      headers,
+    });
   } else {
     await apiFetch(`${base}/${op.kind}`, { method: "POST", body: op.reason ? JSON.stringify({ reason: op.reason }) : undefined, headers });
   }

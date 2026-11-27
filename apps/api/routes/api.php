@@ -37,6 +37,7 @@ use App\Modules\Finance\Http\Controllers\RecurringController;
 use App\Modules\Finance\Http\Controllers\TreasuryController;
 use App\Modules\Purchasing\Http\Controllers\CostCenterController;
 use App\Modules\Purchasing\Http\Controllers\PayableController;
+use App\Modules\Purchasing\Http\Controllers\PaymentBatchController;
 use App\Modules\Purchasing\Http\Controllers\PurchaseOrderController;
 use App\Modules\Purchasing\Http\Controllers\SupplierInvoiceController;
 use App\Modules\Support\Http\Controllers\SlaSettingsController;
@@ -65,6 +66,7 @@ use App\Modules\Core\Http\Controllers\OrgUnitController;
 use App\Modules\Core\Http\Controllers\RoleController;
 use App\Modules\Core\Http\Controllers\UserController;
 use App\Modules\Core\Http\Controllers\TenantSettingsController;
+use App\Modules\Core\Http\Controllers\OnboardingController;
 use App\Modules\Accounting\Http\Controllers\BudgetController;
 use App\Modules\Accounting\Http\Controllers\ChartController;
 use App\Modules\Accounting\Http\Controllers\FiscalYearController;
@@ -154,6 +156,11 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:tenant.manage')->group(function () {
             Route::get('/tenant/identity', [TenantSettingsController::class, 'identity']);
             Route::put('/tenant/identity', [TenantSettingsController::class, 'updateIdentity']);
+            // Asistente de puesta en marcha (/bienvenida) y plantillas por rubro (HU-P-SEC-11 / HU-ONB-TEMPLATES)
+            Route::get('/onboarding/status', [OnboardingController::class, 'status']);
+            Route::put('/onboarding/progress', [OnboardingController::class, 'updateProgress']);
+            Route::get('/onboarding/templates', [OnboardingController::class, 'templates']);
+            Route::post('/onboarding/templates/apply', [OnboardingController::class, 'applyTemplates']);
         });
 
         // Administración → Módulos y plan (el administrador de la empresa).
@@ -541,6 +548,8 @@ Route::prefix('v1')->group(function () {
             Route::patch('/work-orders/{workOrder}/checklist-items/{item}', [WorkOrderController::class, 'checkItem']);
             Route::post('/work-orders/{workOrder}/checklist-items/{item}/evidence', [WorkOrderController::class, 'attachEvidence']);
             Route::delete('/work-orders/{workOrder}/checklist-items/{item}/evidence', [WorkOrderController::class, 'removeEvidence']);
+            // Consumo de repuestos e insumos en campo (HU-INV-FIELD)
+            Route::post('/work-orders/{workOrder}/materials', [WorkOrderController::class, 'recordMaterial'])->whereUuid('workOrder');
             // App del técnico: deja en el historial los cambios sin conexión que no se pudieron aplicar.
             Route::post('/field/sync-log', [FieldController::class, 'syncLog']);
         });
@@ -911,6 +920,25 @@ Route::prefix('v1')->group(function () {
             Route::get('/supplier-payments/options', [PayableController::class, 'paymentOptions']);
             Route::post('/supplier-payments', [PayableController::class, 'pay']);
             Route::post('/supplier-payments/{supplierPayment}/reverse', [PayableController::class, 'reversePayment']);
+        });
+
+        // Lotes de pago a proveedores (Telecrédito BCP, BBVA, etc.)
+        Route::middleware('permission:payment_batches.view')->group(function () {
+            Route::get('/payment-batches', [PaymentBatchController::class, 'index']);
+            Route::get('/payment-batches/{paymentBatch}', [PaymentBatchController::class, 'show'])->whereUuid('paymentBatch');
+            Route::get('/payment-batches/{paymentBatch}/file', [PaymentBatchController::class, 'downloadFile'])->whereUuid('paymentBatch');
+        });
+        Route::middleware('permission:payment_batches.create')->group(function () {
+            Route::post('/payment-batches', [PaymentBatchController::class, 'store']);
+            Route::post('/payment-batches/{paymentBatch}/submit', [PaymentBatchController::class, 'submit'])->whereUuid('paymentBatch');
+            Route::delete('/payment-batches/{paymentBatch}', [PaymentBatchController::class, 'destroy'])->whereUuid('paymentBatch');
+        });
+        Route::middleware('permission:payment_batches.approve')->group(function () {
+            Route::post('/payment-batches/{paymentBatch}/approve', [PaymentBatchController::class, 'approve'])->whereUuid('paymentBatch');
+            Route::post('/payment-batches/{paymentBatch}/reject', [PaymentBatchController::class, 'reject'])->whereUuid('paymentBatch');
+        });
+        Route::middleware('permission:payment_batches.confirm')->group(function () {
+            Route::post('/payment-batches/{paymentBatch}/confirm', [PaymentBatchController::class, 'confirm'])->whereUuid('paymentBatch');
         });
 
         // Contabilidad: libro diario, mayor y balance, estados financieros, plan de cuentas y periodos

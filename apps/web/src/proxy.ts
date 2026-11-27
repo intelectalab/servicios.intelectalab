@@ -52,6 +52,10 @@ export function proxy(request: NextRequest) {
 
   // En el dominio del sistema no hay landing: la raíz lleva al login o a la consola.
   if (SPLIT_DOMAINS && host === APP_HOST && pathname === "/") {
+    if (request.nextUrl.searchParams.get("edit") === "1") {
+      const dest = SITE_URL ? new URL(`/?edit=1#editar`, SITE_URL) : request.nextUrl;
+      return NextResponse.redirect(dest);
+    }
     const target = !hasToken ? "/login" : home;
     return NextResponse.redirect(new URL(target, APP_URL));
   }

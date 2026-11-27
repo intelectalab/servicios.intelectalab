@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Camera, Clock, Image as ImageIcon, MapPin, Navigation, RefreshCw, Upload, Wifi, WifiOff } from "lucide-react";
+import { Camera, Clock, Image as ImageIcon, MapPin, Navigation, Package, RefreshCw, ScanBarcode, Trash2, Upload, Wifi, WifiOff } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { stateOf } from "@/lib/commercial";
 import { dateTime, firstError } from "@/lib/crm";
@@ -11,18 +11,19 @@ import {
   applyOp, dropOp, effectiveStatus, enqueueOp, isNetworkError, newOp, offlineMode, queuedOps, savedRoute, saveRoute, setOfflineMode, syncLog, syncQueue,
   type FieldOp, type FieldOpKind, type SyncEntry,
 } from "@/lib/field-queue";
-import { Badge, Btn, Card, Chip, Filters, LoadError, PageHead, Screen, useToasts } from "@/components/ui/proto";
+import { Badge, Btn, Card, Chip, Field, Filters, FormGrid, INPUT, LoadError, Modal, PageHead, Screen, useToasts } from "@/components/ui/proto";
 import { PickSelect } from "@/components/ui/pick-select";
 import { FieldMap } from "@/components/dashboard/operations/FieldMap";
 import { ReasonModal } from "@/components/dashboard/crm/CrmModals";
 import { TimeEntryFormModal } from "@/components/dashboard/operations/ProjectModals";
 import { EvidencePreviewModal, type EvidencePhotoItem } from "@/components/dashboard/operations/WorkOrderModals";
-import type { FieldOrder, FieldRoute, TimeEntryOptions } from "@/types/operations";
+import type { FieldMaterial, FieldOrder, FieldRoute, FieldStockItem, TimeEntryOptions } from "@/types/operations";
 
 const BLUE = "#1B8FC9";
 const DONE_TEXT: Record<FieldOpKind, string> = {
   start: "Visita iniciada", unblock: "Visita reanudada", block: "Visita bloqueada", complete: "Visita completada",
   check: "Checklist actualizado", evidence: "Evidencia adjunta", evidence_remove: "Evidencia retirada",
+  material: "Material registrado",
 };
 
 /** Enlace para abrir la navegación del teléfono hacia la visita. */
@@ -321,6 +322,8 @@ export default function FieldApp() {
                   offline={offline}
                   busy={busy}
                   toast={toast}
+                  mobileWarehouse={route.mobile_warehouse ?? null}
+                  stockItems={route.stock_items ?? []}
                   onAct={(kind, extra) => perform(order, kind, extra)}
                   onDropOp={async (opId) => {
                     await dropOp(opId);
@@ -410,7 +413,7 @@ export default function FieldApp() {
 
 /** Tarjeta de una visita: sus datos, su checklist mientras está en ejecución y sus acciones. */
 function VisitCard({
-  order, number, pending, offline, busy, toast, onAct, onDropOp, onBlock, onHours,
+  order, number, pending, offline, busy, toast, onAct, onDropOp, onBlock, onHours, mobileWarehouse, stockItems,
 }: {
   order: FieldOrder;
   number: number;
@@ -422,10 +425,17 @@ function VisitCard({
   onDropOp: (opId: string) => Promise<void>;
   onBlock: () => void;
   onHours: () => void;
+  mobileWarehouse: { id: string; code: string; name: string; kind?: string } | null;
+  stockItems: FieldStockItem[];
 }) {
   const [preview, setPreview] = useState<{ itemId: string; itemLabel: string; index: number } | null>(null);
+  const [consuming, setConsuming] = useState(false);
   const status = effectiveStatus(order.status, pending);
   const [label, tone] = stateOf(WORK_ORDER_STATES, status);
+
+  const serverMaterials = order.materials ?? [];
+  const pendingMaterials = pending.filter((op) => op.kind === "material");
+  const totalMaterials = serverMaterials.length + pendingMaterials.length;
 
   // El checklist tal como quedará al sincronizar: lo marcado y las fotos tomadas sin conexión.
   const items = order.checklist_items.map((item) => {
@@ -531,6 +541,49 @@ function VisitCard({
         <p className="app-muted mt-2 text-xs">Checklist {doneCount} de {items.length}{approved ? " · aprobado" : ""}</p>
       )}
 
+      {totalMaterials > 0 && (
+        <div className="mt-2.5 rounded-lg border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] p-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2 mb-1.5 font-semibold text-[color:var(--app-foreground)]">
+            <span className="flex items-center gap-1.5 text-[color:var(--p-brand-text)]">
+              <Package size={14} className="text-[#1B8FC9]" />
+              Materiales / Repuestos utilizados ({totalMaterials})
+            </span>
+          </div>
+          <ul className="grid gap-1.5">
+            {serverMaterials.map((m) => (
+              <li key={m.id} className="flex items-center justify-between text-[12px] text-[color:var(--app-foreground)]">
+                <span className="font-medium">{m.quantity} {m.unit} · {m.code} {m.name}</span>
+                <span className="app-muted text-[11px]">{m.reason || "Registrado"}</span>
+              </li>
+            ))}
+            {pendingMaterials.map((op) => (
+              <li key={op.id} className="flex items-center justify-between rounded bg-[var(--p-warning-soft)] px-2 py-1 text-[12px] text-[color:var(--p-warning-text)]">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <Clock size={12} className="shrink-0" />
+                  {op.quantity} · {op.label.replace(/^Material:\s*/, "").split(" · ")[0]}
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="rounded bg-[var(--app-surface)] px-1 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[color:var(--p-warning-text)]">
+                    en teléfono
+                  </span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await onDropOp(op.id);
+                      toast("Material descartado de la cola");
+                    }}
+                    title="Descartar de la cola sin conexión"
+                    className="cursor-pointer text-[color:var(--p-danger-text)] hover:opacity-80"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {status === "IN_PROGRESS" && items.length > 0 && (
         <>
           <ul className="mt-1.5 grid gap-1.5">
@@ -614,6 +667,18 @@ function VisitCard({
           </>
         )}
         {status === "BLOCKED" && <Btn variant="secondary" onClick={() => onAct("unblock")} permission="work_orders.manage" disabled={busy}>Reanudar</Btn>}
+        {status === "IN_PROGRESS" && (
+          <Btn
+            variant="ghost"
+            onClick={() => setConsuming(true)}
+            permission="work_orders.manage"
+            disabled={busy}
+            title="Consumir repuesto o material del almacén móvil"
+          >
+            <Package size={15} />
+            <span>Repuesto</span>
+          </Btn>
+        )}
         <Btn variant="ghost" onClick={onHours} permission="time_entries.create" disabled={busy || offline} title={offline ? "Registrar horas necesita conexión" : undefined}>
           <Clock size={15} />
           <span>Horas</span>
@@ -673,6 +738,202 @@ function VisitCard({
           toast={toast}
         />
       )}
+      {consuming && (
+        <FieldMaterialModal
+          order={order}
+          mobileWarehouse={mobileWarehouse}
+          stockItems={stockItems}
+          offline={offline}
+          busy={busy}
+          toast={toast}
+          onClose={() => setConsuming(false)}
+          onSave={async (item, quantity, reason) => {
+            const ok = await onAct("material", {
+              itemId: item.id,
+              warehouseId: mobileWarehouse?.id,
+              quantity,
+              reason,
+              label: `Material: ${quantity} ${item.unit} ${item.code} · ${order.code}`,
+            });
+            if (ok) setConsuming(false);
+          }}
+        />
+      )}
     </article>
+  );
+}
+
+/** Modal para registrar el consumo de un material o repuesto en la orden de trabajo (HU-INV-FIELD). */
+function FieldMaterialModal({
+  order, mobileWarehouse, stockItems, offline, busy, toast, onClose, onSave,
+}: {
+  order: FieldOrder;
+  mobileWarehouse: { id: string; code: string; name: string; kind?: string } | null;
+  stockItems: FieldStockItem[];
+  offline: boolean;
+  busy: boolean;
+  toast: (text: string, tone?: "success" | "danger" | "warning", detail?: string) => void;
+  onClose: () => void;
+  onSave: (item: FieldStockItem, quantity: number, reason?: string) => Promise<void>;
+}) {
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [reason, setReason] = useState("");
+  const [barcodeQuery, setBarcodeQuery] = useState("");
+
+  const selectedItem = stockItems.find((i) => i.id === selectedId) ?? null;
+
+  const filteredItems = (function () {
+    const q = search.trim().toLowerCase();
+    if (!q) return stockItems.slice(0, 50);
+    return stockItems.filter((i) => i.code.toLowerCase().includes(q) || i.name.toLowerCase().includes(q) || (i.barcode && i.barcode.toLowerCase().includes(q))).slice(0, 50);
+  })();
+
+  const handleBarcode = (code: string) => {
+    const trimmed = code.trim();
+    if (!trimmed) return;
+    const match = stockItems.find((i) => i.barcode === trimmed || i.code.toLowerCase() === trimmed.toLowerCase());
+    if (match) {
+      setSelectedId(match.id);
+      toast(`Seleccionado: ${match.code} - ${match.name}`);
+    } else {
+      toast(`No se encontró artículo con código "${trimmed}"`, "warning");
+    }
+    setBarcodeQuery("");
+  };
+
+  const submit = async () => {
+    if (!selectedItem) {
+      toast("Elige un artículo", "warning");
+      return;
+    }
+    const qtyNum = Number(quantity);
+    if (!qtyNum || qtyNum <= 0) {
+      toast("Indica una cantidad válida mayor que cero", "warning");
+      return;
+    }
+    await onSave(selectedItem, qtyNum, reason.trim() || undefined);
+  };
+
+  return (
+    <Modal
+      title={`Consumir repuesto / material · ${order.code}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Btn variant="ghost" onClick={onClose} disabled={busy}>Cancelar</Btn>
+          <Btn onClick={submit} disabled={busy || !selectedItem} permission="work_orders.manage">
+            {busy ? "Guardando…" : offline ? "Guardar en teléfono" : "Registrar consumo"}
+          </Btn>
+        </>
+      }
+    >
+      <div className="grid gap-4">
+        {mobileWarehouse ? (
+          <div className="flex items-center justify-between rounded-lg bg-[var(--app-surface-muted)] px-3 py-2 text-xs">
+            <span className="app-muted">Almacén de origen:</span>
+            <span className="font-semibold text-[color:var(--app-foreground)]">{mobileWarehouse.code} · {mobileWarehouse.name}</span>
+          </div>
+        ) : (
+          <div className="rounded-lg bg-[var(--p-warning-soft)] p-2.5 text-xs text-[color:var(--p-warning-text)]">
+            Aviso: No tienes un almacén móvil asignado como custodio. Se usará el almacén accesible predeterminado.
+          </div>
+        )}
+
+        {/* Lector / Entrada de código de barras */}
+        <div className="relative">
+          <ScanBarcode size={16} className="app-muted pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            className={`${INPUT} pl-8 text-xs`}
+            value={barcodeQuery}
+            onChange={(e) => setBarcodeQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleBarcode(barcodeQuery);
+              }
+            }}
+            placeholder="Escanear o escribir código de barras y presionar Enter…"
+            aria-label="Código de barras"
+          />
+        </div>
+
+        {/* Selector de artículo */}
+        <div className="grid gap-1.5">
+          <label className="text-xs font-semibold text-[color:var(--app-foreground)]">
+            Artículo / Repuesto <span className="text-[color:var(--p-danger-text)]">*</span>
+          </label>
+          <input
+            type="text"
+            className={`${INPUT} text-xs`}
+            placeholder="Buscar por nombre o código…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <div className="max-h-40 overflow-y-auto rounded-lg border border-[color:var(--app-border)] bg-[var(--app-surface)] divide-y divide-[color:var(--app-border)]">
+            {filteredItems.length === 0 ? (
+              <p className="app-muted p-3 text-center text-xs">No se encontraron artículos disponibles.</p>
+            ) : (
+              filteredItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSelectedId(item.id)}
+                  className={`w-full text-left px-3 py-2 text-xs transition-colors flex items-center justify-between ${selectedId === item.id ? "bg-[var(--p-brand-soft)] text-[color:var(--p-brand-text)] font-semibold" : "hover:bg-[var(--app-surface-muted)] text-[color:var(--app-foreground)]"}`}
+                >
+                  <div className="min-w-0 pr-2">
+                    <span className="font-semibold block truncate">{item.code} · {item.name}</span>
+                    <span className="app-muted text-[11px] block">{item.barcode ? `CB: ${item.barcode} · ` : ""}Unidad: {item.unit}</span>
+                  </div>
+                  <span className="shrink-0 text-right tabular-nums text-[11px] font-medium">
+                    {item.available} {item.unit} disp.
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+
+        {selectedItem && (
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-semibold text-[color:var(--app-foreground)] block mb-1">
+                Cantidad ({selectedItem.unit}) <span className="text-[color:var(--p-danger-text)]">*</span>
+              </label>
+              <input
+                type="number"
+                min="0.001"
+                step="any"
+                className={INPUT}
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+              />
+              <small className="app-muted text-[11px] block mt-0.5">
+                Disponible: {selectedItem.available} {selectedItem.unit}
+              </small>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-[color:var(--app-foreground)] block mb-1">
+                Motivo / Nota (opcional)
+              </label>
+              <input
+                type="text"
+                className={INPUT}
+                placeholder="Ej. Cambio preventivo"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
+
+        {offline && (
+          <p className="rounded bg-[var(--p-warning-soft)] p-2 text-center text-xs text-[color:var(--p-warning-text)]">
+            Estás trabajando sin conexión. El consumo se guardará en tu teléfono y descontará el stock al sincronizar.
+          </p>
+        )}
+      </div>
+    </Modal>
   );
 }

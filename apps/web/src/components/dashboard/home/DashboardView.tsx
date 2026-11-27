@@ -4,10 +4,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   AlertTriangle, CheckCircle2, ChevronRight, Clock, Coins, FileSignature, FileText, Filter, Globe, KeyRound, LifeBuoy, Lock, Plug, Plus,
-  Receipt, Repeat, ShoppingCart, SquareKanban, Target, Wallet, Wrench, Zap, Monitor, Package,
+  Receipt, Repeat, ShoppingCart, Sparkles, SquareKanban, Target, Wallet, Wrench, Zap, Monitor, Package,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiFetch } from "@/lib/api";
+import { useAccess } from "@/lib/access-context";
 import { money } from "@/lib/commercial";
 import { kfmt } from "@/lib/accounting";
 import { exportCsv, exportXlsx, recordExport, type ExportColumn } from "@/lib/export-table";
@@ -189,11 +190,13 @@ function initials(name: string) {
 
 /** Panel de control (P-DASH-01): qué ocurre, qué requiere atención y qué resultados hay, según el rol. */
 export default function DashboardView() {
+  const { can, loading: accessLoading } = useAccess();
   const { toast, toasts } = useToasts();
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [exporting, setExporting] = useState<string | null>(null);
+  const [onboarding, setOnboarding] = useState<{ completed: boolean; current_step: number; dismissed: boolean } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -202,6 +205,15 @@ export default function DashboardView() {
       .catch(() => { if (!cancelled) setError("No se pudo cargar el panel."); });
     return () => { cancelled = true; };
   }, [reload]);
+
+  useEffect(() => {
+    if (accessLoading || !can("tenant.manage")) return;
+    let cancelled = false;
+    apiFetch<{ completed: boolean; current_step: number; dismissed: boolean }>("/v1/onboarding/status")
+      .then((res) => { if (!cancelled) setOnboarding(res); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [accessLoading, can]);
 
   async function exportList<T>(key: string, name: string, title: string, columns: ExportColumn<T>[], rows: T[], format: "xlsx" | "csv", audit = false) {
     setExporting(key);
@@ -256,6 +268,28 @@ export default function DashboardView() {
           </div>
         )}
       </section>
+
+      {onboarding && !onboarding.completed && !onboarding.dismissed && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[color:var(--p-brand)] bg-[var(--p-brand-soft)] p-4 text-[color:var(--p-brand)] shadow-sm">
+          <div className="flex items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--p-brand)] text-white shadow-sm">
+              <Sparkles size={20} />
+            </span>
+            <div>
+              <h4 className="text-[14px] font-semibold">Puesta en marcha de tu empresa (Paso {onboarding.current_step} de 7)</h4>
+              <p className="text-[12px] opacity-90">
+                Configura paso a paso sedes, usuarios, catálogo por rubro, series de comprobantes y cuentas bancarias.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/bienvenida"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--p-brand)] px-4 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            Continuar asistente <ChevronRight size={15} />
+          </Link>
+        </div>
+      )}
 
       <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
         {data.kpis.length ? data.kpis.map((kpi) => <KpiCard key={kpi.key} kpi={kpi} />) : <p className="app-muted">Tu rol no tiene indicadores asignados.</p>}

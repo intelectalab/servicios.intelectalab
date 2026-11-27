@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Kanban,
-  FileSignature, FileText, Folder, Home, Hourglass, KeyRound, Layers, LifeBuoy, Loader2, Lock, LogOut, Moon, Receipt, Send, Sun, ToggleLeft, Users,
+  FileSignature, FileText, Folder, Home, Hourglass, KeyRound, Layers, LifeBuoy, Loader2, Lock, LogOut, Moon, Receipt, Send, Sun, ToggleLeft, Users, WifiOff,
   type LucideIcon,
 } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -14,6 +14,7 @@ import { poppins } from "@/lib/fonts";
 import { brandVars, loadBranding, readableOnWhite, type Branding } from "@/lib/branding";
 import { PORTAL_NAV, type PortalMe, type PortalSection } from "@/lib/portal";
 import { Btn, Field, INPUT, LoadError, Modal, useToasts } from "@/components/ui/proto";
+import { PortalInstallPrompt } from "./PortalInstallPrompt";
 
 const ICONS: Record<PortalSection, LucideIcon> = {
   home: Home, quotes: FileText, approve: FileText, services: Layers, projects: Kanban, milestones: Kanban, sign: FileSignature, requests: Send,
@@ -97,6 +98,27 @@ export default function PortalShell({ children }: { children: ReactNode }) {
   const [reloadKey, setReloadKey] = useState(0);
   const [password, setPassword] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [isOffline, setIsOffline] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => undefined);
+    }
+
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+
+    if (typeof window !== "undefined") {
+      setIsOffline(!window.navigator.onLine);
+      window.addEventListener("online", onOnline);
+      window.addEventListener("offline", onOffline);
+    }
+
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -277,6 +299,13 @@ export default function PortalShell({ children }: { children: ReactNode }) {
         </header>
 
         <main className="mx-auto w-full max-w-[1080px] px-4 pb-12 pt-5 sm:px-5">
+          <PortalInstallPrompt />
+          {isOffline && (
+            <div className="mb-4 flex items-center gap-2 rounded-xl bg-[var(--p-warning-soft)] p-3 text-[12.5px] font-medium text-[color:var(--p-warning-text)] shadow-sm">
+              <WifiOff size={16} />
+              <span>Sin conexión a internet. Mostrando información guardada localmente en tu celular.</span>
+            </div>
+          )}
           {me.enabled ? children : (
             <div className="app-surface mx-auto mt-6 grid max-w-[520px] justify-items-center gap-2 rounded-xl px-6 py-10 text-center shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)]">
               <span className="grid h-12 w-12 place-items-center rounded-xl bg-[var(--p-neutral-soft)] text-[color:var(--p-neutral-text)]"><ToggleLeft size={24} /></span>

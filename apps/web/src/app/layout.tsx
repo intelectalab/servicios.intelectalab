@@ -19,10 +19,8 @@ export const metadata: Metadata = {
   },
 };
 
-// El tema (claro u oscuro) se aplica antes de pintar, también en el inicio de sesión: el
-// guardado con el botón de la cabecera o, si aún no se eligió, el del equipo. La página
-// pública (/) no tiene tema oscuro.
-const THEME_BOOT = `(function(){try{if(!document.title)document.title="IntelectaERP";if(location.pathname==="/")return;var t=localStorage.getItem("theme");if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}})()`;
+// El tema (claro u oscuro) se aplica antes de pintar en todo el sitio, incluida la página pública (/):
+const THEME_BOOT = `(function(){try{if(!document.title)document.title="IntelectaERP";var t=localStorage.getItem("theme");if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;if(t==="dark")document.documentElement.classList.add("dark");else document.documentElement.classList.remove("dark");document.documentElement.classList.add("ms-ok")}catch(e){}})()`;
 
 export default function RootLayout({
   children,
@@ -32,9 +30,21 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased ms-ok`}
       suppressHydrationWarning
     >
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@500;600&display=swap"
+        />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..500,0..1,0..1&display=swap"
+        />
+      </head>
       <body className="min-h-full flex flex-col">
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
         {children}

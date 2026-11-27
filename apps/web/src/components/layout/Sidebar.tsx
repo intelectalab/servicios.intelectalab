@@ -22,7 +22,9 @@ export type BuiltMenuItem = {
   /** Por qué tiene candado: fuera del plan, o apagado por la propia empresa (Módulos y plan). */
   lockReason?: "plan" | "off";
   superModule?: string;
+  badge?: string;
   soon?: false;
+  target?: string;
 };
 
 /** Pantalla del prototipo que aún no existe: ocupa su lugar en el menú, sin navegar. */
@@ -358,6 +360,8 @@ export default function Sidebar({
                         <Link
                           key={href}
                           href={locked ? "#" : href}
+                          target={item.target}
+                          rel={item.target === "_blank" ? "noopener noreferrer" : undefined}
                           onClick={(e) => {
                             if (locked) {
                               e.preventDefault();
@@ -377,6 +381,12 @@ export default function Sidebar({
                         >
                           {active && <span className="absolute inset-y-0 left-0 w-1 bg-[#fff]" />}
                           <span className={WRAP}>{label}</span>
+
+                          {item.badge && !locked && (
+                            <span className="ml-auto flex shrink-0 items-center rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                              {item.badge}
+                            </span>
+                          )}
 
                           {locked && (
                             <span className="ml-auto flex shrink-0 items-center gap-1 rounded-[5px] bg-[rgb(255_255_255/0.15)] px-1.5 text-[10px] font-semibold leading-[18px] text-white">
@@ -432,6 +442,8 @@ export default function Sidebar({
                   key={href}
                   href={locked ? "#" : href}
                   role="menuitem"
+                  target={item.target}
+                  rel={item.target === "_blank" ? "noopener noreferrer" : undefined}
                   onClick={(e) => {
                     setFlyout(null);
                     if (locked) {

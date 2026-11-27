@@ -138,8 +138,12 @@ class ServiceManagementTest extends TestCase
 
         $this->as($admin);
         $this->postJson("/api/v1/portal/milestones/{$client['id']}/decision", ['decision' => 'REJECTED'])->assertStatus(422)->assertJsonValidationErrors('note');
-        $this->postJson("/api/v1/portal/milestones/{$client['id']}/decision", ['decision' => 'REJECTED', 'note' => 'Falta el reporte de ventas por sede'])
-            ->assertOk()->assertJsonPath('milestones.0.status', 'REJECTED');
+        $this->postJson("/api/v1/portal/milestones/{$client['id']}/decision", [
+            'decision' => 'REJECTED',
+            'note' => 'Falta el reporte de ventas por sede',
+            'evidence_image' => 'data:image/jpeg;base64,fake-evidence-data',
+        ])->assertOk()->assertJsonPath('milestones.0.status', 'REJECTED');
+        $this->assertStringContainsString('[Foto de evidencia adjuntada desde app móvil]', (string) DB::table('project_milestones')->where('id', $client['id'])->value('decision_note'));
         $this->postJson("/api/v1/portal/milestones/{$client['id']}/decision", ['decision' => 'APPROVED'])->assertStatus(422);
         $this->as($lead);
         $this->postJson("/api/v1/projects/{$pid}/milestones/{$client['id']}/submit")->assertOk();

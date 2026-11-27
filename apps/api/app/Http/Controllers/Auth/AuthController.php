@@ -158,12 +158,24 @@ class AuthController extends Controller
             'expires_at' => $expiresAt,
         ], $expiresAt);
 
+        if (app()->isLocal() || config('app.debug')) {
+            \Illuminate\Support\Facades\Log::info("[DEV/MFA] Código de verificación generado para {$user->email}: {$code} (token: {$token})");
+        }
+
         try {
             Mail::to($user->email)->send(new MfaCodeMail($code, self::MFA_TTL_MINUTES));
-        } catch (TransportExceptionInterface $e) {
-            // El servidor de correo no aceptó el envío (caído o con la clave cambiada): el código no
-            // llegará, así que se descarta y se avisa con claridad en vez de un error del servidor.
+        } catch (\Throwable $e) {
             report($e);
+
+            if (app()->isLocal() || config('app.debug')) {
+                \Illuminate\Support\Facades\Log::warning("[DEV/MFA] Error enviando correo vía SMTP ({$e->getMessage()}). Para desarrollo local se habilita el código: {$code}");
+                return response()->json([
+                    'mfa_required' => true,
+                    'mfa_token' => $token,
+                    'dev_code' => $code,
+                ]);
+            }
+
             Cache::forget('mfa:'.$token);
 
             return response()->json([

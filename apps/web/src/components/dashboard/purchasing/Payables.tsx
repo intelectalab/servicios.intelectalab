@@ -1,19 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Clock, Lock, ShieldCheck, TriangleAlert, Wallet } from "lucide-react";
+import { Clock, Layers, Lock, ShieldCheck, TriangleAlert, Wallet } from "lucide-react";
 import { apiFetch, apiFetchLater } from "@/lib/api";
 import { excelTone, money, shortDate, stateOf } from "@/lib/commercial";
 import { PAYABLE_STATES, kMoney, supplierMethodLabel } from "@/lib/purchasing";
 import { exportCsv, exportXlsx, recordExport, fetchAllPages, type ExportColumn } from "@/lib/export-table";
 import {
   Badge, Btn, Card, Chip, DataTable, ExportButtons, FilterSelect, Filters, Kpi, Kpis, LoadError, Notice, PAGE_SIZES, PageHead, Pager, Screen,
-  SearchInput, SelectionBar, deniedText, useRowSelection, useToasts, type Column,
+  SearchInput, SelectionBar, Tabs, deniedText, useRowSelection, useToasts, type Column,
   applySort, type SortState,
 } from "@/components/ui/proto";
 import { ScopeNote } from "@/components/dashboard/ScopeNote";
 import { ColumnFilterBar, addColumnFilter, applyFilters, useServerColumnFilters } from "@/components/dashboard/ColumnFilters";
 import { PaySuppliersModal, SupplierInvoiceModal, SupplierPaymentModal } from "@/components/dashboard/purchasing/PurchaseModals";
+import { CreatePaymentBatchModal } from "@/components/dashboard/purchasing/PaymentBatchModals";
+import { PaymentBatchesList } from "@/components/dashboard/purchasing/PaymentBatchesList";
 import type { PaginatedResponse } from "@/types/customer";
 import type { Payable, PayableSummary, SupplierPayment } from "@/types/purchasing";
 
@@ -122,6 +124,8 @@ export default function Payables() {
 
   const [openInvoice, setOpenInvoice] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
+  const [creatingBatch, setCreatingBatch] = useState(false);
+  const [tab, setTab] = useState<"CX_P" | "BATCHES" | "PAYMENTS">("CX_P");
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -294,77 +298,105 @@ export default function Payables() {
             <strong className="font-semibold">{toPay.length}</strong> {toPay.length === 1 ? "seleccionada" : "seleccionadas"} con saldo
             {currencies.size === 1 && <> · {money(toPay.reduce((sum, payable) => sum + payable.balance_amount, 0), toPay[0].currency)}</>}
             {" · "}
-            {suppliers.size > 1 ? <span className="text-[color:var(--p-danger-text)]">proveedores distintos</span> : toPay[0].supplier.name}
+            {suppliers.size > 1 ? <span className="font-medium text-[color:var(--p-brand)]">{suppliers.size} proveedores</span> : toPay[0].supplier.name}
             {currencies.size > 1 && <span className="text-[color:var(--p-danger-text)]"> · monedas distintas</span>}
           </span>
-          <Btn size="sm" onClick={() => setPaying(true)} permission="payables.pay" disabled={Boolean(blocked)} title={blocked ?? undefined}>
-            <Wallet size={14} />
-            <span>Pagar seleccionadas</span>
-          </Btn>
+          {currencies.size === 1 && (
+            <Btn size="sm" onClick={() => setCreatingBatch(true)} permission="payment_batches.create">
+              <Layers size={14} />
+              <span>Crear lote de pago</span>
+            </Btn>
+          )}
+          {suppliers.size === 1 && (
+            <Btn size="sm" variant={suppliers.size > 1 ? "secondary" : "primary"} onClick={() => setPaying(true)} permission="payables.pay" disabled={Boolean(blocked)} title={blocked ?? undefined}>
+              <Wallet size={14} />
+              <span>Pagar individualmente</span>
+            </Btn>
+          )}
           <Btn size="sm" variant="ghost" onClick={clearSelection}>Limpiar</Btn>
         </div>
       )}
 
-      <Filters>
-        <SearchInput value={searchInput} onChange={setSearchInput} placeholder="Buscar proveedor o comprobante" />
-        <FilterSelect
-          label="Estado"
-          value={status}
-          onChange={(value) => {
-            setStatus(value);
-            setPage(1);
-          }}
-          options={STATE_FILTER}
+      <div className="mb-4">
+        <Tabs
+          tabs={[
+            ["CX_P", "Cuentas por pagar", summary?.open_count ?? null],
+            ["BATCHES", "Lotes de pago bancarios", null],
+            ["PAYMENTS", "Pagos a proveedores", null],
+          ]}
+          value={tab}
+          onChange={(v) => setTab(v as "CX_P" | "BATCHES" | "PAYMENTS")}
         />
-        <ColumnFilterBar
-          filters={columnFilters}
-          hasOtherFilters={Boolean(searchInput || status)}
-          onClearAll={() => {
-            setSearchInput("");
-            setSearch("");
-            setStatus("");
-            setPage(1);
-          }}
-        />
-        <ScopeNote resource="payables" />
-      </Filters>
+      </div>
 
-      {error ? (
-        <Card><LoadError text={error} onRetry={() => setReload((n) => n + 1)} /></Card>
+      {tab === "BATCHES" ? (
+        <PaymentBatchesList toast={toast} version={reload} onChanged={() => setReload((n) => n + 1)} />
+      ) : tab === "PAYMENTS" ? (
+        <SupplierPayments version={reload} toast={toast} onChanged={() => setReload((n) => n + 1)} onInvoice={setOpenInvoice} />
       ) : (
-        <Card flush>
-          <SelectionBar permission="payables.export" count={selectedRows.length} busy={exporting} onExport={(format) => runExport(format, selectedRows)} onClear={clearSelection} />
-          <DataTable
-            tableId="payables" sort={sort} onSort={(next) => { setSort(next); setPage(1); }} refreshing={loading}
-            onFilter={(column) => addColumnFilter(columnFilters, column)}
-            cols={columns}
-            rows={data?.data ?? []}
-            rowKey={payableKey}
-            selection={selection}
-            // Como en el prototipo: la cuenta se ve en la ficha de su comprobante, con sus movimientos.
-            onRowClick={(payable) => setOpenInvoice(payable.supplier_invoice.id)}
-            loading={loading && !data}
-            empty="No hay registros con estos filtros."
-          />
-          {data && (
-            <Pager
-              loading={loading}
-              page={data.current_page}
-              lastPage={data.last_page}
-              total={data.total}
-              perPage={data.per_page}
-              onPage={setPage}
-              onPerPage={(size) => {
-                setPerPage(size);
+        <>
+          <Filters>
+            <SearchInput value={searchInput} onChange={setSearchInput} placeholder="Buscar proveedor o comprobante" />
+            <FilterSelect
+              label="Estado"
+              value={status}
+              onChange={(value) => {
+                setStatus(value);
                 setPage(1);
               }}
-              left={<ExportButtons permission="payables.export" total={data.total} busy={exporting} onExport={(format) => runExport(format)} />}
+              options={STATE_FILTER}
             />
-          )}
-        </Card>
-      )}
+            <ColumnFilterBar
+              filters={columnFilters}
+              hasOtherFilters={Boolean(searchInput || status)}
+              onClearAll={() => {
+                setSearchInput("");
+                setSearch("");
+                setStatus("");
+                setPage(1);
+              }}
+            />
+            <ScopeNote resource="payables" />
+          </Filters>
 
-      <SupplierPayments version={reload} toast={toast} onChanged={() => setReload((n) => n + 1)} onInvoice={setOpenInvoice} />
+          {error ? (
+            <Card><LoadError text={error} onRetry={() => setReload((n) => n + 1)} /></Card>
+          ) : (
+            <Card flush>
+              <SelectionBar permission="payables.export" count={selectedRows.length} busy={exporting} onExport={(format) => runExport(format, selectedRows)} onClear={clearSelection} />
+              <DataTable
+                tableId="payables" sort={sort} onSort={(next) => { setSort(next); setPage(1); }} refreshing={loading}
+                onFilter={(column) => addColumnFilter(columnFilters, column)}
+                cols={columns}
+                rows={data?.data ?? []}
+                rowKey={payableKey}
+                selection={selection}
+                // Como en el prototipo: la cuenta se ve en la ficha de su comprobante, con sus movimientos.
+                onRowClick={(payable) => setOpenInvoice(payable.supplier_invoice.id)}
+                loading={loading && !data}
+                empty="No hay registros con estos filtros."
+              />
+              {data && (
+                <Pager
+                  loading={loading}
+                  page={data.current_page}
+                  lastPage={data.last_page}
+                  total={data.total}
+                  perPage={data.per_page}
+                  onPage={setPage}
+                  onPerPage={(size) => {
+                    setPerPage(size);
+                    setPage(1);
+                  }}
+                  left={<ExportButtons permission="payables.export" total={data.total} busy={exporting} onExport={(format) => runExport(format)} />}
+                />
+              )}
+            </Card>
+          )}
+
+          <SupplierPayments version={reload} toast={toast} onChanged={() => setReload((n) => n + 1)} onInvoice={setOpenInvoice} />
+        </>
+      )}
 
       {openInvoice && <SupplierInvoiceModal id={openInvoice} toast={toast} onClose={() => setOpenInvoice(null)} onChanged={() => setReload((n) => n + 1)} />}
       {paying && toPay.length > 0 && (
@@ -377,6 +409,18 @@ export default function Payables() {
             toast("Pago registrado", "success", payment.payment_number);
             setReload((n) => n + 1);
           }}
+        />
+      )}
+      {creatingBatch && toPay.length > 0 && (
+        <CreatePaymentBatchModal
+          payables={toPay}
+          onClose={() => setCreatingBatch(false)}
+          onCreated={() => {
+            clearSelection();
+            setReload((n) => n + 1);
+            setTab("BATCHES");
+          }}
+          toast={toast}
         />
       )}
       {toasts}

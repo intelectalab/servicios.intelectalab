@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ApiError, apiFetch } from "@/lib/api";
 import { excelTone, shortDate, stateOf } from "@/lib/commercial";
-import { Download } from "lucide-react";
+import { Download, WifiOff } from "lucide-react";
 import { CONTRACT_STATES, downloadContractPdf, slaLabel } from "@/lib/contracts";
 import type { Contract } from "@/types/commercial";
 import { CONTRACTED_STATES } from "@/lib/operations";
@@ -41,12 +41,34 @@ export function PortalServices() {
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
+  const [isOffline, setIsOffline] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     apiFetch<{ contracts: PortalContract[]; services: PortalContractedService[] }>("/v1/portal/services")
-      .then((response) => { if (!cancelled) { setData(response); setError(""); } })
-      .catch(() => { if (!cancelled) setError("No se pudieron cargar tus servicios."); });
+      .then((response) => {
+        if (!cancelled) {
+          setData(response);
+          setError("");
+          setIsOffline(false);
+          try {
+            window.localStorage.setItem("portal_offline_services", JSON.stringify(response));
+          } catch {}
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        try {
+          const cached = window.localStorage.getItem("portal_offline_services");
+          if (cached) {
+            setData(JSON.parse(cached));
+            setIsOffline(true);
+            setError("");
+            return;
+          }
+        } catch {}
+        setError("No se pudieron cargar tus servicios.");
+      });
     return () => { cancelled = true; };
   }, [reload]);
 
@@ -126,6 +148,12 @@ export function PortalServices() {
   return (
     <>
       <PortalTitle>Mis servicios</PortalTitle>
+      {isOffline && (
+        <div className="mb-3 flex items-center gap-2 rounded-lg bg-[var(--p-warning-soft)] px-3 py-2 text-[12px] text-[color:var(--p-warning-text)] shadow-sm">
+          <WifiOff size={14} />
+          <span>Modo sin conexión: mostrando tus servicios guardados en este dispositivo.</span>
+        </div>
+      )}
       {error ? <Card><LoadError text={error} onRetry={() => setReload((n) => n + 1)} /></Card> : (
         <>
           <Card title="Contratos" flush>

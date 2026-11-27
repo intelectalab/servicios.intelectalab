@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { RefreshCw } from "lucide-react";
+import { Globe, RefreshCw } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { money, shortDate } from "@/lib/commercial";
 import { monthName, monthTick } from "@/lib/accounting";
@@ -248,7 +249,25 @@ export function PlatformDashboardView() {
 
   return (
     <Screen>
-      <PageHead title="Dashboard" sub={<>Actualizado el {dateTimeText(data.generated_at)}</>} actions={refresh} />
+      <PageHead
+        title="Dashboard"
+        sub={<>Actualizado el {dateTimeText(data.generated_at)}</>}
+        actions={
+          <div className="flex items-center gap-2">
+            <a
+              href={`${process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "http://localhost:3000"}/?edit=1#editar`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] text-xs font-semibold hover:bg-[var(--app-surface-muted)] transition"
+              title="Abrir editor de bloques y contenido de la Landing page"
+            >
+              <Globe size={14} className="text-[var(--app-brand)]" />
+              <span>Modificar Landing</span>
+            </a>
+            {refresh}
+          </div>
+        }
+      />
 
       <Kpis row>
         <Kpi

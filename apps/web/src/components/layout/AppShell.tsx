@@ -11,7 +11,7 @@ import {
   Clock, Coins, Contact, Crosshair, Eye, FileSignature, FileText, Filter, Folder, Globe, HandCoins, Home, Hourglass, Key,
   KeyRound, Landmark, Laptop, Layers, LifeBuoy, ListChecks, ListTree, Lock, Package, Plug, Receipt, ReceiptText, Repeat,
   Scale, Send, Settings, Shield, ShieldCheck, ShoppingCart, Smartphone, SquareKanban, Target, ToggleLeft,
-  TrendingUp, Upload, UserCog, UserRound, Wallet, Workflow, Wrench, X, Zap,
+  TrendingUp, Upload, UserCog, UserRound, Wallet, Workflow, Wrench, X, Zap, Sparkles,
 } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { PROFILE_NAME_EVENT, clearSession } from "@/lib/auth";
@@ -33,6 +33,7 @@ import { onTenantName } from "@/lib/tenant-name";
 const MENU_ITEMS: MenuItem[] = [
   // Sin permiso propio: cada bloque del panel se muestra según los permisos de la persona.
   { href: "/dashboard", label: "Panel de control", requiredPermission: "", icon: Home, superModule: "Inicio" },
+  { href: "/bienvenida", label: "Puesta en marcha", requiredPermission: "tenant.manage", icon: Sparkles, superModule: "Inicio", badge: "Guía" },
 
   { href: "/crm/leads", label: "Leads", module: "CRM", requiredPermission: "leads.view", icon: Target, superModule: "CRM" },
   { href: "/crm/opportunities", label: "Pipeline", module: "CRM", requiredPermission: "opportunities.view", icon: Filter, superModule: "CRM" },
@@ -104,6 +105,7 @@ const MENU_ITEMS: MenuItem[] = [
   { href: "/audit", label: "Auditoría", requiredPermission: "audit.view", icon: Eye, superModule: "Control" },
 
   { href: "/settings", label: "Configuración", requiredPermission: "tenant.manage", icon: Settings, superModule: "Administración" },
+  { href: "/?edit=1#editar", label: "Personalizar Landing", requiredPermission: "tenant.manage", icon: Globe, superModule: "Administración" },
   { href: "/plan", label: "Módulos y plan", requiredPermission: "tenant.manage", icon: ToggleLeft, superModule: "Administración" },
   { href: "/users", label: "Usuarios", requiredPermission: "users.view", icon: UserCog, superModule: "Administración" },
   { href: "/roles", label: "Roles y permisos", requiredPermission: "users.view", icon: Key, superModule: "Administración" },

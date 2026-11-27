@@ -252,3 +252,59 @@ export interface SupplierPaymentOptions {
   accounts: PayAccount[];
   methods: string[];
 }
+
+export type PaymentBatchStatus = "DRAFT" | "SUBMITTED" | "APPROVED" | "SENT" | "CONFIRMED" | "REJECTED" | "CANCELLED";
+export type PaymentBatchFormat = "BCP" | "BBVA" | "INTERBANK" | "GENERICO";
+
+export interface PaymentBatchItem {
+  id: string;
+  batch_id: string;
+  payable_id: string;
+  supplier_id: string;
+  amount: number;
+  beneficiary_name: string;
+  beneficiary_bank: string;
+  beneficiary_account: string | null;
+  beneficiary_cci: string | null;
+  status: "INCLUDED" | "PAID" | "REJECTED";
+  rejection_reason: string | null;
+  payable?: {
+    id: string;
+    currency: Currency;
+    due_date: string;
+    balance_amount: number;
+    invoice?: {
+      id: string;
+      doc_number: string;
+      description: string | null;
+    };
+  };
+}
+
+export interface PaymentBatch {
+  id: string;
+  number: string;
+  financial_account_id: string;
+  currency: Currency;
+  payment_date: string;
+  file_format: PaymentBatchFormat;
+  item_count: number;
+  total_amount: number;
+  status: PaymentBatchStatus;
+  approved_by: string | null;
+  approved_at: string | null;
+  sent_at: string | null;
+  confirmed_at: string | null;
+  note: string | null;
+  rejection_reason: string | null;
+  created_by: string | null;
+  created_at: string;
+  account?: {
+    id: string;
+    name: string;
+    bank_name: string | null;
+    currency: Currency;
+    account_number: string | null;
+  };
+  items?: PaymentBatchItem[];
+}

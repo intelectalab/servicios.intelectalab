@@ -44,18 +44,24 @@ class PortalProjectController extends Controller
         abort_unless(Str::isUuid($milestone), 404);
         $data = $request->validate([
             'decision' => ['required', 'in:APPROVED,REJECTED'],
-            'note' => ['nullable', 'string', 'max:2000', 'required_if:decision,REJECTED'],
-        ], ['note.required_if' => 'Cuéntanos qué hay que corregir.']);
+            'note' => ['nullable', 'string', 'max:2000'],
+            'evidence_image' => ['nullable', 'string'],
+        ]);
         $note = trim((string) ($data['note'] ?? '')) ?: null;
-        if ($data['decision'] === 'REJECTED' && ! $note) {
+        $evidenceImage = ! empty($data['evidence_image']) && is_string($data['evidence_image']) ? $data['evidence_image'] : null;
+        if ($data['decision'] === 'REJECTED' && ! $note && ! $evidenceImage) {
             throw ValidationException::withMessages(['note' => ['Cuéntanos qué hay que corregir.']]);
         }
 
         $portalUser = $request->attributes->get('portal_user');
         $approved = $data['decision'] === 'APPROVED';
+        $finalNote = $note;
+        if ($evidenceImage) {
+            $finalNote = ($note ? "{$note} " : '').'[Foto de evidencia adjuntada desde app móvil]';
+        }
 
         // Se bloquea el hito: dos decisiones a la vez no pasan las dos.
-        $project = DB::transaction(function () use ($request, $milestone, $portalUser, $approved, $note) {
+        $project = DB::transaction(function () use ($request, $milestone, $portalUser, $approved, $finalNote, $evidenceImage) {
             $row = DB::table('project_milestones')->where('id', $milestone)->lockForUpdate()->first();
             $project = $row ? $this->find($row->project_id, $request) : abort(404);
             if ($row->status !== 'AWAITING_CLIENT') {
@@ -63,7 +69,7 @@ class PortalProjectController extends Controller
             }
             DB::table('project_milestones')->where('id', $row->id)->update([
                 'status' => $approved ? 'COMPLETED' : 'REJECTED',
-                'decided_by_portal_user_id' => $portalUser->id, 'decided_at' => now(), 'decision_note' => $note,
+                'decided_by_portal_user_id' => $portalUser->id, 'decided_at' => now(), 'decision_note' => $finalNote,
                 ...($approved ? ['completed_on' => LocalTime::today()->toDateString()] : []),
             ]);
             $event = $approved ? ServiceManagement::billMilestone($row, $project, $request->user()->id) : null;
@@ -74,11 +80,14 @@ class PortalProjectController extends Controller
                 tenantId: $project->tenant_id, userId: $request->user()->id,
                 action: $approved ? 'project.milestone.approve' : 'project.milestone.reject',
                 entityType: 'Project', entityId: $project->id,
-                metadata: array_filter(['milestone_id' => $row->id, 'item_from' => 'AWAITING_CLIENT', 'item_to' => $approved ? 'COMPLETED' : 'REJECTED', 'channel' => 'PORTAL',
-                    'note' => $row->name.': '.($note ? "Desde el portal: {$note}" : 'Desde el portal').($event ? ' · evento por facturar' : '')]),
+                metadata: array_filter([
+                    'milestone_id' => $row->id, 'item_from' => 'AWAITING_CLIENT', 'item_to' => $approved ? 'COMPLETED' : 'REJECTED', 'channel' => 'PORTAL',
+                    'has_evidence' => (bool) $evidenceImage,
+                    'note' => $row->name.': '.($finalNote ? "Desde el portal: {$finalNote}" : 'Desde el portal').($event ? ' · evento por facturar' : ''),
+                ]),
             );
             Notifier::send('project.milestone_decided', $approved ? 'El cliente aprobó un hito' : 'El cliente observó un hito',
-                "{$project->code} · {$row->name}".($note ? ": {$note}" : ''), "/projects/{$project->id}",
+                "{$project->code} · {$row->name}".($finalNote ? ": {$finalNote}" : ''), "/projects/{$project->id}",
                 [$project->manager_user_id, $row->created_by]);
 
             return $project;

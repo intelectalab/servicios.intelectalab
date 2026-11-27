@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, FileText, Kanban, MessageSquareWarning } from "lucide-react";
+import { Camera, Check, FileText, Kanban, MessageSquareWarning, X } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { money, shortDate, stateOf } from "@/lib/commercial";
 import { dateTime } from "@/lib/crm";
@@ -137,8 +137,46 @@ export function PortalProjectDetail({ id }: { id: string }) {
   const [deciding, setDeciding] = useState<{ milestone: ProjectMilestone; decision: "APPROVED" | "REJECTED" } | null>(null);
   const [note, setNote] = useState("");
   const [noteError, setNoteError] = useState("");
+  const [evidencePhoto, setEvidencePhoto] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const canDecide = can("milestones");
+
+  function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) {
+      toast("La imagen no debe superar los 8 MB.", "warning");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new window.Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const maxDim = 1000;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx?.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+        setEvidencePhoto(dataUrl);
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -154,18 +192,23 @@ export function PortalProjectDetail({ id }: { id: string }) {
 
   async function decide() {
     if (!deciding) return;
-    if (deciding.decision === "REJECTED" && !note.trim()) {
+    if (deciding.decision === "REJECTED" && !note.trim() && !evidencePhoto) {
       setNoteError("Cuéntanos qué hay que corregir.");
       return;
     }
     setBusy(true);
     try {
       setProject(await apiFetch<PortalProjectDetail>(`/v1/portal/milestones/${deciding.milestone.id}/decision`, {
-        method: "POST", body: JSON.stringify({ decision: deciding.decision, note: note.trim() || null }),
+        method: "POST", body: JSON.stringify({
+          decision: deciding.decision,
+          note: note.trim() || null,
+          evidence_image: evidencePhoto,
+        }),
       }));
       toast(deciding.decision === "APPROVED" ? "Hito aprobado" : "Observación enviada");
       setDeciding(null);
       setNote("");
+      setEvidencePhoto(null);
     } catch (err) {
       toast(errorText(err, "No se pudo registrar tu decisión."), "danger");
     } finally {
@@ -343,11 +386,11 @@ export function PortalProjectDetail({ id }: { id: string }) {
         <Modal
           title={deciding.decision === "APPROVED" ? "Aprobar hito" : "Observar hito"}
           size="sm"
-          onClose={() => setDeciding(null)}
+          onClose={() => { setDeciding(null); setEvidencePhoto(null); }}
           footer={
             <>
-              <Btn variant="ghost" onClick={() => setDeciding(null)}>Cancelar</Btn>
-              <Btn onClick={decide} disabled={busy || (deciding.decision === "REJECTED" && !note.trim())} variant={deciding.decision === "APPROVED" ? "primary" : "secondary"}>
+              <Btn variant="ghost" onClick={() => { setDeciding(null); setEvidencePhoto(null); }}>Cancelar</Btn>
+              <Btn onClick={decide} disabled={busy || (deciding.decision === "REJECTED" && !note.trim() && !evidencePhoto)} variant={deciding.decision === "APPROVED" ? "primary" : "secondary"}>
                 {deciding.decision === "APPROVED" ? "Aprobar" : "Enviar observación"}
               </Btn>
             </>
@@ -358,8 +401,47 @@ export function PortalProjectDetail({ id }: { id: string }) {
             <p className="app-muted mb-3 text-[12.5px]">Al aprobarlo, el hito queda para facturar: {money(deciding.milestone.billing_amount, project.currency)} + IGV.</p>
           ) : null}
           <Field label={deciding.decision === "APPROVED" ? "Comentario" : "Qué hay que corregir"} required={deciding.decision === "REJECTED"} error={noteError}>
-            <textarea className={`${INPUT} min-h-[90px]`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} autoFocus />
+            <textarea className={`${INPUT} min-h-[90px]`} value={note} onChange={(e) => { setNote(e.target.value); setNoteError(""); }} maxLength={2000} autoFocus />
           </Field>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={handlePhotoChange}
+          />
+          <div className="mt-3">
+            <span className="mb-1.5 block text-[12px] font-medium text-[color:var(--app-muted)]">
+              Foto o evidencia móvil {deciding.decision === "APPROVED" ? "(opcional)" : "(recomendado si hay falla visible)"}
+            </span>
+            {evidencePhoto ? (
+              <div className="relative inline-block overflow-hidden rounded-lg border border-[color:var(--app-border)]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={evidencePhoto} alt="Evidencia" className="h-28 w-28 object-cover" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEvidencePhoto(null);
+                    if (fileInputRef.current) fileInputRef.current.value = "";
+                  }}
+                  className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white hover:bg-black"
+                  aria-label="Quitar foto"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-2 rounded-lg border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] px-3 py-2 text-[12.5px] font-medium text-[color:var(--app-fg)] hover:bg-[var(--app-surface)]"
+              >
+                <Camera size={16} className="text-[color:var(--p-brand)]" />
+                <span>Tomar foto / adjuntar evidencia</span>
+              </button>
+            )}
+          </div>
         </Modal>
       )}
     </>

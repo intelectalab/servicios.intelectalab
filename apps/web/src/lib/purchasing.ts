@@ -3,7 +3,7 @@ import { shortDate } from "@/lib/commercial";
 import { downloadDocumentPdf, pdfAmount, pdfMoney } from "@/lib/document-pdf";
 import type { HistoryEntry } from "@/types/commercial";
 import type {
-  PayableMovementType, PayableStatus, PurchaseOrderDetail, PurchaseOrderStatus, PurchaseOrderTab, SupplierDocType, SupplierInvoiceStatus, SupplierInvoiceTab,
+  PayableMovementType, PayableStatus, PaymentBatchFormat, PaymentBatchStatus, PurchaseOrderDetail, PurchaseOrderStatus, PurchaseOrderTab, SupplierDocType, SupplierInvoiceStatus, SupplierInvoiceTab,
 } from "@/types/purchasing";
 
 export const PURCHASE_ORDER_STATES: [PurchaseOrderStatus, string, Tone][] = [
@@ -64,6 +64,23 @@ export const PAYABLE_STATES: [PayableStatus, string, Tone][] = [
   ["PARTIAL", "Pago parcial", "accent"],
   ["PAID", "Pagada", "success"],
   ["CANCELLED", "Anulada", "muted"],
+];
+
+export const PAYMENT_BATCH_STATES: [PaymentBatchStatus, string, Tone][] = [
+  ["DRAFT", "Borrador", "neutral"],
+  ["SUBMITTED", "Por aprobar", "info"],
+  ["APPROVED", "Aprobado", "success"],
+  ["SENT", "Archivo descargado", "accent"],
+  ["CONFIRMED", "Confirmado y pagado", "success"],
+  ["REJECTED", "Rechazado", "danger"],
+  ["CANCELLED", "Anulado", "muted"],
+];
+
+export const PAYMENT_BATCH_FORMATS: [PaymentBatchFormat, string][] = [
+  ["BCP", "Telecrédito BCP (.txt)"],
+  ["BBVA", "BBVA Net Cash (.txt)"],
+  ["INTERBANK", "Interbank (.txt)"],
+  ["GENERICO", "Genérico / Excel (.csv)"],
 ];
 
 export const PAYABLE_MOVEMENTS: Record<PayableMovementType, string> = {

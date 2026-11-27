@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_SITE_URL: process.env.SITE_URL ?? "http://localhost:3000",
+  },
   // En desarrollo el sistema se abre en app.localhost:3000 (SITE_URL / APP_URL en .env.local).
   allowedDevOrigins: ["app.localhost"],
   // En desarrollo (y en las pruebas E2E de GitHub, con API_PROXY_TARGET) la web llama a la API por su

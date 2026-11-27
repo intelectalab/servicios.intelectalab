@@ -10,6 +10,7 @@ use App\Services\AccessScope;
 use App\Services\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -50,6 +51,93 @@ class FieldController extends Controller
 
         $technicians = Technicians::list($tenantId);
 
+        $hasInventory = DB::table('tenant_modules')
+            ->where('tenant_id', $tenantId)
+            ->whereRaw("upper(module_code) = 'INVENTARIO'")
+            ->where('enabled', true)
+            ->exists();
+
+        $mobileWarehouse = null;
+        $stockItems = [];
+        $orderMaterials = [];
+
+        if ($hasInventory) {
+            $wh = DB::table('inv_warehouses')
+                ->where('tenant_id', $tenantId)
+                ->where('active', true)
+                ->where(function ($q) use ($userId) {
+                    $q->where(function ($w) use ($userId) {
+                        $w->where('kind', 'MOBILE')->where('custodian_id', $userId);
+                    })->orWhere('custodian_id', $userId);
+                })
+                ->orderByRaw("CASE WHEN kind = 'MOBILE' THEN 0 ELSE 1 END")
+                ->first();
+
+            if ($wh) {
+                $mobileWarehouse = [
+                    'id' => $wh->id,
+                    'code' => $wh->code,
+                    'name' => $wh->name,
+                    'kind' => $wh->kind,
+                ];
+
+                $stockItems = DB::table('inv_items as i')
+                    ->leftJoin('inv_stock as s', function ($j) use ($wh) {
+                        $j->on('s.item_id', '=', 'i.id')->where('s.warehouse_id', '=', $wh->id);
+                    })
+                    ->where('i.tenant_id', $tenantId)
+                    ->where('i.active', true)
+                    ->where('i.track_stock', true)
+                    ->orderBy('i.code')
+                    ->limit(200)
+                    ->select([
+                        'i.id',
+                        'i.code',
+                        'i.name',
+                        'i.unit',
+                        'i.barcode',
+                        DB::raw('COALESCE(s.quantity, 0) as quantity'),
+                        DB::raw('COALESCE(s.reserved, 0) as reserved'),
+                        DB::raw('COALESCE(s.avg_cost, i.default_cost, 0) as avg_cost'),
+                    ])
+                    ->get()
+                    ->map(fn ($s) => [
+                        'id' => $s->id,
+                        'code' => $s->code,
+                        'name' => $s->name,
+                        'unit' => $s->unit,
+                        'barcode' => $s->barcode,
+                        'available' => round(max(0, (float) $s->quantity - (float) $s->reserved), 3),
+                        'avg_cost' => round((float) $s->avg_cost, 4),
+                    ])->values()->all();
+            }
+
+            $orderIds = $orders->pluck('id')->all();
+            if (! empty($orderIds)) {
+                $orderMaterials = DB::table('inv_movements as m')
+                    ->join('inv_items as i', 'i.id', '=', 'm.item_id')
+                    ->where('m.tenant_id', $tenantId)
+                    ->whereIn('m.work_order_id', $orderIds)
+                    ->where('m.type', 'CONSUMPTION')
+                    ->orderBy('m.moved_at')
+                    ->select([
+                        'm.id',
+                        'm.work_order_id',
+                        'm.quantity',
+                        'm.unit_cost',
+                        'm.total_cost',
+                        'm.reason',
+                        'i.id as item_id',
+                        'i.code as item_code',
+                        'i.name as item_name',
+                        'i.unit as item_unit',
+                        'm.created_at',
+                    ])
+                    ->get()
+                    ->groupBy('work_order_id');
+            }
+        }
+
         return response()->json([
             'viewer_id' => $me->id,
             'technician' => [
@@ -58,6 +146,8 @@ class FieldController extends Controller
             ],
             // Quien solo alcanza lo propio no elige a nadie más.
             'technicians' => AccessScope::current('work_orders') === 'OWN' ? [] : $technicians,
+            'mobile_warehouse' => $mobileWarehouse,
+            'stock_items' => $stockItems,
             'orders' => $this->suggested($orders)->values()->map(fn (WorkOrder $order) => [
                 'id' => $order->id,
                 'code' => $order->code,
@@ -71,6 +161,18 @@ class FieldController extends Controller
                 'customer' => $this->customerName($order->customer),
                 'blocked_reason' => $order->blocked_reason,
                 'checklist_status' => $order->checklist_status,
+                'materials' => collect($orderMaterials[$order->id] ?? [])->map(fn ($m) => [
+                    'id' => $m->id,
+                    'item_id' => $m->item_id,
+                    'code' => $m->item_code,
+                    'name' => $m->item_name,
+                    'unit' => $m->item_unit,
+                    'quantity' => (float) $m->quantity,
+                    'unit_cost' => (float) $m->unit_cost,
+                    'total_cost' => (float) $m->total_cost,
+                    'reason' => $m->reason,
+                    'created_at' => $m->created_at,
+                ])->values(),
                 'checklist_items' => $order->checklistItems->map(fn (WorkOrderChecklistItem $item) => [
                     'id' => $item->id,
                     'label' => $item->label,

@@ -11,6 +11,8 @@ use App\Modules\Operations\Models\WorkOrder;
 use App\Modules\Operations\Models\WorkOrderChecklistItem;
 use App\Modules\Documents\Support\DocumentStore;
 use App\Modules\Finance\Support\Billing;
+use App\Modules\Inventory\Support\Inventory;
+use App\Modules\Inventory\Support\InventoryPosting;
 use App\Modules\Operations\Support\AgendaClash;
 use App\Modules\Operations\Support\Technicians;
 use App\Modules\Operations\Support\WorkOrders;
@@ -18,6 +20,7 @@ use App\Services\AuditHistory;
 use App\Services\AuditLogger;
 use App\Services\ColumnFilters;
 use App\Services\ListSort;
+use App\Services\LocalTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use App\Services\Notifier;
@@ -463,6 +466,118 @@ class WorkOrderController extends Controller
         });
 
         return response()->json($this->detail($order));
+    }
+
+    /**
+     * Consumo de materiales/repuestos en la orden de trabajo (HU-INV-FIELD / RN-INV-05).
+     * El técnico registra el material usado (desde su almacén móvil o el que indique);
+     * descuenta del almacén y genera el costo directo aprobado en la orden.
+     */
+    public function recordMaterial(string $workOrder, Request $request)
+    {
+        $order = $this->find($workOrder);
+        $this->assertOpen($order, 'registrar materiales');
+
+        $tenantId = (string) $request->attributes->get('tenant_id');
+        $userId = (string) $request->user()->id;
+
+        $hasInventory = DB::table('tenant_modules')
+            ->where('tenant_id', $tenantId)
+            ->whereRaw("upper(module_code) = 'INVENTARIO'")
+            ->where('enabled', true)
+            ->exists();
+
+        if (! $hasInventory) {
+            throw ValidationException::withMessages(['item_id' => ['El módulo de inventario no está habilitado.']]);
+        }
+
+        $data = $request->validate([
+            'item_id' => ['required', 'uuid'],
+            'warehouse_id' => ['nullable', 'uuid'],
+            'quantity' => ['required', 'numeric', 'gt:0', 'max:999999999'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ], [
+            'item_id.required' => 'Elige el artículo.',
+            'quantity.required' => 'Indica la cantidad.',
+            'quantity.gt' => 'La cantidad debe ser mayor que cero.',
+        ]);
+
+        $item = Inventory::item($tenantId, $data['item_id']);
+
+        $warehouseId = $data['warehouse_id'] ?? null;
+        if (! $warehouseId) {
+            $wh = DB::table('inv_warehouses')
+                ->where('tenant_id', $tenantId)
+                ->where('active', true)
+                ->where('custodian_id', $userId)
+                ->orderByRaw("CASE WHEN kind = 'MOBILE' THEN 0 ELSE 1 END")
+                ->first();
+            $warehouseId = $wh?->id;
+        }
+
+        $warehouse = Inventory::warehouse($tenantId, $warehouseId);
+        $qty = Inventory::qty($data['quantity']);
+        $reason = trim((string) ($data['reason'] ?? ''));
+
+        $movement = DB::transaction(function () use ($tenantId, $userId, $order, $item, $warehouse, $qty, $reason) {
+            $movement = Inventory::move($tenantId, $userId, [
+                'item_id' => $item->id,
+                'warehouse_id' => $warehouse->id,
+                'type' => 'CONSUMPTION',
+                'quantity' => $qty,
+                'unit_cost' => 0,
+                'reason' => $reason,
+                'work_order_id' => $order->id,
+            ]);
+
+            DB::table('cost_entries')->insert([
+                'id' => (string) Str::uuid(),
+                'tenant_id' => $tenantId,
+                'branch_id' => $order->branch_id,
+                'project_id' => null,
+                'work_order_id' => $order->id,
+                'category' => 'Materiales',
+                'description' => Str::limit("{$item->code} · {$item->name} ({$movement->number})", 500, ''),
+                'quantity' => (float) $movement->quantity,
+                'unit_cost' => round((float) $movement->unit_cost, 4),
+                'amount' => round((float) $movement->total_cost, 2),
+                'currency' => 'PEN',
+                'incurred_at' => LocalTime::today()->toDateString(),
+                'approved' => true,
+                'status' => 'APPROVED',
+                'approved_by' => $userId,
+                'approved_at' => now(),
+                'created_by' => $userId,
+                'inventory_movement_id' => $movement->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            InventoryPosting::movement($tenantId, $movement, $userId, $order->code);
+
+            AuditLogger::log(
+                tenantId: $tenantId,
+                userId: $userId,
+                action: 'inventory.consumption',
+                entityType: 'WorkOrder',
+                entityId: $order->id,
+                afterData: ['movement' => $movement->number, 'warehouse' => $warehouse->code, 'quantity' => $qty, 'item' => $item->code],
+                metadata: ['note' => "Material {$item->code} · {$qty} {$item->unit} · {$order->code}".($reason ? " · {$reason}" : '')]
+            );
+
+            return $movement;
+        });
+
+        return response()->json([
+            'id' => $movement->id,
+            'number' => $movement->number,
+            'item' => ['id' => $item->id, 'code' => $item->code, 'name' => $item->name, 'unit' => $item->unit],
+            'warehouse' => ['id' => $warehouse->id, 'code' => $warehouse->code, 'name' => $warehouse->name],
+            'quantity' => (float) $qty,
+            'unit_cost' => (float) $movement->unit_cost,
+            'total_cost' => (float) $movement->total_cost,
+            'reason' => $reason,
+        ], 201);
     }
 
     /** Enlace temporal para ver la foto de evidencia de un ítem (última o un documento/versión específico). */
