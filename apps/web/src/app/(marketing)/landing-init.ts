@@ -157,10 +157,28 @@ export function initLanding() {
   }
 
   function closeModals() {
+    const clip: any = document.getElementById("clip-v");
+    if (clip && !clip.paused) clip.pause();
     $$(".overlay").forEach((o: any) => (o.hidden = true));
     document.body.style.overflow = "";
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
+
+  // Tarjetas de videos cortos: cada una abre su video (public/videos/{clave}.mp4) en el mismo modal.
+  document.addEventListener("click", (e: any) => {
+    const card = e.target?.closest?.("[data-clip]");
+    if (!card) return;
+    const key = card.dataset.clip;
+    const v: any = document.getElementById("clip-v");
+    const t: any = document.getElementById("t-clip");
+    if (t) t.textContent = card.querySelector("b")?.textContent || "Video";
+    if (v && v.dataset.key !== key) {
+      v.dataset.key = key;
+      v.poster = "/videos/" + key + ".jpg";
+      v.src = "/videos/" + key + ".mp4";
+    }
+    if (v) setTimeout(() => v.play().catch(() => undefined), 150);
+  }, true);
 
   document.addEventListener("click", (e: any) => {
     const o = e.target?.closest?.("[data-open]");

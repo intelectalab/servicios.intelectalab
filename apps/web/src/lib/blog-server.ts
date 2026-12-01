@@ -39,6 +39,18 @@ export function fetchBlogPost(slug: string): Promise<PublicBlogPost | null> {
   return get<PublicBlogPost>(`/v1/public/blog/posts/${slug}`);
 }
 
+/** Datos públicos de la plataforma para Nosotros y Contacto (los define el superadmin o el .env de la API). */
+export interface PublicContact { whatsapp: string | null; email: string | null; schedule: string | null }
+export interface PublicProvider { name: string; ruc: string; address: string }
+
+export async function fetchPublicContact(): Promise<PublicContact | null> {
+  return (await get<{ contact: PublicContact }>("/v1/public/contact"))?.contact ?? null;
+}
+
+export async function fetchProvider(): Promise<PublicProvider | null> {
+  return (await get<{ provider: PublicProvider }>("/v1/public/complaints/info"))?.provider ?? null;
+}
+
 /** Fecha corta en castellano (Lima): «1 dic. 2026». */
 export function blogDate(iso: string): string {
   return new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Lima" }).format(new Date(iso));

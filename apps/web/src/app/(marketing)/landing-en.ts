@@ -759,4 +759,5 @@ export const EN: Record<string, string> = {
   "Mañana (9:00 a 13:00)": "Morning (9:00 to 13:00)",
   "Tarde (14:00 a 18:00)": "Afternoon (14:00 to 18:00)",
   "Reunión de 30 minutos con un consultor. Horario de Lima (GMT−5).": "30-minute meeting with a consultant. Lima time (GMT−5).",
+  "Grabado en el sistema real, con una empresa de ejemplo.": "Recorded in the real system, with a sample company.",
 };

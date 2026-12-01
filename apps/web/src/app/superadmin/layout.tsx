@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Building2, CreditCard, Eye, Globe, LayoutDashboard, Plus, Receipt, Settings, ShieldCheck, Newspaper, BookOpen, CalendarCheck2 } from "lucide-react";
+import { Building2, CreditCard, Eye, Globe, LayoutDashboard, Plus, Receipt, Settings, ShieldCheck, Newspaper, BookOpen, CalendarCheck2, Quote } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { PROFILE_NAME_EVENT, clearSession } from "@/lib/auth";
 import Header, { type UserProfile } from "@/components/layout/Header";
@@ -21,6 +21,7 @@ const ADMIN_MENU_ITEMS: BuiltMenuItem[] = [
   { href: "/?edit=1#editar", label: "Modificar Landing", icon: Globe, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform", target: "_blank" },
   { href: "/superadmin/demos", label: "Solicitudes de demo", icon: CalendarCheck2, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/reclamaciones", label: "Libro de Reclamaciones", icon: BookOpen, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform" },
+  { href: "/superadmin/casos", label: "Casos", icon: Quote, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/blog", label: "Blog", icon: Newspaper, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/plans", label: "Planes SaaS", icon: CreditCard, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/subscriptions", label: "Suscripciones", icon: Receipt, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform" },

@@ -98,6 +98,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/', [$book, 'store'])->middleware('throttle:5,10,complaints');
         Route::post('/lookup', [$book, 'lookup'])->middleware('throttle:10,10,complaints-lookup');
     });
+    // Casos de clientes publicados en la landing.
+    Route::get('/public/landing-cases', [\App\Modules\Subscription\Http\Controllers\LandingCaseController::class, 'published'])->middleware('throttle:60,1,landing-cases');
     // «Solicitar demo» de la landing, sin sesión.
     Route::post('/public/demo-requests', [\App\Modules\Subscription\Http\Controllers\DemoRequestController::class, 'store'])->middleware('throttle:5,10,demo-requests');
     // Blog de la landing (/blog y cada artículo) y boletín, sin sesión.
@@ -1332,6 +1334,14 @@ Route::prefix('v1')->group(function () {
             Route::get('/{sheet}', [$book, 'show']);
             Route::post('/{sheet}/respond', [$book, 'respond']);
             Route::post('/{sheet}/resend', [$book, 'resend'])->middleware('throttle:10,1,complaints-resend');
+        });
+        // Casos de clientes del bloque «Casos» de la landing.
+        Route::prefix('landing-cases')->group(function () {
+            $cases = \App\Modules\Subscription\Http\Controllers\LandingCaseController::class;
+            Route::get('/', [$cases, 'index']);
+            Route::post('/', [$cases, 'store']);
+            Route::put('/{case}', [$cases, 'update']);
+            Route::delete('/{case}', [$cases, 'destroy']);
         });
         // Solicitudes de demo de la landing: bandeja y seguimiento.
         Route::get('/demo-requests', [\App\Modules\Subscription\Http\Controllers\DemoRequestController::class, 'index']);

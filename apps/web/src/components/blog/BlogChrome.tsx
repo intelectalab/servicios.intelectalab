@@ -2,18 +2,18 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { PublicBlogPost } from "@/types/blog";
 
-/** Cabecera y pie de las páginas del blog, con el estilo de la landing (landing.css). */
-export function BlogChrome({ children }: { children: ReactNode }) {
+/** Cabecera y pie de las páginas públicas (blog, Nosotros, Contacto), con el estilo de la landing (landing.css). */
+export function BlogChrome({ children, section = "Blog" }: { children: ReactNode; section?: string }) {
   return (
     <div className="landing-blog">
       <header className="hdr-wrap" style={{ borderBottom: "1px solid var(--line)", background: "var(--surface)" }}>
         <div className="wrap hdr">
           <Link className="logo" href="/" aria-label="IntelectaERP, volver al inicio">
             <span className="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="square"><path d="M5 4v16M10 9v11M15 6v14" /></svg></span>
-            <span className="logo-txt"><b>Intelecta<span>ERP</span></b><small>Blog</small></span>
+            <span className="logo-txt"><b>Intelecta<span>ERP</span></b><small>{section}</small></span>
           </Link>
           <div className="hdr-r">
-            <Link className="btn btn-ghost btn-sm" href="/blog">Todos los artículos</Link>
+            {section === "Blog" && <Link className="btn btn-ghost btn-sm" href="/blog">Todos los artículos</Link>}
             <Link className="btn btn-orange btn-sm" href="/#solicitar-demo">Solicitar demo</Link>
           </div>
         </div>

@@ -6,6 +6,7 @@ import { TenantRegisterModal } from "@/components/landing/TenantRegisterModal";
 import { DemoVideoPlayer } from "@/components/landing/DemoVideoPlayer";
 import { LandingPricing } from "@/components/landing/LandingPricing";
 import { LandingBlogPosts } from "@/components/landing/LandingBlogPosts";
+import { LandingCases } from "@/components/landing/LandingCases";
 import type { SaasPlan, SelectedPlan, BillingPeriod } from "@/types/saas-plan";
 import { initLanding } from "./landing-init";
 import { applyLandingLang, savedLandingLang, type LandingLang } from "./landing-i18n";
@@ -352,9 +353,9 @@ export default function MarketingPage() {
     </div>
     <DemoVideoPlayer />
     <div className="video-more">
-      <button className="vcard" type="button" data-open="m-video"><span className="vthumb"><span className="ms">play_arrow</span></span><span><b>Tesorería y flujo de caja a 90 días</b><small>2:30 min</small></span></button>
-      <button className="vcard" type="button" data-open="m-video"><span className="vthumb"><span className="ms">play_arrow</span></span><span><b>Inventario: almacén móvil y consumo por orden</b><small>3:10 min</small></span></button>
-      <button className="vcard" type="button" data-open="m-video"><span className="vthumb"><span className="ms">play_arrow</span></span><span><b>Pagos masivos a proveedores</b><small>2:05 min</small></span></button>
+      <button className="vcard" type="button" data-open="m-clip" data-clip="tesoreria"><span className="vthumb" style={{ backgroundImage: "url(/videos/tesoreria.jpg)", backgroundSize: "cover", backgroundPosition: "center" }}><span className="ms">play_arrow</span></span><span><b>Tesorería y flujo de caja a 90 días</b><small>1:24 min</small></span></button>
+      <button className="vcard" type="button" data-open="m-clip" data-clip="inventario"><span className="vthumb" style={{ backgroundImage: "url(/videos/inventario.jpg)", backgroundSize: "cover", backgroundPosition: "center" }}><span className="ms">play_arrow</span></span><span><b>Inventario: almacén móvil y consumo por orden</b><small>1:43 min</small></span></button>
+      <button className="vcard" type="button" data-open="m-clip" data-clip="pagos-masivos"><span className="vthumb" style={{ backgroundImage: "url(/videos/pagos-masivos.jpg)", backgroundSize: "cover", backgroundPosition: "center" }}><span className="ms">play_arrow</span></span><span><b>Pagos masivos a proveedores</b><small>2:21 min</small></span></button>
     </div>
   </div>
 </section>
@@ -551,25 +552,8 @@ export default function MarketingPage() {
         <span className="eyebrow">Casos</span>
         <h2>Empresas de servicios que ordenaron su operación</h2>
       </div>
-      <span className="sample"><span className="ms" style={{ fontSize: '16px' }}>info</span>Contenido de ejemplo · reemplazar con casos reales</span>
     </div>
-    <div className="testis">
-      <article className="testi big">
-        <div className="testi-metric"><div><b>48→26</b><small>días de cobro</small></div><div><b>5 min</b><small>del parte a la pre-factura</small></div></div>
-        <blockquote>“Cada acta firmada en campo genera la pre-factura en minutos. Antes la conciliación de horas nos tomaba casi dos semanas después del cierre.”</blockquote>
-        <div className="testi-a"><span className="avatar">GG</span><div><b>Gerente general</b><small>Integrador de TI · Lima</small></div></div>
-      </article>
-      <article className="testi">
-        <div className="testi-metric"><div><b>1 día</b><small>cierre mensual</small></div></div>
-        <blockquote>“Cada factura, cobro y compra llega sola a nuestra contabilidad. Ya no digitamos dos veces y el cierre sale en un día.”</blockquote>
-        <div className="testi-a"><span className="avatar">CP</span><div><b>Contadora principal</b><small>Ingeniería · Arequipa</small></div></div>
-      </article>
-      <article className="testi">
-        <div className="testi-metric"><div><b>98%</b><small>SLA cumplido</small></div></div>
-        <blockquote>“Controlamos repuestos por cuadrilla y prometemos tiempos que sí cumplimos. Los clientes renuevan porque ven el SLA medido.”</blockquote>
-        <div className="testi-a"><span className="avatar">DO</span><div><b>Director de operaciones</b><small>Mantenimiento · Trujillo</small></div></div>
-      </article>
-    </div>
+    <LandingCases />
   </div>
 </section>
 
@@ -690,9 +674,9 @@ export default function MarketingPage() {
           <a href="#" aria-label="X"><svg viewBox="0 0 24 24"><path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.3L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8zm-1.1 16.2h1.7L7.4 4.7H5.6z"/></svg></a>
         </div>
       </div>
-      <div><h4>Producto</h4><ul><li><a href="#modulos">Módulos</a></li><li><a href="#precios">Precios</a></li><li><a href="#demo">Videos</a></li><li><a href="#implementacion">Implementación</a></li><li><a href="#">Documentación API</a></li><li><a href="#">Novedades</a></li></ul></div>
-      <div><h4>Empresa</h4><ul><li><a href="#">Nosotros</a></li><li><Link href="/blog">Blog</Link></li><li><a href="#casos">Casos</a></li><li><a href="#">Partners</a></li><li><a href="#">Contacto comercial</a></li></ul></div>
-      <div><h4>Soporte</h4><ul><li><a href="#">Centro de ayuda</a></li><li><a href="#faq">Preguntas frecuentes</a></li><li><a href="#">Estado del servicio</a></li><li><button type="button" data-chat>Chat en línea</button></li></ul></div>
+      <div><h4>Producto</h4><ul><li><a href="#modulos">Módulos</a></li><li><a href="#precios">Precios</a></li><li><a href="#demo">Videos</a></li><li><a href="#implementacion">Implementación</a></li></ul></div>
+      <div><h4>Empresa</h4><ul><li><Link href="/nosotros">Nosotros</Link></li><li><Link href="/blog">Blog</Link></li><li><a href="#casos">Casos</a></li><li><Link href="/contacto">Contacto comercial</Link></li></ul></div>
+      <div><h4>Soporte</h4><ul><li><a href="#faq">Preguntas frecuentes</a></li><li><button type="button" data-chat>Chat en línea</button></li></ul></div>
       <div><h4>Legal</h4><ul><li><button type="button" data-legal="terminos">Términos y condiciones</button></li><li><button type="button" data-legal="privacidad">Política de privacidad</button></li><li><button type="button" data-legal="cookies">Política de cookies</button></li><li><button type="button" data-legal="sla">Nivel de servicio</button></li></ul>
         <div style={{ marginTop: '18px' }}><button className="lr-badge" type="button" data-open="m-lr"><span className="ms">menu_book</span><span><b>Libro de Reclamaciones</b><small>Ley N° 29571 · Indecopi</small></span></button></div>
       </div>
@@ -811,6 +795,17 @@ export default function MarketingPage() {
     <div className="modal-h"><div><h3 id="t-video">Video demostración del flujo completo</h3><p>Recorrido guiado de 4 estaciones: de la orden al cobro conciliado con SUNAT.</p></div><button className="x" type="button" data-close aria-label="Cerrar"><span className="ms">close</span></button></div>
     <div className="modal-b" style={{ padding: '16px' }}>
       <DemoVideoPlayer isModal />
+    </div>
+    <div className="modal-f"><button className="btn btn-secondary" type="button" data-close>Cerrar</button><button className="btn btn-orange" type="button" data-swap="m-demo">Solicitar demo guiada con un especialista</button></div>
+  </div>
+</div>
+
+{/* ================= MODAL · VIDEOS CORTOS (tarjetas bajo el video principal) ================= */}
+<div className="overlay" id="m-clip" hidden>
+  <div className="modal" style={{ maxWidth: '980px', width: '95vw' }} role="dialog" aria-modal="true" aria-labelledby="t-clip">
+    <div className="modal-h"><div><h3 id="t-clip">Video</h3><p>Grabado en el sistema real, con una empresa de ejemplo.</p></div><button className="x" type="button" data-close aria-label="Cerrar"><span className="ms">close</span></button></div>
+    <div className="modal-b" style={{ padding: '16px' }}>
+      <video id="clip-v" controls playsInline preload="none" style={{ width: '100%', aspectRatio: '16 / 9', background: '#0b1f33', borderRadius: '8px', display: 'block' }}></video>
     </div>
     <div className="modal-f"><button className="btn btn-secondary" type="button" data-close>Cerrar</button><button className="btn btn-orange" type="button" data-swap="m-demo">Solicitar demo guiada con un especialista</button></div>
   </div>

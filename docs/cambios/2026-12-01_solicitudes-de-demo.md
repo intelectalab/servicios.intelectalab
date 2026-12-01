@@ -96,7 +96,16 @@ La usuaria eligió:
   - lo que se envía a la API.
 - **Lo que no se probó:** la consola contra la API real en el navegador; la API real la cubre su prueba.
 
-## 4. Pendiente
+## 4. Despliegue (2026-12-01)
 
-- **Desplegar:** migración `2026_12_01_000400`.
+- **Lo que se subió:** GitHub y el servidor quedan en `f5aa0ac`. `deploy.sh` respaldó antes de actualizar (`/root/backups/erp/20261201_095248_antes_deploy_5678ea5`; registro en `/root/backups/deploy_20261201_demos.log`), corrió la migración `2026_12_01_000400` y recompiló la web.
+- **Lo que se comprobó después:**
+  - la landing tiene el formulario nuevo y ya no los modales de plan y cita;
+  - un envío vacío responde con los mensajes en castellano y no guarda nada;
+  - la bandeja de la API responde 401 sin sesión, y la pantalla de la consola pide sesión;
+  - sin errores en el log de la API;
+  - de los procesos pm2, solo se reinició el del ERP.
+
+## 5. Pendiente
+
 - **En la base local quedó la solicitud de prueba de «Rosa Prueba»** (no se borra por diseño; se puede descartar desde la consola).
