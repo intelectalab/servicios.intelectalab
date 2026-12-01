@@ -889,8 +889,8 @@ export default function MarketingPage() {
     <form id="f-lr">
       <div className="modal-b" data-form>
         <div className="lr-meta">
-          <div><small>Proveedor</small><b>GRUPO DE SOLUCIONES CREATIVAS</b></div>
-          <div><small>RUC</small><b>20607431117</b></div>
+          <div><small>Proveedor</small><b id="lr-prov">GRUPO DE SOLUCIONES CREATIVAS</b></div>
+          <div><small>RUC</small><b id="lr-ruc">20607431117</b></div>
           <div><small>Hoja N° · Fecha</small><b id="lr-num">—</b></div>
         </div>
         <fieldset>
@@ -924,9 +924,20 @@ export default function MarketingPage() {
           <div className="fg"><label htmlFor="l10">Pedido del consumidor *</label><textarea id="l10" required style={{ height: '68px' }}></textarea></div>
         </fieldset>
         <div className="note">La respuesta se enviará al correo indicado en un plazo no mayor de 15 días hábiles. Presentar este reclamo no impide acudir a otras vías de solución ni es requisito previo para denunciar ante el Indecopi.</div>
-        <label className="check"><input type="checkbox" required /> <span>Declaro que los datos consignados son verdaderos y acepto su tratamiento para atender esta hoja, según la <a href="#" data-legal="privacidad">política de privacidad</a>.</span></label>
+        <input type="text" name="website" id="lr-hp" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hp" />
+        <p className="lr-err" id="lr-err" role="alert" hidden></p>
+        <label className="check"><input type="checkbox" id="lr-ok" required /> <span>Declaro que los datos consignados son verdaderos y acepto su tratamiento para atender esta hoja, según la <a href="#" data-legal="privacidad">política de privacidad</a>.</span></label>
       </div>
-      <div className="done" data-done hidden><span className="ms">task_alt</span><h4>Hoja de reclamación registrada</h4><code id="lr-code">—</code><p>Enviaremos una copia de esta hoja a su correo. Conserve el código para el seguimiento.</p></div>
+      <div className="done" data-done hidden><span className="ms">task_alt</span><h4>Hoja de reclamación registrada</h4><code id="lr-code">—</code><p id="lr-copy">Conserve el código para el seguimiento.</p><button className="btn btn-secondary" type="button" data-lr-pdf><span className="ms">download</span>Descargar constancia (PDF)</button></div>
+      <div className="modal-b" data-lookup hidden>
+        <p>Consulte el estado y la respuesta de una hoja registrada con su código y su número de documento.</p>
+        <div className="fr">
+          <div className="fg"><label htmlFor="lr-q-code">Código de la hoja</label><input id="lr-q-code" placeholder="LR-2026-000001" /></div>
+          <div className="fg"><label htmlFor="lr-q-doc">N° de documento</label><input id="lr-q-doc" placeholder="DNI / CE / RUC" /></div>
+        </div>
+        <p className="lr-err" id="lr-q-err" role="alert" hidden></p>
+        <div id="lr-q-result" hidden></div>
+      </div>
       <div className="modal-f" data-foot><button className="btn btn-secondary" type="button" data-close>Cancelar</button><button className="btn btn-orange" type="submit">Registrar hoja de reclamación</button></div>
     </form>
   </div>

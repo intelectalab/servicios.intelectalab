@@ -685,6 +685,12 @@ legend i{font-style:normal;width:22px;height:22px;border-radius:4px;background:v
 .check{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5}
 .check input{margin-top:3px;accent-color:var(--blue)}
 .check a{color:var(--blue-ink)}
+.lr-err{color:#b42318;font-size:13px;margin:6px 0 0}
+#m-lr .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+#m-lr .done .btn{margin-top:12px}
+#lr-q-result{margin-top:12px;border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.5}
+#lr-q-result b{display:block}
+#lr-q-result .resp{white-space:pre-wrap;margin-top:8px;background:var(--sand);border-radius:6px;padding:8px 10px}
 .note{font-size:13px;line-height:1.55;border-left:3px solid var(--acc);background:var(--blue-50);padding:11px 13px;border-radius:0 4px 4px 0;color:var(--ink-2)}
 .done{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:30px 10px}
 .done .ms{font-size:42px;color:var(--ok)}

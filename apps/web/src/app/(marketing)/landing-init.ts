@@ -102,7 +102,11 @@ export function initLanding() {
   const demoFoot =
     '<button class="btn btn-secondary" type="button" data-close>Cancelar</button><button class="btn btn-orange" type="submit">Solicitar demo</button>';
   const lrFoot =
-    '<button class="btn btn-secondary" type="button" data-close>Cancelar</button><button class="btn btn-orange" type="submit">Registrar hoja de reclamación</button>';
+    '<button class="btn btn-ghost" type="button" data-lr-lookup style="margin-right:auto">Consultar una hoja</button><button class="btn btn-secondary" type="button" data-close>Cancelar</button><button class="btn btn-orange" type="submit">Registrar hoja de reclamación</button>';
+  const lrLookupFoot =
+    '<button class="btn btn-ghost" type="button" data-lr-back style="margin-right:auto">Registrar una hoja</button><button class="btn btn-secondary" type="button" data-close>Cerrar</button><button class="btn btn-orange" type="button" data-lr-query>Consultar</button>';
+  // Hoja registrada o consultada: para la constancia en PDF.
+  let lrSheet: any = null;
   function resetForm(f: any, foot: string) {
     f.reset();
     f.querySelector("[data-form]").hidden = false;
@@ -115,7 +119,6 @@ export function initLanding() {
     f.querySelector("[data-foot]").innerHTML =
       '<button class="btn btn-orange" type="button" data-close>Cerrar</button>';
   }
-  let lrCode = "";
 
   function openModal(id: string) {
     const m = document.getElementById(id);
@@ -128,11 +131,16 @@ export function initLanding() {
     if (id === "m-lr") {
       const f = $("#f-lr");
       if (f && f.querySelector("[data-form]").hidden) resetForm(f, lrFoot);
-      const d = new Date(),
-        n = String(Math.floor(Math.random() * 9000) + 1000);
-      lrCode = "LR-" + d.getFullYear() + "-" + n;
+      // El número lo asigna el sistema al registrar (correlativo); aquí solo la fecha.
       const numEl = $("#lr-num");
-      if (numEl) numEl.textContent = n + " · " + d.toLocaleDateString("es-PE");
+      if (numEl) numEl.textContent = "Se asigna al registrar · " + new Date().toLocaleDateString("es-PE");
+      const lookup: any = f && f.querySelector("[data-lookup]");
+      if (lookup && !lookup.hidden) { lookup.hidden = true; f.querySelector("[data-form]").hidden = false; f.querySelector("[data-foot]").innerHTML = lrFoot; }
+      apiFetch("/v1/public/complaints/info").then((info: any) => {
+        const prov: any = $("#lr-prov"); const ruc: any = $("#lr-ruc");
+        if (prov && info?.provider?.name) prov.textContent = info.provider.name;
+        if (ruc && info?.provider?.ruc) ruc.textContent = info.provider.ruc;
+      }).catch(() => undefined);
     }
     lastFocus = document.activeElement;
     m.hidden = false;
@@ -201,14 +209,89 @@ export function initLanding() {
       finish(e.target);
     });
 
-  const fLr = $("#f-lr");
-  if (fLr)
-    fLr.addEventListener("submit", (e: any) => {
+  // Libro de Reclamaciones: la hoja se registra en el sistema con su número correlativo (Ley 29571).
+  const fLr: any = $("#f-lr");
+  const val = (id: string) => ((document.getElementById(id) as any)?.value || "").trim();
+  if (fLr) {
+    fLr.addEventListener("submit", async (e: any) => {
       e.preventDefault();
-      const codeEl = $("#lr-code");
-      if (codeEl) codeEl.textContent = lrCode;
-      finish(e.target);
+      const err: any = $("#lr-err");
+      if (err) err.hidden = true;
+      if (!fLr.reportValidity()) return;
+      const submit: any = fLr.querySelector("[data-foot] button[type=submit]");
+      if (submit) submit.disabled = true;
+      const kind: any = fLr.querySelector('input[name="tipo"]:checked');
+      try {
+        const sheet: any = await apiFetch("/v1/public/complaints", {
+          method: "POST",
+          body: JSON.stringify({
+            consumer_name: val("l1"), consumer_document: val("l2"), consumer_email: val("l3"), consumer_phone: val("l4"),
+            consumer_address: val("l5"), guardian: val("l5b"), item_type: val("l6"), amount: val("l7").replace(",", ".") || null,
+            item_description: val("l8"), kind: kind && kind.value === "Queja" ? "QUEJA" : "RECLAMO", detail: val("l9"), request: val("l10"),
+            declared: Boolean((document.getElementById("lr-ok") as any)?.checked), website: val("lr-hp"),
+          }),
+        });
+        lrSheet = sheet;
+        const codeEl = $("#lr-code");
+        if (codeEl) codeEl.textContent = sheet.code;
+        const copy: any = $("#lr-copy");
+        if (copy) {
+          const due = new Date(sheet.due_date + "T12:00:00-05:00").toLocaleDateString("es-PE");
+          copy.textContent = (sheet.copy_sent ? "Enviamos una copia a " + sheet.consumer.email + ". " : "Descargue la constancia: es su copia de la hoja. ")
+            + "Le responderemos a más tardar el " + due + ". Conserve el código para el seguimiento.";
+        }
+        finish(fLr);
+      } catch (ex: any) {
+        if (err) {
+          err.textContent = ex?.errors ? (Object.values(ex.errors)[0] as any)?.[0] : "No se pudo registrar la hoja. Inténtelo de nuevo en unos minutos.";
+          err.hidden = false;
+        }
+        if (submit) submit.disabled = false;
+      }
     });
+    fLr.addEventListener("click", async (e: any) => {
+      if (e.target.closest("[data-lr-pdf]") && lrSheet) {
+        const { downloadComplaintPdf } = await import("@/lib/complaint-pdf");
+        await downloadComplaintPdf(lrSheet);
+      }
+      if (e.target.closest("[data-lr-lookup]")) {
+        fLr.querySelector("[data-form]").hidden = true;
+        fLr.querySelector("[data-done]").hidden = true;
+        fLr.querySelector("[data-lookup]").hidden = false;
+        fLr.querySelector("[data-foot]").innerHTML = lrLookupFoot;
+        (document.getElementById("lr-q-code") as any)?.focus();
+      }
+      if (e.target.closest("[data-lr-back]")) {
+        fLr.querySelector("[data-lookup]").hidden = true;
+        fLr.querySelector("[data-form]").hidden = false;
+        fLr.querySelector("[data-foot]").innerHTML = lrFoot;
+      }
+      if (e.target.closest("[data-lr-query]")) {
+        const qErr: any = $("#lr-q-err"); const out: any = $("#lr-q-result");
+        if (qErr) qErr.hidden = true;
+        if (out) out.hidden = true;
+        try {
+          const sheet: any = await apiFetch("/v1/public/complaints/lookup", { method: "POST", body: JSON.stringify({ code: val("lr-q-code"), document: val("lr-q-doc") }) });
+          lrSheet = sheet;
+          if (out) {
+            out.innerHTML = "";
+            const head = document.createElement("b");
+            head.textContent = sheet.code + " · " + sheet.kind_label + " · " + (sheet.status === "ANSWERED" ? "Respondida" : "Pendiente de respuesta");
+            const meta = document.createElement("span");
+            meta.textContent = "Registrada el " + new Date(sheet.created_at).toLocaleDateString("es-PE") + (sheet.status === "ANSWERED" ? "" : " · se responde a más tardar el " + new Date(sheet.due_date + "T12:00:00-05:00").toLocaleDateString("es-PE"));
+            out.append(head, meta);
+            if (sheet.response) { const r = document.createElement("div"); r.className = "resp"; r.textContent = sheet.response; out.append(r); }
+            const pdf = document.createElement("button"); pdf.type = "button"; pdf.className = "btn btn-secondary btn-sm"; pdf.style.marginTop = "10px";
+            pdf.setAttribute("data-lr-pdf", ""); pdf.textContent = "Descargar constancia (PDF)";
+            out.append(pdf);
+            out.hidden = false;
+          }
+        } catch (ex: any) {
+          if (qErr) { qErr.textContent = ex?.status === 404 ? "No encontramos una hoja con ese código y documento." : (ex?.errors ? (Object.values(ex.errors)[0] as any)?.[0] : "No se pudo consultar. Inténtelo de nuevo."); qErr.hidden = false; }
+        }
+      }
+    });
+  }
 
   // Boletín: guarda el correo con su aceptación (Ley 29733); la respuesta no revela si ya estaba.
   const fNews: any = $("#f-news");

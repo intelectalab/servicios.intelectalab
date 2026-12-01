@@ -37,6 +37,8 @@ export const PLATFORM_ACTIONS: Record<string, string> = {
   "platform.blog.unpublish": "Artículo del blog despublicado",
   "platform.blog.delete": "Artículo del blog borrado",
   "platform.blog.image": "Imagen del blog subida",
+  "platform.complaint.respond": "Hoja de reclamación respondida",
+  "platform.complaint.resend": "Hoja de reclamación reenviada por correo",
   "platform.super_admin_invited": "Super Administrador invitado",
   "platform.super_admin_reinvited": "Invitación de Super Administrador reenviada",
   "platform.super_admin_revoked": "Acceso de Super Administrador quitado",

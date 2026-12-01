@@ -91,6 +91,13 @@ Route::prefix('v1')->group(function () {
     // Orden y bloques visibles de la landing (los define el superadmin).
     Route::get('/public/landing-blocks', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\LandingBlocksController::class, 'show'])->middleware('throttle:60,1,landing-blocks');
     Route::get('/public/contact', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\LandingBlocksController::class, 'contact'])->middleware('throttle:60,1,landing-contact');
+    // Libro de Reclamaciones (Ley 29571): registrar y consultar la hoja, sin sesión.
+    Route::prefix('public/complaints')->group(function () {
+        $book = \App\Modules\Subscription\Http\Controllers\ComplaintsBookController::class;
+        Route::get('/info', [$book, 'info'])->middleware('throttle:60,1,complaints-info');
+        Route::post('/', [$book, 'store'])->middleware('throttle:5,10,complaints');
+        Route::post('/lookup', [$book, 'lookup'])->middleware('throttle:10,10,complaints-lookup');
+    });
     // Blog de la landing (/blog y cada artículo) y boletín, sin sesión.
     Route::prefix('public/blog')->group(function () {
         $blog = \App\Modules\Subscription\Http\Controllers\BlogPublicController::class;
@@ -1316,6 +1323,14 @@ Route::prefix('v1')->group(function () {
         Route::get('/settings', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformSettingsController::class, 'show']);
         Route::put('/settings', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformSettingsController::class, 'update']);
         Route::put('/landing-blocks', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\LandingBlocksController::class, 'update']);
+        // Libro de Reclamaciones: bandeja y respuesta.
+        Route::prefix('complaints')->group(function () {
+            $book = \App\Modules\Subscription\Http\Controllers\ComplaintsBookController::class;
+            Route::get('/', [$book, 'index']);
+            Route::get('/{sheet}', [$book, 'show']);
+            Route::post('/{sheet}/respond', [$book, 'respond']);
+            Route::post('/{sheet}/resend', [$book, 'resend'])->middleware('throttle:10,1,complaints-resend');
+        });
         // Blog de la landing y suscriptores del boletín.
         Route::prefix('blog')->group(function () {
             $blog = \App\Modules\Subscription\Http\Controllers\SuperAdmin\BlogController::class;
