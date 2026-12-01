@@ -27,11 +27,11 @@ class PaymentBatchTest extends TestCase
             'party_id' => $partyId,
             'legal_name' => $name,
             'tax_identifier' => (string) random_int(20100000000, 20999999999),
-            'metadata' => json_encode(['bank_name' => $bank, 'bank_account' => $account, 'bank_cci' => $cci]),
         ]);
         $id = (string) Str::uuid();
         DB::table('suppliers')->insert([
             'id' => $id, 'tenant_id' => $this->tenantId, 'party_id' => $partyId,
+            'bank_name' => $bank, 'bank_account' => preg_replace('/[^0-9-]/', '', $account), 'bank_cci' => $cci,
             'status' => 'ACTIVE', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
@@ -46,7 +46,7 @@ class PaymentBatchTest extends TestCase
         return $id;
     }
 
-    private function createApprovedPayable(string $supplierId, float $amount, string $currency = 'PEN'): array
+    private function createApprovedPayable(string $supplierId, float $amount, string $currency = 'PEN', float $detraction = 0): array
     {
         $costCenterId = $this->makeCostCenter('CC-'.random_int(100, 999));
         $invoiceId = (string) Str::uuid();
@@ -68,7 +68,7 @@ class PaymentBatchTest extends TestCase
         DB::table('payables')->insert([
             'id' => $payableId, 'tenant_id' => $this->tenantId, 'supplier_invoice_id' => $invoiceId,
             'supplier_id' => $supplierId, 'currency' => $currency, 'due_date' => now()->addDays(15)->toDateString(),
-            'original_amount' => $amount, 'balance_amount' => $amount, 'detraction_amount' => 0,
+            'original_amount' => $amount, 'balance_amount' => $amount, 'detraction_amount' => $detraction,
             'status' => 'OPEN', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
@@ -212,5 +212,99 @@ class PaymentBatchTest extends TestCase
         $movement = DB::table('bank_movements')->where('ref_id', $batch['id'])->first();
         $this->assertNotNull($movement);
         $this->assertEquals(-3000.0, (float) $movement->amount);
+    }
+
+    public function test_batch_pays_the_net_with_the_supplier_document_and_guards_its_data(): void
+    {
+        $tenantId = $this->makeTenant(self::MODULES);
+        $creator = $this->makeUser('Asistente Pagos', ['payment_batches.view', 'payment_batches.create', 'payables.view']);
+        $approver = $this->makeUser('Gerente Finanzas', ['payment_batches.view', 'payment_batches.approve', 'payment_batches.confirm', 'payables.view']);
+
+        $supp = $this->makeSupplierWithBank('Seguridad Integral SAC');
+        $ruc = DB::table('organizations')->where('party_id', DB::table('suppliers')->where('id', $supp)->value('party_id'))->value('tax_identifier');
+        // Factura de S/ 1,180 con detracción de S/ 118 sin depositar: al proveedor se le transfieren S/ 1,062.
+        $p = $this->createApprovedPayable($supp, 1180.0, 'PEN', 118.0);
+        $bankAcc = $this->createBankAccount(1000.0);
+
+        $this->as($creator);
+        $batch = $this->postJson('/api/v1/payment-batches', [
+            'payable_ids' => [$p['payable_id']], 'financial_account_id' => $bankAcc, 'file_format' => 'BCP',
+        ])->assertCreated()->json();
+        $this->assertEquals(1062.0, (float) $batch['total_amount']);
+        $this->assertEquals(1062.0, (float) $batch['items'][0]['amount']);
+        $this->assertSame($ruc, $batch['items'][0]['beneficiary_document']);
+
+        // Un proveedor sin cuenta bancaria no entra al lote (ni con su cuenta de detracciones ni con una inventada).
+        $noBank = $this->makeSupplierWithBank('Sin Cuenta EIRL');
+        DB::table('suppliers')->where('id', $noBank)->update(['bank_name' => null, 'bank_account' => null, 'bank_cci' => null, 'detraction_account' => '00-000-123456']);
+        $q = $this->createApprovedPayable($noBank, 500.0);
+        $this->postJson('/api/v1/payment-batches', ['payable_ids' => [$q['payable_id']], 'financial_account_id' => $bankAcc, 'file_format' => 'BCP'])
+            ->assertStatus(422)->assertJsonValidationErrors('payable_ids')
+            ->assertJsonFragment(['Sin cuenta bancaria registrada (Sin Cuenta EIRL): regístrala en la ficha del proveedor (Clientes y actores), quita esas cuentas del lote o págalas desde Cuentas por pagar.']);
+
+        $this->postJson("/api/v1/payment-batches/{$batch['id']}/submit")->assertOk();
+        $this->as($approver);
+        $this->postJson("/api/v1/payment-batches/{$batch['id']}/approve")->assertOk();
+
+        // El archivo del banco lleva el RUC real, no ceros.
+        $file = $this->get("/api/v1/payment-batches/{$batch['id']}/file")->assertOk()->getContent();
+        $this->assertStringContainsString('6'.$ruc, $file);
+        $this->assertStringNotContainsString('00000000000000000000', $file);
+
+        // Sin saldo suficiente en la cuenta (S/ 1,000 para S/ 1,062) no se confirma.
+        $this->postJson("/api/v1/payment-batches/{$batch['id']}/confirm")->assertStatus(422)->assertJsonValidationErrors('account');
+        DB::table('bank_movements')->insert([
+            'id' => (string) Str::uuid(), 'tenant_id' => $tenantId, 'account_id' => $bankAcc, 'movement_date' => now()->toDateString(),
+            'description' => 'Depósito', 'amount' => 500, 'ref_type' => 'OPENING', 'created_at' => now(),
+        ]);
+        $this->postJson("/api/v1/payment-batches/{$batch['id']}/confirm")->assertOk()->assertJsonPath('status', 'CONFIRMED');
+
+        // Queda pendiente solo la detracción, como en el pago manual.
+        $payable = DB::table('payables')->where('id', $p['payable_id'])->first();
+        $this->assertEquals(118.0, (float) $payable->balance_amount);
+        $this->assertEquals(-1062.0, (float) DB::table('bank_movements')->where('ref_id', $batch['id'])->value('amount'));
+
+        // Aislamiento por empresa en la base: no se escribe un lote a nombre de otra empresa.
+        $this->assertDatabaseRejects(fn () => DB::table('payment_batches')->where('id', $batch['id'])->update(['tenant_id' => (string) Str::uuid()]));
+    }
+
+    public function test_the_supplier_bank_account_is_registered_in_its_card_and_used_by_the_batch(): void
+    {
+        $this->makeTenant([...self::MODULES, 'CLIENTES']);
+        $user = $this->makeUser('Tesorero', ['payment_batches.view', 'payment_batches.create', 'payables.view', 'core.view', 'core.manage']);
+        $this->as($user);
+
+        $supp = $this->makeSupplierWithBank('Transportes Sur SAC');
+        DB::table('suppliers')->where('id', $supp)->update(['bank_name' => null, 'bank_account' => null, 'bank_cci' => null]);
+        $partyId = DB::table('suppliers')->where('id', $supp)->value('party_id');
+        $p = $this->createApprovedPayable($supp, 800.0);
+        $bankAcc = $this->createBankAccount(5000.0);
+        $create = fn () => $this->postJson('/api/v1/payment-batches', ['payable_ids' => [$p['payable_id']], 'financial_account_id' => $bankAcc, 'file_format' => 'BCP']);
+        $create()->assertStatus(422);
+
+        // Validaciones de la ficha: CCI de 20 dígitos y banco obligatorio con cuenta.
+        $this->putJson("/api/v1/parties/{$partyId}/supplier", ['detraction_account' => null, 'bank_name' => 'BCP', 'bank_cci' => '123'])
+            ->assertStatus(422)->assertJsonValidationErrors('bank_cci');
+        $this->putJson("/api/v1/parties/{$partyId}/supplier", ['detraction_account' => null, 'bank_name' => null, 'bank_account' => '191-12345678-0-12'])
+            ->assertStatus(422)->assertJsonValidationErrors('bank_name');
+
+        $this->putJson("/api/v1/parties/{$partyId}/supplier", [
+            'detraction_account' => '00-123-456789', 'bank_name' => 'Interbank', 'bank_account' => '200-3001234567', 'bank_cci' => '00320000300123456789',
+        ])->assertOk()->assertJsonPath('supplier.bank_cci', '00320000300123456789');
+        $this->assertSame(1, DB::table('audit_logs')->where('action', 'party.supplier.update')->where('entity_id', $partyId)->count());
+
+        // Una pantalla que solo envía la cuenta de detracciones no borra la bancaria.
+        $this->putJson("/api/v1/parties/{$partyId}/supplier", ['detraction_account' => '00-123-456789'])->assertOk()->assertJsonPath('supplier.bank_name', 'Interbank');
+
+        $batch = $create()->assertCreated()->json();
+        $this->assertSame(['Interbank', '200-3001234567', '00320000300123456789'], [$batch['items'][0]['beneficiary_bank'], $batch['items'][0]['beneficiary_account'], $batch['items'][0]['beneficiary_cci']]);
+    }
+
+    public function test_batches_need_the_purchasing_module(): void
+    {
+        $this->makeTenant(['FINANZAS', 'CONTABILIDAD']);
+        $this->as($this->makeUser('Tesorero', ['payment_batches.view', 'payment_batches.create']));
+
+        $this->getJson('/api/v1/payment-batches')->assertForbidden()->assertJsonPath('code', 'MODULE_DISABLED');
     }
 }

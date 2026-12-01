@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   description: "IntelectaERP",
   icons: {
-    icon: "/favicon.jpg",
+    icon: "/brand/intelectaerp-icono.png",
   },
 };
 

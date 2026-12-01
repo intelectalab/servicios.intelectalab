@@ -21,6 +21,23 @@ use Illuminate\Validation\ValidationException;
 
 class PaymentBatchController extends Controller
 {
+    private const DOC_RATE = '(SELECT si.exchange_rate FROM supplier_invoices si WHERE si.id = payables.supplier_invoice_id)';
+
+    /**
+     * Lo que se transfiere al proveedor: el saldo menos la detracción aún no depositada (en la moneda
+     * del comprobante). La detracción no va al proveedor: se deposita en su cuenta del Banco de la
+     * Nación desde Cuentas por pagar, como en el pago manual.
+     */
+    private static function netToSupplier(Payable $payable): float
+    {
+        $balance = round((float) $payable->balance_amount, 2);
+        $pendingPen = $payable->detraction_deposited ? 0.0 : round((float) $payable->detraction_amount, 2);
+        $rate = $payable->currency === 'USD' ? (float) $payable->doc_rate : 1.0;
+        $pendingDoc = $pendingPen > 0 && $rate > 0 ? min($balance, round($pendingPen / $rate, 2)) : 0.0;
+
+        return round($balance - $pendingDoc, 2);
+    }
+
     public function index(Request $request)
     {
         $tenantId = $request->attributes->get('tenant_id');
@@ -86,8 +103,9 @@ class PaymentBatchController extends Controller
                 throw ValidationException::withMessages(['financial_account_id' => ['La cuenta bancaria seleccionada no es válida.']]);
             }
 
-            $payables = Payable::query()->where('tenant_id', $tenantId)
-                ->whereIn('id', $data['payable_ids'])
+            $payables = Payable::query()->where('payables.tenant_id', $tenantId)
+                ->whereIn('payables.id', $data['payable_ids'])
+                ->select('payables.*')->selectRaw(self::DOC_RATE.' AS doc_rate')
                 ->lockForUpdate()->get();
 
             if ($payables->count() !== count($data['payable_ids'])) {
@@ -115,6 +133,36 @@ class PaymentBatchController extends Controller
                 throw ValidationException::withMessages(['payable_ids' => ['Una o más cuentas ya están incluidas en otro lote de pago activo.']]);
             }
 
+            // Cada línea: el neto para el proveedor y su cuenta. Nunca la cuenta de detracciones ni una
+            // cuenta inventada: el banco transferiría a otra cuenta o rechazaría el archivo.
+            $lines = [];
+            $missing = [];
+            foreach ($payables as $payable) {
+                $net = self::netToSupplier($payable);
+                if ($net < 0.01) {
+                    throw ValidationException::withMessages(['payable_ids' => ['De alguna cuenta solo queda por depositar la detracción: págala desde Cuentas por pagar.']]);
+                }
+                $supplier = Purchasing::supplier($tenantId, $payable->supplier_id);
+                $identity = Purchasing::identity($supplier);
+                // La cuenta que se registra en la ficha del proveedor (Clientes y actores → rol Proveedor).
+                $bankAccount = trim((string) ($supplier?->bank_account ?? ''));
+                $bankCci = trim((string) ($supplier?->bank_cci ?? ''));
+                if ($bankAccount === '' && $bankCci === '') {
+                    $missing[] = $identity['name'] !== '' ? $identity['name'] : 'Proveedor sin nombre';
+
+                    continue;
+                }
+                $lines[] = [
+                    'payable' => $payable, 'net' => $net, 'name' => $identity['name'] !== '' ? $identity['name'] : 'Proveedor',
+                    'document' => $identity['tax_id'], 'bank' => trim((string) ($supplier?->bank_name ?? '')) ?: $data['file_format'],
+                    'account' => $bankAccount !== '' ? $bankAccount : null, 'cci' => $bankCci !== '' ? $bankCci : null,
+                ];
+            }
+            if ($missing) {
+                $names = implode(', ', array_unique($missing));
+                throw ValidationException::withMessages(['payable_ids' => ["Sin cuenta bancaria registrada ({$names}): regístrala en la ficha del proveedor (Clientes y actores), quita esas cuentas del lote o págalas desde Cuentas por pagar."]]);
+            }
+
             $batchNumber = SequentialNumberGenerator::next($tenantId, 'payment_batches', 'number', 'LP');
 
             $batch = PaymentBatch::create([
@@ -124,45 +172,26 @@ class PaymentBatchController extends Controller
                 'currency' => $account->currency,
                 'payment_date' => $paymentDate,
                 'file_format' => $data['file_format'],
-                'item_count' => $payables->count(),
-                'total_amount' => $payables->sum('balance_amount'),
+                'item_count' => count($lines),
+                'total_amount' => round(array_sum(array_column($lines, 'net')), 2),
                 'status' => 'DRAFT',
                 'note' => $data['note'] ?? null,
                 'created_by' => $userId,
                 'updated_by' => $userId,
             ]);
 
-            foreach ($payables as $payable) {
-                $supplier = Purchasing::supplier($tenantId, $payable->supplier_id);
-                $supplierIdent = Purchasing::identity($supplier);
-
-                // Obtener datos bancarios del proveedor si existen en metadata o fallback
-                $meta = [];
-                if ($supplier?->party?->party_type === 'PERSON') {
-                    $meta = $supplier->party->person->metadata ?? [];
-                } elseif ($supplier?->party?->organization) {
-                    $meta = $supplier->party->organization->metadata ?? [];
-                }
-
-                $bankName = $meta['bank_name'] ?? $data['file_format'];
-                $bankAccount = $meta['bank_account'] ?? ($supplier->detraction_account ?? null);
-                $bankCci = $meta['bank_cci'] ?? null;
-
-                if (! $bankAccount && ! $bankCci) {
-                    // Si no tiene cuenta registrada, asignamos cuenta por defecto para que el usuario pueda editarla en el lote
-                    $bankAccount = '00000000000000000000';
-                }
-
+            foreach ($lines as $line) {
                 PaymentBatchItem::create([
                     'tenant_id' => $tenantId,
                     'batch_id' => $batch->id,
-                    'payable_id' => $payable->id,
-                    'supplier_id' => $payable->supplier_id,
-                    'amount' => $payable->balance_amount,
-                    'beneficiary_name' => $supplierIdent['name'] ?? 'Proveedor',
-                    'beneficiary_bank' => $bankName,
-                    'beneficiary_account' => $bankAccount,
-                    'beneficiary_cci' => $bankCci,
+                    'payable_id' => $line['payable']->id,
+                    'supplier_id' => $line['payable']->supplier_id,
+                    'amount' => $line['net'],
+                    'beneficiary_name' => $line['name'],
+                    'beneficiary_document' => $line['document'],
+                    'beneficiary_bank' => $line['bank'],
+                    'beneficiary_account' => $line['account'],
+                    'beneficiary_cci' => $line['cci'],
                     'status' => 'INCLUDED',
                 ]);
             }
@@ -327,17 +356,25 @@ class PaymentBatchController extends Controller
                 throw ValidationException::withMessages(['items' => ['El lote no contiene cuentas pendientes de pago.']]);
             }
 
+            // Como en el pago manual: no sale más de lo que la cuenta tiene en libros.
+            $available = Treasury::balance($account->id);
+            if ($available < round((float) $items->sum('amount'), 2) - 0.001) {
+                $shown = number_format($available, 2);
+                throw ValidationException::withMessages(['account' => ["Saldo insuficiente en {$account->name}: disponible {$shown}."]]);
+            }
+
             $totalNet = 0.0;
             $paidDate = $batch->payment_date ? $batch->payment_date->toDateString() : LocalTime::today()->toDateString();
 
             foreach ($items as $item) {
-                $payable = Payable::ignoringAccessScope()->where('tenant_id', $tenantId)->where('id', $item->payable_id)->lockForUpdate()->first();
-                if (! $payable || ! in_array($payable->status, Payable::OPEN, true)) {
-                    continue;
-                }
+                $payable = Payable::ignoringAccessScope()->where('payables.tenant_id', $tenantId)->where('payables.id', $item->payable_id)
+                    ->select('payables.*')->selectRaw(self::DOC_RATE.' AS doc_rate')->lockForUpdate()->first();
+                // Pagada por otro lado mientras el lote esperaba: no se paga dos veces y el detalle lo dice.
+                $amountToPay = $payable && in_array($payable->status, Payable::OPEN, true)
+                    ? min(self::netToSupplier($payable), round((float) $item->amount, 2)) : 0.0;
+                if ($amountToPay < 0.01) {
+                    $item->update(['status' => 'REJECTED', 'rejection_reason' => 'La cuenta por pagar ya no tenía saldo al confirmar el lote.']);
 
-                $amountToPay = min((float) $payable->balance_amount, (float) $item->amount);
-                if ($amountToPay <= 0) {
                     continue;
                 }
 
@@ -394,7 +431,7 @@ class PaymentBatchController extends Controller
                     metadata: ['amount' => $amountToPay, 'note' => "Lote {$batch->number} · {$payment->payment_number}"],
                 );
 
-                $totalNet += $amountToPay;
+                $totalNet = round($totalNet + $amountToPay, 2);
             }
 
             if ($totalNet >= 0.01) {

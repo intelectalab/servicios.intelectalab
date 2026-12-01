@@ -157,6 +157,9 @@ export async function applyOp(op: FieldOp): Promise<void> {
     await send(op);
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 409) throw error;
+    // El mismo cambio todavía se está procesando (otro envío con la misma clave): no es un rechazo,
+    // se queda en la cola como si no hubiera señal y el próximo envío recibe su respuesta guardada.
+    if ((error.body as { code?: string } | undefined)?.code === "IN_PROGRESS") throw new Error("IN_PROGRESS");
     await apiFetch(`/v1/work-orders/${op.workOrderId}`);
     await send(op);
   }

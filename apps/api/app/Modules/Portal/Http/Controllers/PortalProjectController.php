@@ -4,6 +4,7 @@ namespace App\Modules\Portal\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Documents\Models\Document;
+use App\Modules\Documents\Models\DocumentVersion;
 use App\Modules\Documents\Support\DocumentStore;
 use App\Modules\Operations\Http\Controllers\ProjectController;
 use App\Modules\Operations\Models\Project;
@@ -12,6 +13,7 @@ use App\Services\AuditLogger;
 use App\Services\LocalTime;
 use App\Services\Notifier;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -38,6 +40,34 @@ class PortalProjectController extends Controller
         return response()->json($this->detail($this->find($project, $request)));
     }
 
+    /**
+     * Guarda la foto del cliente como documento del proyecto (con antivirus y su huella), para que
+     * el equipo la vea en sus Documentos. Antes solo se anotaba que se había adjuntado.
+     */
+    private function storeEvidence(Project $project, object $milestone, string $dataUrl, Request $request): DocumentVersion
+    {
+        [$head, $body] = explode(',', $dataUrl, 2);
+        $extension = str_contains($head, 'png') ? 'png' : (str_contains($head, 'webp') ? 'webp' : 'jpg');
+        $bytes = base64_decode($body, true);
+        if ($bytes === false || @getimagesizefromstring($bytes) === false) {
+            throw ValidationException::withMessages(['evidence_image' => ['La foto no se pudo leer: adjunta una imagen JPG o PNG.']]);
+        }
+        $path = tempnam(sys_get_temp_dir(), 'hito');
+        file_put_contents($path, $bytes);
+        try {
+            $name = 'evidencia-hito-'.LocalTime::today()->format('Ymd').'.'.$extension;
+            $version = DocumentStore::store($project->tenant_id, $request->user()->id, new UploadedFile($path, $name, null, null, true), [
+                'title' => Str::limit("Evidencia del cliente · {$milestone->name}", 250, ''),
+                'category' => 'Evidencia', 'visibility' => 'INTERNAL',
+            ]);
+        } finally {
+            @unlink($path);
+        }
+        DocumentStore::link($version->document, 'Project', $project->id);
+
+        return $version;
+    }
+
     /** Aprobar u observar (con motivo) un hito que espera al cliente. */
     public function decide(string $milestone, Request $request)
     {
@@ -45,8 +75,9 @@ class PortalProjectController extends Controller
         $data = $request->validate([
             'decision' => ['required', 'in:APPROVED,REJECTED'],
             'note' => ['nullable', 'string', 'max:2000'],
-            'evidence_image' => ['nullable', 'string'],
-        ]);
+            // Foto tomada en el celular: imagen JPEG/PNG/WebP en data URL, ya reducida por el portal (≈ 4 MB como tope).
+            'evidence_image' => ['nullable', 'string', 'max:5600000', 'regex:/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/'],
+        ], ['evidence_image.max' => 'La foto es demasiado grande.', 'evidence_image.regex' => 'La foto no se pudo leer: adjunta una imagen JPG o PNG.']);
         $note = trim((string) ($data['note'] ?? '')) ?: null;
         $evidenceImage = ! empty($data['evidence_image']) && is_string($data['evidence_image']) ? $data['evidence_image'] : null;
         if ($data['decision'] === 'REJECTED' && ! $note && ! $evidenceImage) {
@@ -57,7 +88,14 @@ class PortalProjectController extends Controller
         $approved = $data['decision'] === 'APPROVED';
         $finalNote = $note;
         if ($evidenceImage) {
-            $finalNote = ($note ? "{$note} " : '').'[Foto de evidencia adjuntada desde app móvil]';
+            // Antes de guardar la foto: el hito tiene que ser de un proyecto que el cliente ve y esperar su decisión.
+            $pending = DB::table('project_milestones')->where('id', $milestone)->first();
+            $owner = $pending ? $this->find($pending->project_id, $request) : abort(404);
+            if ($pending->status !== 'AWAITING_CLIENT') {
+                throw ValidationException::withMessages(['status' => ['Este hito ya no espera tu decisión.']]);
+            }
+            $photo = $this->storeEvidence($owner, $pending, $evidenceImage, $request);
+            $finalNote = trim(($note ? "{$note} " : '')."[Foto de evidencia: {$photo->document->title}]");
         }
 
         // Se bloquea el hito: dos decisiones a la vez no pasan las dos.

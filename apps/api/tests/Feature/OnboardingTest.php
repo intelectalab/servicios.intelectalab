@@ -147,23 +147,33 @@ class OnboardingTest extends TestCase
             $this->assertEquals($expected['price'], (float) $price->amount);
         }
 
-        // Si se vuelven a aplicar servicios con el mismo código, el sistema genera sufijo único y no falla
-        $duplicateRes = $this->postJson('/api/v1/onboarding/templates/apply', [
-            'industry' => 'mantenimiento',
-            'services' => [
-                [
-                    'code' => 'MAN-PREV',
-                    'name' => 'Mantenimiento Preventivo Adicional',
-                    'category' => 'Mantenimiento y Soporte',
-                    'unit' => 'mes',
-                    'billing_mode' => 'RECURRING',
-                    'frequency' => 'MONTHLY',
-                    'price' => 500.00,
-                ],
-            ],
-        ])->assertCreated()->json();
+        // Aplicar la plantilla otra vez (recargar el asistente, reintento) no duplica el catálogo.
+        $again = $this->postJson('/api/v1/onboarding/templates/apply', $payload)->assertCreated()->json();
+        $this->assertSame(0, $again['imported_count']);
+        $this->assertCount(3, $again['skipped']);
+        $this->assertSame(3, Service::where('tenant_id', $tenantId)->count());
 
-        $this->assertSame(1, $duplicateRes['imported_count']);
-        $this->assertSame('MAN-PREV-2', $duplicateRes['services'][0]['code']);
+        // Solo frecuencias que la base acepta: una anual mal escrita es un 422, no un error del servidor.
+        $this->postJson('/api/v1/onboarding/templates/apply', [
+            'industry' => 'mantenimiento',
+            'services' => [[
+                'code' => 'MAN-ANUAL', 'name' => 'Revisión anual', 'category' => 'Mantenimiento y Soporte',
+                'unit' => 'año', 'billing_mode' => 'RECURRING', 'frequency' => 'ANNUAL', 'price' => 900,
+            ]],
+        ])->assertStatus(422)->assertJsonValidationErrors('services.0.frequency');
+        $this->postJson('/api/v1/onboarding/templates/apply', [
+            'industry' => 'mantenimiento',
+            'services' => [[
+                'code' => 'MAN-ANUAL', 'name' => 'Revisión anual', 'category' => 'Mantenimiento y Soporte',
+                'unit' => 'año', 'billing_mode' => 'RECURRING', 'frequency' => 'YEARLY', 'price' => 900,
+            ]],
+        ])->assertCreated()->assertJsonPath('imported_count', 1);
+
+        // El avance del asistente solo toca su propia clave: lo demás de la configuración se conserva.
+        DB::table('tenants')->where('id', $tenantId)->update(['configuration' => DB::raw("COALESCE(configuration, '{}'::jsonb) || '{\"otra\": 1}'::jsonb")]);
+        $this->putJson('/api/v1/onboarding/progress', ['current_step' => 5])->assertOk();
+        $configuration = json_decode(DB::table('tenants')->where('id', $tenantId)->value('configuration'), true);
+        $this->assertSame(1, $configuration['otra']);
+        $this->assertSame(5, $configuration['onboarding']['current_step']);
     }
 }

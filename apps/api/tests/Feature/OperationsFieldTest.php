@@ -294,7 +294,24 @@ class OperationsFieldTest extends TestCase
         $this->assertEquals('REP-001', $orderInRoute['materials'][0]['code']);
         $this->assertEquals(2, $orderInRoute['materials'][0]['quantity']);
 
-        // Validar intento de consumir más de lo que queda (3 disponibles, intenta 10)
+        // Reenviado desde la cola sin señal con la misma clave, días después (la idempotencia por
+        // cabecera ya venció): devuelve el mismo consumo y no descuenta otra vez.
+        $key = (string) Str::uuid();
+        $first = $this->postJson("/api/v1/work-orders/{$order['id']}/materials", ['item_id' => $itemId, 'warehouse_id' => $warehouseId, 'quantity' => 1], ['Idempotency-Key' => $key])->assertStatus(201);
+        DB::table('idempotency_keys')->where('tenant_id', $tenantId)->delete();
+        $replay = $this->postJson("/api/v1/work-orders/{$order['id']}/materials", ['item_id' => $itemId, 'warehouse_id' => $warehouseId, 'quantity' => 1], ['Idempotency-Key' => $key])->assertOk();
+        $this->assertSame($first->json('id'), $replay->json('id'));
+        $this->assertEquals(2, (float) DB::table('inv_stock')->where('item_id', $itemId)->where('warehouse_id', $warehouseId)->value('quantity'));
+
+        // Gestionar la OT no basta para sacar material: hace falta registrar en inventario.
+        $coordinator = $this->makeUser('Coordinador', ['work_orders.view', 'work_orders.manage']);
+        $this->as($coordinator);
+        $this->postJson("/api/v1/work-orders/{$order['id']}/materials", ['item_id' => $itemId, 'warehouse_id' => $warehouseId, 'quantity' => 1])->assertForbidden();
+        // Y sin ver inventario, la ruta no muestra stock ni costos.
+        $this->assertSame([], $this->getJson("/api/v1/field/route?user={$tito->id}")->assertOk()->json('stock_items'));
+        $this->as($tito);
+
+        // Validar intento de consumir más de lo que queda (2 disponibles, intenta 10)
         $this->postJson("/api/v1/work-orders/{$order['id']}/materials", [
             'item_id' => $itemId,
             'warehouse_id' => $warehouseId,

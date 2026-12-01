@@ -11,8 +11,8 @@ export const metadata: Metadata = {
     title: "Portal Clientes",
   },
   icons: {
-    icon: "/icons/app-192.png",
-    apple: "/icons/app-192.png",
+    icon: "/brand/intelectaerp-app-192.png",
+    apple: "/brand/intelectaerp-app-192.png",
   },
 };
 

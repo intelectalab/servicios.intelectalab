@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -32,6 +32,15 @@ type PortalContextValue = {
 };
 
 const PortalContext = createContext<PortalContextValue | null>(null);
+
+function subscribeOnline(onChange: () => void) {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
+}
 
 /** La cuenta del portal, sus secciones y los avisos (toasts) del portal. */
 export function usePortal() {
@@ -98,26 +107,13 @@ export default function PortalShell({ children }: { children: ReactNode }) {
   const [reloadKey, setReloadKey] = useState(0);
   const [password, setPassword] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const [isOffline, setIsOffline] = useState(false);
+  // Con señal o sin ella, leído del navegador (en el servidor, con señal).
+  const isOffline = useSyncExternalStore(subscribeOnline, () => !navigator.onLine, () => false);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+    if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => undefined);
     }
-
-    const onOnline = () => setIsOffline(false);
-    const onOffline = () => setIsOffline(true);
-
-    if (typeof window !== "undefined") {
-      setIsOffline(!window.navigator.onLine);
-      window.addEventListener("online", onOnline);
-      window.addEventListener("offline", onOffline);
-    }
-
-    return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
-    };
   }, []);
 
   useEffect(() => {
@@ -303,7 +299,7 @@ export default function PortalShell({ children }: { children: ReactNode }) {
           {isOffline && (
             <div className="mb-4 flex items-center gap-2 rounded-xl bg-[var(--p-warning-soft)] p-3 text-[12.5px] font-medium text-[color:var(--p-warning-text)] shadow-sm">
               <WifiOff size={16} />
-              <span>Sin conexión a internet. Mostrando información guardada localmente en tu celular.</span>
+              <span>Sin conexión a internet. Los datos se actualizarán cuando vuelva la señal.</span>
             </div>
           )}
           {me.enabled ? children : (

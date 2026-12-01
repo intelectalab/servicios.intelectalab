@@ -15,11 +15,10 @@ const PROFILE_HREF = "/superadmin/profile";
 // La consola de plataforma usa la misma barra lateral y cabecera que el ERP.
 // Aquí no hay módulos por plan ni permisos por rol (el acceso lo decide
 // is_super_admin), así que "module" y "requiredPermission" son solo de relleno.
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ?? "http://localhost:3000";
 
 const ADMIN_MENU_ITEMS: BuiltMenuItem[] = [
   { href: "/superadmin/dashboard", label: "Dashboard", icon: LayoutDashboard, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform" },
-  { href: `${siteUrl}/?edit=1#editar`, label: "Modificar Landing", icon: Globe, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform", target: "_blank" },
+  { href: "/?edit=1#editar", label: "Modificar Landing", icon: Globe, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform", target: "_blank" },
   { href: "/superadmin/plans", label: "Planes SaaS", icon: CreditCard, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/subscriptions", label: "Suscripciones", icon: Receipt, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/tenants", label: "Tenants / Empresas", icon: Building2, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform" },

@@ -315,8 +315,11 @@ Revisados el 2026-11-02 contra el prototipo, el código y la base. Del menú del
 - **Contabilidad:** libros electrónicos (PLE); reglas automáticas editables por empresa; planilla (cuentas 62); validar con un contador las cuentas del cierre (5911/5921). En Tenant A, los cobros PAG-2026-0001…0004 (anteriores a Bancos y caja) no tienen cuenta.
 - **Tarifarios, cobranza y SLA:** perfiles y recargos de tarifario; SLA de órdenes de trabajo (RN-OPS-15); WhatsApp de cobranza (sin proveedor); nota de crédito por penalidad de SLA.
 - **Activos fijos:** seguros, revaluación y deterioro, depreciación tributaria aparte, código de barras; decidir con contabilidad cómo se factura la venta de un activo (hoy la baja deja 1653/7561 y la factura de Facturación usaría 7041).
-- **Inventario:** materiales sin señal desde la app del técnico (HU-INV-FIELD); reservas de stock; agregar a una toma un artículo que no estaba en el sistema; confirmar D-47 (costeo).
-- **Gestión de servicios:** proyecto en la ficha y el listado de Órdenes de compra; portal del especialista externo (D-29); push «hito por aprobar» con el portal instalable.
+- **Inventario:** reservas de stock; agregar a una toma un artículo que no estaba en el sistema; confirmar D-47 (costeo).
+- **Gestión de servicios:** proyecto en la ficha y el listado de Órdenes de compra; portal del especialista externo (D-29).
+- **Portal instalable (HU-POR-PWA):** avisos al celular (Web Push) por OT lista, comprobante emitido e hito por aprobar; consultar sin señal el detalle de servicios y OT (hoy sin señal solo abre las páginas ya visitadas, sin datos).
+- **Proveedores peruanos preconfigurados (HU-INT-PERU):** plantillas de conexión para Nubefact, Resend/SMTP, Niubiz, Izipay, Yape, Firma Perú y DocuSign, con modo de prueba. Sin empezar.
+- **Compras / lotes de pago:** validar con cada banco el formato de los archivos (BCP, BBVA); editar un lote en borrador.
 - **Operaciones:** App del técnico: borrar lo guardado al cerrar sesión, registrar dónde estaba el técnico; Agenda: rejilla por horas y arrastrar para reprogramar.
 - **CRM:** pantalla para editar etapas y fuentes; asignar una actividad a otra persona; clientes como miembros de campaña; envío real de las comunicaciones de campaña.
 - **Soporte:** reclamos de garantía desde el portal.

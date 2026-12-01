@@ -1,6 +1,14 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/ban-ts-comment -- script de la landing portado tal cual (sin tipos); se revisa en el navegador. */
 // @ts-nocheck
+import { apiFetch } from "@/lib/api";
+
 export function initLanding() {
   if (typeof window === "undefined") return;
+  // Una sola vez por página: en desarrollo React monta dos veces y cada clic se registraba doble
+  // (el chat se abría y se cerraba en el mismo clic).
+  const marker = document.getElementById("blocks") || document.body;
+  if (marker.dataset.landingInit === "1") return;
+  marker.dataset.landingInit = "1";
 
   const $ = (s: string, r: any = document) => r.querySelector(s);
   const $$ = (s: string, r: any = document) => [...r.querySelectorAll(s)];
@@ -274,7 +282,8 @@ export function initLanding() {
     if (fabLr) fabLr.hidden = o;
     fab.setAttribute("aria-expanded", String(o));
     const fabIc = $("#fab-ic");
-    if (fabIc) fabIc.textContent = o ? "close" : "chat";
+    if (fabIc) fabIc.textContent = o ? "close" : "forum";
+    fab.classList.toggle("open", o);
     if (o) {
       const chatIn = $("#chat-input");
       if (chatIn) chatIn.focus();
@@ -308,14 +317,53 @@ export function initLanding() {
     body.scrollTop = body.scrollHeight;
   }
 
+  // Canales reales de la plataforma (consola → Configuración). El chat no promete respuestas que no
+  // llegan a nadie: lo que no responde al instante sigue por WhatsApp, con la consulta ya escrita.
+  let contact: { whatsapp: string | null; email: string | null; schedule: string | null } | null = null;
+  let lastQuestion = "";
+
+  function waLink(text: string) {
+    if (!contact || !contact.whatsapp) return null;
+    const msg = text ? "Hola, vengo de la web de IntelectaERP. " + text : "Hola, vengo de la web de IntelectaERP y quiero más información.";
+    return "https://wa.me/" + contact.whatsapp + "?text=" + encodeURIComponent(msg);
+  }
+
+  function refreshWhatsApp() {
+    const a: any = $("#chat-wa");
+    if (!a) return;
+    const href = waLink(lastQuestion);
+    a.hidden = !href;
+    if (href) a.href = href;
+  }
+
+  apiFetch("/v1/public/contact")
+    .then((data: any) => {
+      contact = data && data.contact ? data.contact : null;
+      refreshWhatsApp();
+      const alt: any = $("#chat-alt");
+      if (alt && contact && (contact.email || contact.schedule)) {
+        const mail: any = $("#chat-mail");
+        const hours: any = $("#chat-hours");
+        if (mail) mail.textContent = contact.email || "";
+        if (hours) hours.textContent = contact.schedule || "";
+        alt.hidden = false;
+      }
+    })
+    .catch(() => undefined);
+
   function answer(t: string) {
     const l = t.toLowerCase();
     const k = Object.keys(replies).find((key) => l.includes(key));
+    lastQuestion = t;
+    refreshWhatsApp();
     setTimeout(() => {
+      const href = waLink(t);
       add(
         k
           ? replies[k]
-          : "Gracias. Un consultor le responderá en breve por este medio.",
+          : href
+            ? "Para que le responda una persona del equipo, continúe por WhatsApp con el botón de abajo: su consulta ya va escrita."
+            : "Para que le responda una persona del equipo, escríbanos al correo de abajo o pida una demo.",
         "bot"
       );
       if (k === "demo" && body) {
@@ -611,19 +659,35 @@ export function initLanding() {
   );
 
   /* ===== EDITOR DE BLOQUES (SUPERADMIN & MODO EDICIÓN) ===== */
+  // El orden y los bloques ocultos los define el superadmin y se guardan en la plataforma: todos los
+  // visitantes ven lo mismo. Antes quedaban en el localStorage de quien editaba.
   const host = $("#blocks");
-  const KEY = "ie-blocks-v1";
   const DEFAULT = $$("#blocks > [data-block]").map((b: any) => b.dataset.block);
+  let blockState = { order: DEFAULT.slice(), hidden: [] };
+  let canSave = false;
+  let saveTimer: any = null;
 
-  function readBlockState() {
-    try {
-      const j = JSON.parse(store.get(KEY) || "null");
-      if (j && Array.isArray(j.order)) return j;
-    } catch (e) {}
-    return { order: DEFAULT.slice(), hidden: [] };
+  function setSaveStatus(text: string) {
+    const el: any = $("#b-status");
+    if (el) el.textContent = text;
   }
 
-  let blockState = readBlockState();
+  function scheduleSave() {
+    if (!canSave) return;
+    clearTimeout(saveTimer);
+    setSaveStatus("Guardando…");
+    saveTimer = setTimeout(async () => {
+      try {
+        await apiFetch("/v1/superadmin/landing-blocks", {
+          method: "PUT",
+          body: JSON.stringify({ order: blockState.order, hidden: blockState.hidden }),
+        });
+        setSaveStatus("Guardado: todos los visitantes ven este orden.");
+      } catch (e) {
+        setSaveStatus("No se pudo guardar. Revisa tu sesión de superadmin e inténtalo de nuevo.");
+      }
+    }, 600);
+  }
 
   function applyBlocks() {
     if (!host) return;
@@ -639,7 +703,6 @@ export function initLanding() {
         el.hidden = blockState.hidden.includes(k);
       }
     });
-    store.set(KEY, JSON.stringify(blockState));
     renderBlockList();
   }
 
@@ -660,6 +723,7 @@ export function initLanding() {
       blockState.order[i],
     ];
     applyBlocks();
+    scheduleSave();
     flashBlock(k);
     const btn: any = $(
       '#blist [data-k="' + k + '"] [data-mv="' + dir + '"]'
@@ -708,6 +772,7 @@ export function initLanding() {
           ? blockState.hidden.filter((x: string) => x !== k)
           : blockState.hidden.concat(k);
         applyBlocks();
+        scheduleSave();
         flashBlock(k);
       });
 
@@ -750,6 +815,7 @@ export function initLanding() {
         const moved = dragKey;
         dragKey = null;
         applyBlocks();
+        scheduleSave();
         flashBlock(moved);
       });
 
@@ -785,6 +851,7 @@ export function initLanding() {
     bReset.addEventListener("click", () => {
       blockState = { order: DEFAULT.slice(), hidden: [] };
       applyBlocks();
+      scheduleSave();
     });
   }
 
@@ -804,8 +871,8 @@ export function initLanding() {
     window.location.hash.includes("editar") ||
     window.location.search.includes("edit=1");
 
-  // Check if session token exists or user role is superadmin
-  let isSuperadmin = isEditMode;
+  // Solo con sesión de superadmin (cookie de la consola o usuario guardado): ?edit=1 por sí solo no abre el editor.
+  let isSuperadmin = false;
   try {
     const isPlatformCookie = document.cookie
       .split("; ")
@@ -833,6 +900,25 @@ export function initLanding() {
       setDrawer(true);
     }
   }
+  canSave = isSuperadmin;
+  if (drawer && isSuperadmin && !$("#b-status")) {
+    const status = document.createElement("p");
+    status.id = "b-status";
+    status.setAttribute("role", "status");
+    status.style.cssText = "margin:8px 0 0;font-size:12.5px;opacity:.8";
+    status.textContent = "Los cambios se guardan solos y los ven todos los visitantes.";
+    ($("#blist")?.parentElement || drawer).appendChild(status);
+  }
 
   applyBlocks();
+  // Lo que definió el superadmin (sin configuración, el orden de siempre).
+  apiFetch("/v1/public/landing-blocks")
+    .then((data) => {
+      const saved = data && data.blocks;
+      if (saved && Array.isArray(saved.order)) {
+        blockState = { order: saved.order.slice(), hidden: Array.isArray(saved.hidden) ? saved.hidden.slice() : [] };
+        applyBlocks();
+      }
+    })
+    .catch(() => undefined);
 }

@@ -255,7 +255,7 @@ export function PlatformDashboardView() {
         actions={
           <div className="flex items-center gap-2">
             <a
-              href={`${process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "http://localhost:3000"}/?edit=1#editar`}
+              href="/?edit=1#editar"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] text-xs font-semibold hover:bg-[var(--app-surface-muted)] transition"

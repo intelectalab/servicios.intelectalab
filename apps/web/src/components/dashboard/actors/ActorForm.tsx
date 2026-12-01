@@ -10,6 +10,9 @@ import type { CustomFieldDefinition } from "@/types/custom-field";
 import type { PaginatedResponse } from "@/types/customer";
 import { PhoneField } from "./ActorModals";
 
+/** Bancos habituales en Perú para la cuenta del proveedor (el archivo del lote usa el nombre). */
+const SUPPLIER_BANKS = ["BCP", "BBVA", "Interbank", "Scotiabank", "BanBif", "Banco Pichincha", "Banco de la Nación", "Mibanco", "Banco GNB", "Caja Arequipa", "Caja Huancayo", "Caja Piura", "Otro"];
+
 const ROLES: ActorRole[] = ["CUSTOMER", "SUPPLIER", "CONTACT", "EMPLOYEE"];
 const CHECK = "h-[17px] w-[17px] accent-[#1B8FC9]";
 
@@ -80,6 +83,12 @@ export function ActorForm({
   }));
   // Dato del rol Proveedor: su cuenta de detracciones en el Banco de la Nación.
   const [bnAccount, setBnAccount] = useState(actor?.supplier?.detraction_account ?? "");
+  // Y su cuenta bancaria, adonde se le transfiere al pagarle (lotes de pago).
+  const [bank, setBank] = useState(() => ({
+    name: actor?.supplier?.bank_name ?? "",
+    account: actor?.supplier?.bank_account ?? "",
+    cci: actor?.supplier?.bank_cci ?? "",
+  }));
   // Un teléfono guardado sin prefijo se edita "sin formato", tal como está.
   const [unformatted, setUnformatted] = useState(Boolean(actor?.phone && !actor.phone_country_code));
 
@@ -130,6 +139,13 @@ export function ActorForm({
     if (!roles.length) found.roles = "Selecciona al menos un rol.";
     if (isCustomer && terms.limit !== "" && !(Number(terms.limit) >= 0)) found.credit_limit = "El límite no puede ser negativo.";
     if (isSupplier && bnAccount.trim() && !/^\d{2}-\d{3}-\d{6}$/.test(bnAccount.trim())) found.detraction_account = "La cuenta de detracciones tiene el formato 00-000-000000.";
+    if (isSupplier) {
+      const account = bank.account.trim();
+      const cci = bank.cci.replace(/\s/g, "");
+      if (account && !/^[0-9][0-9-]{5,28}[0-9]$/.test(account)) found.bank_account = "Solo números y guiones (de 7 a 30 caracteres).";
+      if (cci && !/^\d{20}$/.test(cci)) found.bank_cci = "El CCI tiene 20 dígitos.";
+      if ((account || cci) && !bank.name) found.bank_name = "Elige el banco.";
+    }
     return found;
   }
 
@@ -158,8 +174,17 @@ export function ActorForm({
 
   /** Guarda la cuenta de detracciones en el proveedor de la identidad, si cambió. */
   async function saveSupplier(partyId: string, supplierId: string | null) {
-    if (!isSupplier || !supplierId || bnAccount.trim() === (actor?.supplier?.detraction_account ?? "")) return;
-    await apiFetch(`/v1/parties/${partyId}/supplier`, { method: "PUT", body: JSON.stringify({ detraction_account: bnAccount.trim() || null }) });
+    if (!isSupplier || !supplierId) return;
+    const next = {
+      detraction_account: bnAccount.trim() || null,
+      bank_name: bank.name || null,
+      bank_account: bank.account.trim() || null,
+      bank_cci: bank.cci.replace(/\s/g, "") || null,
+    };
+    const current = actor?.supplier;
+    if (current && next.detraction_account === (current.detraction_account ?? null) && next.bank_name === (current.bank_name ?? null)
+      && next.bank_account === (current.bank_account ?? null) && next.bank_cci === (current.bank_cci ?? null)) return;
+    await apiFetch(`/v1/parties/${partyId}/supplier`, { method: "PUT", body: JSON.stringify(next) });
   }
 
   async function submit(event: FormEvent) {
@@ -362,6 +387,21 @@ export function ActorForm({
             <FormGrid>
               <Field label="Cuenta de detracciones (Banco de la Nación)" error={errors.detraction_account} hint={isSupplier ? "Adonde se deposita la detracción al pagarle. Formato 00-000-000000." : "Se guarda con el rol Proveedor"}>
                 <input className={INPUT} value={isSupplier ? bnAccount : ""} onChange={(event) => setBnAccount(event.target.value)} placeholder="00-000-000000" maxLength={13} disabled={!isSupplier} />
+              </Field>
+              <Field label="Banco" error={errors.bank_name} hint={isSupplier ? "Adonde se le transfiere al pagarle por lote." : "Se guarda con el rol Proveedor"}>
+                <PickSelect
+                  className={INPUT}
+                  value={isSupplier ? bank.name : ""}
+                  onChange={(value) => setBank((current) => ({ ...current, name: value }))}
+                  options={[["", "Sin cuenta bancaria"], ...SUPPLIER_BANKS.map((name): [string, string] => [name, name])]}
+                  disabled={!isSupplier}
+                />
+              </Field>
+              <Field label="Número de cuenta" error={errors.bank_account} hint="En el mismo banco que la cuenta de cargo se paga a esta cuenta.">
+                <input className={INPUT} value={isSupplier ? bank.account : ""} onChange={(event) => setBank((current) => ({ ...current, account: event.target.value }))} placeholder="191-12345678-0-12" maxLength={30} disabled={!isSupplier} />
+              </Field>
+              <Field label="CCI (cuenta interbancaria)" error={errors.bank_cci} hint="20 dígitos. Para pagarle desde otro banco.">
+                <input className={`${INPUT} tabular-nums`} value={isSupplier ? bank.cci : ""} onChange={(event) => setBank((current) => ({ ...current, cci: event.target.value }))} placeholder="00219100123456780012" maxLength={24} inputMode="numeric" disabled={!isSupplier} />
               </Field>
             </FormGrid>
           </div>

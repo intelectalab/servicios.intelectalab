@@ -6,12 +6,18 @@ import { DemoVideoPlayer } from "@/components/landing/DemoVideoPlayer";
 import { LandingPricing } from "@/components/landing/LandingPricing";
 import type { SaasPlan, SelectedPlan, BillingPeriod } from "@/types/saas-plan";
 import { initLanding } from "./landing-init";
+import { applyLandingLang, savedLandingLang, type LandingLang } from "./landing-i18n";
 
 export default function MarketingPage() {
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<SelectedPlan | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [lang, setLang] = useState<"es" | "en">("es");
+  const [lang, setLang] = useState<LandingLang>("es");
+
+  const chooseLang = (next: LandingLang) => {
+    setLang(next);
+    applyLandingLang(next);
+  };
 
   const handleSelectPlan = (plan: SaasPlan, period: BillingPeriod, isTrial: boolean) => {
     setSelectedPlan({
@@ -23,6 +29,7 @@ export default function MarketingPage() {
   };
 
   useEffect(() => {
+    async function start() {
     try {
       const saved = localStorage.getItem("theme");
       const docTheme = document.documentElement.dataset.theme;
@@ -34,9 +41,18 @@ export default function MarketingPage() {
       setTheme(initial as "light" | "dark");
       document.documentElement.dataset.theme = initial;
       document.documentElement.classList.toggle("dark", initial === "dark");
-    } catch (e) {}
+    } catch {
+      // sin almacenamiento: tema del sistema
+    }
 
     initLanding();
+    // El idioma elegido en una visita anterior.
+    if (savedLandingLang() === "en") {
+      setLang("en");
+      applyLandingLang("en");
+    }
+    }
+    void start();
   }, []);
 
   const toggleTheme = () => {
@@ -89,14 +105,18 @@ export default function MarketingPage() {
           <button
             type="button"
             aria-pressed={lang === "es"}
-            onClick={() => setLang("es")}
+            onClick={() => chooseLang("es")}
+            lang="es"
+            title="Español"
           >
             ES
           </button>
           <button
             type="button"
             aria-pressed={lang === "en"}
-            onClick={() => setLang("en")}
+            onClick={() => chooseLang("en")}
+            lang="en"
+            title="English"
           >
             EN
           </button>
@@ -685,17 +705,17 @@ export default function MarketingPage() {
 {/* ================= FLOATING ================= */}
 <div className="fabs">
   <button className="fab-lr" type="button" data-open="m-lr" aria-label="Libro de reclamaciones"><span className="ms">menu_book</span><span className="t">Libro de reclamaciones</span></button>
-  <button className="fab-chat" type="button" id="fab-chat" aria-label="Abrir chat" aria-expanded="false"><span className="ms" id="fab-ic">chat</span></button>
+  <button className="fab-chat" type="button" id="fab-chat" aria-label="Abrir chat" aria-expanded="false"><span className="ms" id="fab-ic">forum</span><span className="t" id="fab-t">¿Hablamos?</span></button>
 </div>
 
 <div className="chatbox" id="chatbox" hidden role="dialog" aria-label="Chat con IntelectaERP">
   <div className="chat-h">
     <span className="avatar">IE</span>
-    <div><b>Equipo IntelectaERP</b><small><span className="dot"></span>En línea · responde en minutos</small></div>
+    <div><b>Equipo IntelectaERP</b><small>Respuestas al instante · una persona por WhatsApp</small></div>
     <button type="button" id="chat-x" aria-label="Cerrar chat"><span className="ms">close</span></button>
   </div>
   <div className="chat-body" id="chat-body">
-    <div className="msg bot">Hola. Somos el equipo comercial de IntelectaERP. ¿En qué podemos ayudarle?</div>
+    <div className="msg bot">Hola. Elija un tema para ver la respuesta al instante, o escriba su consulta y la continuamos por WhatsApp con una persona del equipo.</div>
     <div className="quick" id="quick">
       <button type="button">Quiero una demo</button>
       <button type="button">Precios y planes</button>
@@ -703,11 +723,12 @@ export default function MarketingPage() {
       <button type="button">Migrar mis datos</button>
     </div>
   </div>
+  <a className="chat-wa" id="chat-wa" href="#" target="_blank" rel="noopener noreferrer" hidden><span className="ms">chat</span><span>Hablar con una persona por WhatsApp</span><span className="ms">open_in_new</span></a>
   <form className="chat-in" id="chat-form">
     <input id="chat-input" type="text" placeholder="Escriba su consulta…" autoComplete="off" aria-label="Mensaje" />
     <button type="submit" aria-label="Enviar"><span className="ms">send</span></button>
   </form>
-  <div className="chat-alt"><span>ventas@intelectaerp.com</span><span>L–V 8:00 a 18:00</span></div>
+  <div className="chat-alt" id="chat-alt" hidden><span id="chat-mail"></span><span id="chat-hours"></span></div>
 </div>
 
 <div className="cookie" id="cookie" hidden role="region" aria-label="Aviso de cookies">
@@ -794,7 +815,7 @@ export default function MarketingPage() {
             <div className="fg"><label htmlFor="c-plan">Plan de interés</label><select id="c-plan"><option>Servicios</option><option>Empresa</option><option>Corporativo</option><option>Aún no lo sé</option></select></div>
             <div className="fg"><label htmlFor="c-tema">Tema</label><select id="c-tema"><option>Demostración del sistema</option><option>Resolver dudas de precio</option><option>Migración de datos</option><option>Marca blanca</option></select></div>
           </div>
-          <div className="seg" style={{ ['--n' as any]: 3 }}><label><input type="radio" name="mod" value="Videollamada" defaultChecked /><span>Videollamada<small>Teams o Meet</small></span></label><label><input type="radio" name="mod" value="Llamada telefónica" /><span>Llamada<small>Teléfono</small></span></label><label><input type="radio" name="mod" value="Presencial (Lima)" /><span>Presencial<small>Solo Lima</small></span></label></div>
+          <div className="seg" style={{ "--n": 3 } as React.CSSProperties}><label><input type="radio" name="mod" value="Videollamada" defaultChecked /><span>Videollamada<small>Teams o Meet</small></span></label><label><input type="radio" name="mod" value="Llamada telefónica" /><span>Llamada<small>Teléfono</small></span></label><label><input type="radio" name="mod" value="Presencial (Lima)" /><span>Presencial<small>Solo Lima</small></span></label></div>
         </fieldset>
         <fieldset>
           <legend><i>2</i>Fecha y hora</legend>

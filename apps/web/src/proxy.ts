@@ -52,9 +52,11 @@ export function proxy(request: NextRequest) {
 
   // En el dominio del sistema no hay landing: la raíz lleva al login o a la consola.
   if (SPLIT_DOMAINS && host === APP_HOST && pathname === "/") {
+    // «Modificar Landing»: el superadmin edita la landing aquí, donde está su sesión (las cookies son de
+    // este dominio); lo que guarda lo ven los visitantes en el dominio público. Sin esa sesión, a la landing.
     if (request.nextUrl.searchParams.get("edit") === "1") {
-      const dest = SITE_URL ? new URL(`/?edit=1#editar`, SITE_URL) : request.nextUrl;
-      return NextResponse.redirect(dest);
+      if (hasToken && scope === "platform") return NextResponse.next();
+      return NextResponse.redirect(new URL("/", SITE_URL));
     }
     const target = !hasToken ? "/login" : home;
     return NextResponse.redirect(new URL(target, APP_URL));

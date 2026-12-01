@@ -519,8 +519,15 @@ class WorkOrderController extends Controller
         $qty = Inventory::qty($data['quantity']);
         $reason = trim((string) ($data['reason'] ?? ''));
 
-        $movement = DB::transaction(function () use ($tenantId, $userId, $order, $item, $warehouse, $qty, $reason) {
+        // La app sin señal manda la clave de su cola: si ese consumo ya entró (aunque hayan pasado
+        // días y la idempotencia por cabecera haya vencido), se devuelve el mismo y no se descuenta otra vez.
+        $clientOp = (string) $request->header('Idempotency-Key', '');
+        $clientOp = Str::isUuid($clientOp) ? strtolower($clientOp) : null;
+        $previous = $clientOp ? DB::table('inv_movements')->where('tenant_id', $tenantId)->where('client_op_id', $clientOp)->first() : null;
+
+        $movement = $previous ?? DB::transaction(function () use ($tenantId, $userId, $order, $item, $warehouse, $qty, $reason, $clientOp) {
             $movement = Inventory::move($tenantId, $userId, [
+                'client_op_id' => $clientOp,
                 'item_id' => $item->id,
                 'warehouse_id' => $warehouse->id,
                 'type' => 'CONSUMPTION',
@@ -577,7 +584,7 @@ class WorkOrderController extends Controller
             'unit_cost' => (float) $movement->unit_cost,
             'total_cost' => (float) $movement->total_cost,
             'reason' => $reason,
-        ], 201);
+        ], $previous ? 200 : 201);
     }
 
     /** Enlace temporal para ver la foto de evidencia de un ítem (última o un documento/versión específico). */

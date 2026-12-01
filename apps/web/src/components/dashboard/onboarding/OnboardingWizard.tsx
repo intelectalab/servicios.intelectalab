@@ -25,6 +25,8 @@ import {
   Wrench,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { firstError } from "@/lib/crm";
+import type { FiscalSettings } from "@/types/finance";
 import { useAccess } from "@/lib/access-context";
 import { Btn, Card, Field, INPUT, LoadError, PageHead, Screen, useToasts } from "@/components/ui/proto";
 
@@ -130,12 +132,16 @@ export default function OnboardingWizard() {
 
   useEffect(() => {
     if (accessLoading) return;
-    if (!canManage) {
-      setLoading(false);
-      return;
+    async function start() {
+      if (!canManage) {
+        setLoading(false);
+        return;
+      }
+      await loadInitialData();
     }
-
-    loadInitialData();
+    void start();
+    // loadInitialData solo lee estado propio: se carga al resolver los permisos.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessLoading, canManage]);
 
   async function loadInitialData() {
@@ -319,16 +325,19 @@ export default function OnboardingWizard() {
         })),
       };
 
-      const res = await apiFetch<{ imported_count: number }>("/v1/onboarding/templates/apply", {
+      const res = await apiFetch<{ imported_count: number; skipped?: string[] }>("/v1/onboarding/templates/apply", {
         method: "POST",
         body: JSON.stringify(payload),
       });
 
-      toast(`Se importaron ${res.imported_count} servicios al catálogo de ${tpl.name}.`, "success");
+      const skipped = res.skipped?.length ?? 0;
+      toast(res.imported_count
+        ? `Se importaron ${res.imported_count} servicios al catálogo de ${tpl.name}.${skipped ? ` ${skipped} ya estaban.` : ""}`
+        : "Esos servicios ya estaban en tu catálogo.", "success");
       setImportedIndustries((prev) => [...prev, selectedIndustry]);
       await saveProgress(4, 5);
-    } catch {
-      toast("No se pudieron importar los servicios de la plantilla.", "danger");
+    } catch (err) {
+      toast(firstError(err, "No se pudieron importar los servicios de la plantilla."), "danger");
     } finally {
       setBusy(false);
     }
@@ -337,20 +346,25 @@ export default function OnboardingWizard() {
   async function submitStep5() {
     setBusy(true);
     try {
+      // La API pide todas las series (y las de contingencia): se conservan las que ya tiene la
+      // empresa y solo cambian la de facturas y la de boletas.
+      const current = await apiFetch<FiscalSettings>("/v1/fiscal/settings");
       await apiFetch("/v1/fiscal/series", {
         method: "PUT",
         body: JSON.stringify({
           series: {
-            invoice: seriesInvoice.trim().toUpperCase(),
-            receipt: seriesReceipt.trim().toUpperCase(),
+            ...Object.fromEntries(current.series.map((row) => [row.key, row.series])),
+            INVOICE: seriesInvoice.trim().toUpperCase(),
+            RECEIPT: seriesReceipt.trim().toUpperCase(),
           },
+          contingency_series: Object.fromEntries(current.series.flatMap((row) => (row.contingency_series ? [[row.key, row.contingency_series]] : []))),
         }),
       });
       toast("Series de comprobantes guardadas.", "success");
       await saveProgress(5, 6);
-    } catch {
-      // Si la serie ya estaba o no cambia, avanzamos igual
-      await saveProgress(5, 6);
+    } catch (err) {
+      // No se marca el paso como hecho si las series no se guardaron.
+      toast(firstError(err, "No se pudieron guardar las series."), "danger");
     } finally {
       setBusy(false);
     }

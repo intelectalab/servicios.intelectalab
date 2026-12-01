@@ -17,6 +17,9 @@ class Supplier extends Model
         'party_id',
         'status',
         'detraction_account',
+        'bank_name',
+        'bank_account',
+        'bank_cci',
     ];
 
     protected static function boot()

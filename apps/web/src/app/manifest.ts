@@ -14,8 +14,8 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#ffffff",
     theme_color: "#1B8FC9",
     icons: [
-      { src: "/icons/app-192.png", sizes: "192x192", type: "image/png" },
-      { src: "/icons/app-512.png", sizes: "512x512", type: "image/png" },
+      { src: "/brand/intelectaerp-app-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/brand/intelectaerp-app-512.png", sizes: "512x512", type: "image/png" },
     ],
   };
 }

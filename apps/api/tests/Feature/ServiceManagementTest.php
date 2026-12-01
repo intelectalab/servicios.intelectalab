@@ -138,12 +138,23 @@ class ServiceManagementTest extends TestCase
 
         $this->as($admin);
         $this->postJson("/api/v1/portal/milestones/{$client['id']}/decision", ['decision' => 'REJECTED'])->assertStatus(422)->assertJsonValidationErrors('note');
+        // Lo que no es una imagen no se acepta como foto.
+        $this->postJson("/api/v1/portal/milestones/{$client['id']}/decision", [
+            'decision' => 'REJECTED', 'note' => 'Falta el reporte', 'evidence_image' => 'data:image/jpeg;base64,ZmFrZQ==',
+        ])->assertStatus(422)->assertJsonValidationErrors('evidence_image');
+        // La foto del celular se guarda como documento del proyecto (antes solo se anotaba).
+        Storage::fake('documents');
+        $png = 'data:image/png;base64,'.base64_encode(base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
         $this->postJson("/api/v1/portal/milestones/{$client['id']}/decision", [
             'decision' => 'REJECTED',
             'note' => 'Falta el reporte de ventas por sede',
-            'evidence_image' => 'data:image/jpeg;base64,fake-evidence-data',
+            'evidence_image' => $png,
         ])->assertOk()->assertJsonPath('milestones.0.status', 'REJECTED');
-        $this->assertStringContainsString('[Foto de evidencia adjuntada desde app móvil]', (string) DB::table('project_milestones')->where('id', $client['id'])->value('decision_note'));
+        $this->assertStringContainsString('[Foto de evidencia: Evidencia del cliente', (string) DB::table('project_milestones')->where('id', $client['id'])->value('decision_note'));
+        $photo = DB::table('documents')->join('document_links', 'document_links.document_id', '=', 'documents.id')
+            ->where('document_links.entity_type', 'Project')->where('document_links.entity_id', $pid)->where('documents.document_type', 'Evidencia')->first();
+        $this->assertNotNull($photo);
+        $this->assertSame('INTERNAL', $photo->visibility);
         $this->postJson("/api/v1/portal/milestones/{$client['id']}/decision", ['decision' => 'APPROVED'])->assertStatus(422);
         $this->as($lead);
         $this->postJson("/api/v1/projects/{$pid}/milestones/{$client['id']}/submit")->assertOk();

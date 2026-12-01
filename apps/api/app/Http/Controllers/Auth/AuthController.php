@@ -158,8 +158,11 @@ class AuthController extends Controller
             'expires_at' => $expiresAt,
         ], $expiresAt);
 
-        if (app()->isLocal() || config('app.debug')) {
-            \Illuminate\Support\Facades\Log::info("[DEV/MFA] Código de verificación generado para {$user->email}: {$code} (token: {$token})");
+        // Solo en la PC de desarrollo (APP_ENV=local): el código queda en el log. Nunca por APP_DEBUG,
+        // que puede quedar encendido en un servidor, y nunca en la respuesta.
+        $local = app()->environment('local');
+        if ($local) {
+            \Illuminate\Support\Facades\Log::info("[DEV/MFA] Código de verificación para {$user->email}: {$code}");
         }
 
         try {
@@ -167,12 +170,11 @@ class AuthController extends Controller
         } catch (\Throwable $e) {
             report($e);
 
-            if (app()->isLocal() || config('app.debug')) {
-                \Illuminate\Support\Facades\Log::warning("[DEV/MFA] Error enviando correo vía SMTP ({$e->getMessage()}). Para desarrollo local se habilita el código: {$code}");
+            if ($local) {
+                // En desarrollo sin correo se sigue con el código del log.
                 return response()->json([
                     'mfa_required' => true,
                     'mfa_token' => $token,
-                    'dev_code' => $code,
                 ]);
             }
 

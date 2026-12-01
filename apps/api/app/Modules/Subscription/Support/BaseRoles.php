@@ -38,7 +38,7 @@ class BaseRoles
         'credentials' => ['credentials'], 'billing' => ['billing'], 'receivables' => ['receivables'], 'payments' => ['payments'],
         'tickets' => ['tickets'], 'warranty' => ['warranty'], 'recurring' => ['recurring'], 'portal_requests' => ['portal'],
         'integrations' => ['integrations'], 'workflows' => ['workflows'], 'reports' => ['reports'], 'audit' => ['audit'],
-        'users' => ['users', 'roles'], 'purchases' => ['purchases'], 'payables' => ['payables'], 'treasury' => ['treasury'],
+        'users' => ['users', 'roles'], 'purchases' => ['purchases'], 'payables' => ['payables', 'payment_batches'], 'treasury' => ['treasury'],
         'accounting' => ['accounting'], 'budgets' => ['budgets'], 'fiscal' => ['fiscal'], 'portal_users' => ['portal_users'],
         'messaging' => ['messaging'], 'imports' => ['imports'],
         'employees' => ['employees'], 'leaves' => ['leaves'], 'hr_sync' => ['hr_sync'], 'hour_banks' => ['hour_banks'], 'rate_cards' => ['rate_cards'],
@@ -78,7 +78,7 @@ class BaseRoles
         'audit' => ['vx:TENANT', '', '', '', '', ''],
         'users' => ['v:TENANT', '', '', '', '', ''],
         'purchases' => ['vax:TENANT', '', 'vce:BRANCH', '', 'vce:TENANT', ''],
-        'payables' => ['vax:TENANT', '', '', '', 'vceax:TENANT', ''],
+        'payables' => ['vax:TENANT', '', '', '', 'vceaxf:TENANT', ''],
         'treasury' => ['vx:TENANT', '', '', '', 'vceax:TENANT', ''],
         'accounting' => ['vx:TENANT', '', '', '', 'vceax:TENANT', ''],
         'budgets' => ['vax:TENANT', '', 'v:BRANCH', '', 'vce:TENANT', ''],
@@ -98,7 +98,7 @@ class BaseRoles
         'inventory' => ['vax:TENANT', '', 'vcea:BRANCH', 'vc:OWN', 'vx:TENANT', ''],
     ];
 
-    private const LETTERS = ['v' => 'view', 'c' => 'create', 'e' => 'manage', 'd' => 'delete', 'a' => 'approve', 'x' => 'export', 'u' => 'use', 'r' => 'reveal'];
+    private const LETTERS = ['v' => 'view', 'c' => 'create', 'e' => 'manage', 'd' => 'delete', 'a' => 'approve', 'x' => 'export', 'u' => 'use', 'r' => 'reveal', 'f' => 'confirm'];
 
     /**
      * Permisos y alcances de un rol base para esos módulos.

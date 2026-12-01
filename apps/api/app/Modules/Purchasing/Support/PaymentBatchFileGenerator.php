@@ -47,8 +47,10 @@ class PaymentBatchFileGenerator
             $targetAcc = str_pad(substr($targetAcc, 0, 20), 20, ' ');
 
             // Documento del proveedor
-            $docType = '6'; // 6 = RUC por defecto
-            $docNum = '00000000000';
+            // 6 = RUC (11 dígitos), 1 = DNI (8 dígitos): el del proveedor, no uno de relleno.
+            $document = preg_replace('/[^0-9]/', '', (string) $item->beneficiary_document);
+            $docType = strlen($document) === 8 ? '1' : '6';
+            $docNum = str_pad(substr($document, 0, 11), 11, ' ');
             $invoiceDoc = $item->payable?->invoice?->doc_number ?? '';
 
             $suppName = str_pad(substr(Str::ascii($item->beneficiary_name), 0, 75), 75, ' ');
@@ -136,6 +138,7 @@ class PaymentBatchFileGenerator
             'Item',
             'Comprobante / Factura',
             'Proveedor',
+            'RUC / DNI',
             'Banco Destino',
             'Tipo Abono',
             'Cuenta Bancaria',
@@ -155,6 +158,7 @@ class PaymentBatchFileGenerator
                 $idx++,
                 $invoiceDoc,
                 $item->beneficiary_name,
+                $item->beneficiary_document ?? '',
                 $item->beneficiary_bank,
                 $isPropio ? 'Cuenta propia' : 'Interbancario CCI',
                 $item->beneficiary_account ?? '',

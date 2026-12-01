@@ -52,7 +52,7 @@ type SidebarProps = {
   tenantName?: string;
   /** Logo de la empresa (Configuración → Marca de la empresa), si subió uno. */
   tenantLogo?: string | null;
-  /** Si la empresa personalizó su marca (logo o colores), se muestra el sello "Powered by Creativas" abajo. */
+  /** Si la empresa personalizó su marca (logo o colores), se muestra el sello "Powered by GsCreativas" abajo. */
   tenantCustomized?: boolean;
   /** Ruta de "Mi perfil" (la consola de plataforma usa la suya). */
   profileHref?: string;
@@ -137,7 +137,7 @@ function Logo({ tenantLogo, tenantName }: { tenantLogo?: string | null; tenantNa
   }
   return (
     <div className="relative h-9 w-[164px]">
-      <Image src="/logo-blanco.png" alt="Creativas" fill priority sizes="164px" className="object-contain object-left" />
+      <Image src="/brand/intelectaerp-logo-blanco.png" unoptimized alt="IntelectaERP" fill priority sizes="164px" className="object-contain object-left" />
     </div>
   );
 }
@@ -608,7 +608,7 @@ function CompactLogo({ tenantLogo, tenantName }: { tenantLogo?: string | null; t
   }
   return (
     <div className="relative h-9 w-9 overflow-hidden">
-      <Image src="/favicon.jpg" alt="Creativas" fill priority sizes="36px" className="rounded object-contain" />
+      <Image src="/brand/intelectaerp-icono.png" unoptimized alt="IntelectaERP" fill priority sizes="36px" className="object-contain" />
     </div>
   );
 }

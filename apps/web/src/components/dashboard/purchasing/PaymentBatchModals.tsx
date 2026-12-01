@@ -195,7 +195,17 @@ export function PaymentBatchDetailModal({
   }
 
   useEffect(() => {
-    void load();
+    let cancelled = false;
+    apiFetch<{ batch: PaymentBatch; creator_name: string | null; approver_name: string | null }>(`/v1/payment-batches/${batchId}`)
+      .then((res) => { if (!cancelled) setData(res); })
+      .catch(() => {
+        if (cancelled) return;
+        toast("No se pudo cargar el lote de pago.", "danger");
+        onClose();
+      });
+    return () => { cancelled = true; };
+    // Solo al cambiar de lote: toast y onClose cambian en cada render del padre.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [batchId]);
 
   if (!data) return null;

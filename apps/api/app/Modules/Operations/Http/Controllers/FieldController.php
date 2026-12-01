@@ -51,11 +51,8 @@ class FieldController extends Controller
 
         $technicians = Technicians::list($tenantId);
 
-        $hasInventory = DB::table('tenant_modules')
-            ->where('tenant_id', $tenantId)
-            ->whereRaw("upper(module_code) = 'INVENTARIO'")
-            ->where('enabled', true)
-            ->exists();
+        // Stock y costos solo para quien puede ver inventario (incluye que la empresa tenga el módulo).
+        $hasInventory = \App\Http\Middleware\CheckPermission::granted($request, 'inventory.view');
 
         $mobileWarehouse = null;
         $stockItems = [];
@@ -82,14 +79,15 @@ class FieldController extends Controller
                 ];
 
                 $stockItems = DB::table('inv_items as i')
-                    ->leftJoin('inv_stock as s', function ($j) use ($wh) {
-                        $j->on('s.item_id', '=', 'i.id')->where('s.warehouse_id', '=', $wh->id);
+                    // Solo lo que hay en su almacén: de ahí sale el material (antes, los 200 primeros por código).
+                    ->join('inv_stock as s', function ($j) use ($wh) {
+                        $j->on('s.item_id', '=', 'i.id')->where('s.warehouse_id', '=', $wh->id)->where('s.quantity', '>', 0);
                     })
                     ->where('i.tenant_id', $tenantId)
                     ->where('i.active', true)
                     ->where('i.track_stock', true)
                     ->orderBy('i.code')
-                    ->limit(200)
+                    ->limit(1000)
                     ->select([
                         'i.id',
                         'i.code',

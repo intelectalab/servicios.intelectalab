@@ -27,7 +27,7 @@
             @elseif (! empty($brand['name']))
             <p style="margin:0;font-family:Poppins,'Segoe UI',Arial,sans-serif;font-size:20px;line-height:28px;font-weight:700;color:{{ $accent ?? '#1B8FC9' }};">{{ $brand['name'] }}</p>
             @else
-            <img src="{{ $message->embed(resource_path('mail/logo.png')) }}" width="190" alt="Grupo de Soluciones Creativas" style="display:block;width:190px;max-width:100%;height:auto;border:0;">
+            <img src="{{ $message->embed(resource_path('mail/logo.png')) }}" width="190" alt="IntelectaERP" style="display:block;width:190px;max-width:100%;height:auto;border:0;">
             @endif
           </td>
         </tr>

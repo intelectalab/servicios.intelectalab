@@ -10,8 +10,9 @@ import type { LoginBrand } from "@/lib/login-brand";
 
 /**
  * ─────────────────────────────────────────────────────────
- * Paleta — medida sobre el logo de Grupo de Soluciones Creativas
- * (public/logo.png): azul de marca + negro cálido sobre blanco.
+ * Paleta del sistema — medida sobre el logo de Grupo de Soluciones Creativas (quien lo
+ * desarrolla): azul de marca + negro cálido sobre blanco. El logo es el de IntelectaERP
+ * (public/brand/intelectaerp-logo.png y …-logo-blanco.png); los colores se conservan.
  * BRAND_DARK / BRAND_DEEP son el mismo azul oscurecido, para hover
  * y para el fondo del panel de marca. Si el logo cambia, edita aquí.
  * ─────────────────────────────────────────────────────────
@@ -42,18 +43,17 @@ export const item: Variants = {
   show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: "easeOut" } },
 };
 
-/** Logo real (public/logo.png). En el panel navy se vuelve blanco vía filtro. */
+/** Logo de IntelectaERP: el de color sobre fondo claro y el blanco sobre el panel oscuro (public/brand/). */
 export function Logo({ variant = "dark" }: { variant?: "dark" | "light" }) {
   return (
     <div className="relative h-11 w-[200px]">
       <Image
-        src="/logo.png"
-        alt="GsCreativas"
+        src={variant === "light" ? "/brand/intelectaerp-logo-blanco.png" : "/brand/intelectaerp-logo.png"} unoptimized
+        alt="IntelectaERP"
         fill
         priority
         sizes="200px"
         className="object-contain object-left"
-        style={{ filter: variant === "light" ? "brightness(0) invert(1)" : "none" }}
       />
     </div>
   );
@@ -97,7 +97,7 @@ export default function AuthShell({
   footer?: ReactNode;
   /** Enlace discreto sobre el logo para salir de la pantalla (p. ej. a la página pública). */
   back?: { href: string; label: string };
-  /** Marca de la empresa (pantalla de ingreso por su enlace /e/…). Sin ella, la de GsCreativas. */
+  /** Marca de la empresa (pantalla de ingreso por su enlace /e/…). Sin ella, la de IntelectaERP. */
   brand?: LoginBrand | null;
   /** Mientras se consulta la marca: panel sin logo ni textos, para no mostrar otra marca un instante. */
   pending?: boolean;
@@ -162,7 +162,7 @@ export default function AuthShell({
         )}
 
         <p className="hidden text-[12px] text-white/70 lg:block">
-          {pending ? " " : `© ${new Date().getFullYear()} · ${brand ? brand.name : "Grupo de Soluciones Creativas"}`}
+          {pending ? " " : `© ${new Date().getFullYear()} · ${brand ? brand.name : "IntelectaERP"}`}
         </p>
       </aside>
 

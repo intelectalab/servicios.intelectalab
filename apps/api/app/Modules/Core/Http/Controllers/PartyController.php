@@ -266,7 +266,8 @@ class PartyController extends Controller
 
     /**
      * Datos propios del rol Proveedor: su cuenta de detracciones en el Banco de la Nación, adonde
-     * se deposita lo detraído al pagarle.
+     * se deposita lo detraído al pagarle, y su cuenta bancaria (banco, cuenta y CCI), adonde se le
+     * transfiere en los lotes de pago.
      */
     public function updateSupplier(string $party, Request $request)
     {
@@ -274,13 +275,38 @@ class PartyController extends Controller
         abort_unless($party->supplier, 404);
         $data = $request->validate([
             'detraction_account' => ['present', 'nullable', 'regex:/^\d{2}-\d{3}-\d{6}$/'],
-        ], ['detraction_account.regex' => 'La cuenta de detracciones tiene el formato 00-000-000000.']);
+            'bank_name' => ['sometimes', 'nullable', 'string', 'max:40', 'required_with:bank_account,bank_cci'],
+            'bank_account' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9][0-9-]{5,28}[0-9]$/'],
+            'bank_cci' => ['sometimes', 'nullable', 'string', 'regex:/^\d{20}$/'],
+        ], [
+            'detraction_account.regex' => 'La cuenta de detracciones tiene el formato 00-000-000000.',
+            'bank_name.required_with' => 'Elige el banco de la cuenta.',
+            'bank_account.regex' => 'La cuenta lleva solo números y guiones (de 7 a 30 caracteres).',
+            'bank_cci.regex' => 'El CCI tiene 20 dígitos.',
+        ]);
 
-        $before = $party->supplier->detraction_account;
-        DB::transaction(function () use ($party, $data, $request, $before) {
-            $party->supplier->update(['detraction_account' => $data['detraction_account'] ?: null]);
-            if ($before !== ($data['detraction_account'] ?: null)) {
-                $this->audit($request, $party, 'party.supplier.update', ['note' => 'Cuenta de detracciones: '.($data['detraction_account'] ?: 'sin registrar')]);
+        $supplier = $party->supplier;
+        $after = ['detraction_account' => $data['detraction_account'] ?: null];
+        // La cuenta bancaria solo cambia si viene en la petición (pantallas que solo envían la de detracciones).
+        if (array_key_exists('bank_name', $data) || array_key_exists('bank_account', $data) || array_key_exists('bank_cci', $data)) {
+            $account = trim((string) ($data['bank_account'] ?? '')) ?: null;
+            $cci = trim((string) ($data['bank_cci'] ?? '')) ?: null;
+            $after += ['bank_name' => $account || $cci ? trim((string) $data['bank_name']) : null, 'bank_account' => $account, 'bank_cci' => $cci];
+        }
+        $before = $supplier->only(array_keys($after));
+        DB::transaction(function () use ($party, $supplier, $after, $before, $request) {
+            $supplier->update($after);
+            $notes = [];
+            if (($before['detraction_account'] ?? null) !== $after['detraction_account']) {
+                $notes[] = 'Cuenta de detracciones: '.($after['detraction_account'] ?: 'sin registrar');
+            }
+            $bankKeys = ['bank_name', 'bank_account', 'bank_cci'];
+            if (array_key_exists('bank_name', $after)
+                && array_map(fn ($k) => $before[$k] ?? null, $bankKeys) !== array_map(fn ($k) => $after[$k], $bankKeys)) {
+                $notes[] = 'Cuenta bancaria: '.($after['bank_name'] ? trim($after['bank_name'].' '.($after['bank_account'] ?? '').($after['bank_cci'] ? ' · CCI '.$after['bank_cci'] : '')) : 'sin registrar');
+            }
+            if ($notes) {
+                $this->audit($request, $party, 'party.supplier.update', ['note' => implode(' · ', $notes)]);
             }
         });
 
@@ -446,7 +472,7 @@ class PartyController extends Controller
                 'person',
                 'organization',
                 'customer:id,party_id,status,credit_limit,payment_terms_days,preferred_currency,retention_agent',
-                'supplier:id,party_id,status,detraction_account',
+                'supplier:id,party_id,status,detraction_account,bank_name,bank_account,bank_cci',
                 'employee:id,person_party_id,status,position,employee_code,user_id',
                 'employee.user:id,name',
             )
@@ -568,7 +594,7 @@ class PartyController extends Controller
             'address' => DB::table('contacts')->where('party_id', $party->id)->where('contact_type', 'ADDRESS')
                 ->orderByDesc('is_primary')->orderBy('created_at')->value('value'),
             'customer' => $party->customer?->only(['id', 'status', 'credit_limit', 'payment_terms_days', 'preferred_currency', 'retention_agent']),
-            'supplier' => $party->supplier?->only(['id', 'status', 'detraction_account']),
+            'supplier' => $party->supplier?->only(['id', 'status', 'detraction_account', 'bank_name', 'bank_account', 'bank_cci']),
             'contacts' => Contact::where('party_id', $party->id)->orderByDesc('is_primary')->orderBy('created_at')
                 ->get(['id', 'contact_name', 'contact_type', 'value', 'country_code', 'is_primary']),
             // Personas con rol Contacto enlazadas a esta organización.

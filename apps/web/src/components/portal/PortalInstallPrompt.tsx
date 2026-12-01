@@ -20,7 +20,6 @@ export function PortalInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
   const [isIos, setIsIos] = useState(false);
-  const [installed, setInstalled] = useState(false);
 
   useEffect(() => {
     // Verificar si ya se ejecuta como PWA instalada
@@ -28,10 +27,8 @@ export function PortalInstallPrompt() {
       window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
 
-    if (isStandalone) {
-      setInstalled(true);
-      return;
-    }
+    // Ya instalada: no se ofrece de nuevo.
+    if (isStandalone) return;
 
     // Verificar si el usuario lo descartó recientemente
     try {
@@ -52,9 +49,12 @@ export function PortalInstallPrompt() {
     const isSafari = /safari/.test(ua) && !/chrome|crios|fxios/.test(ua);
 
     if (isIosDevice && isSafari) {
-      setIsIos(true);
-      setShowPrompt(true);
-      return;
+      // Fuera del cuerpo del efecto (regla de React): se muestra en el siguiente ciclo.
+      const timer = window.setTimeout(() => {
+        setIsIos(true);
+        setShowPrompt(true);
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
 
     // En navegadores con soporte de beforeinstallprompt (Android Chrome, Edge, etc.)
@@ -95,7 +95,7 @@ export function PortalInstallPrompt() {
     }
   }
 
-  if (installed || !showPrompt) {
+  if (!showPrompt) {
     return null;
   }
 

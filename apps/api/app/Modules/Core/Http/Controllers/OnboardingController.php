@@ -338,6 +338,25 @@ class OnboardingController extends Controller
         ]);
     }
 
+    /**
+     * Cambia solo la clave «onboarding» de tenants.configuration, con la fila bloqueada: lo que
+     * otras pantallas guardan en la misma columna (seguridad, mensajería…) no se pierde.
+     */
+    private static function saveOnboarding(string $tenantId, callable $change): array
+    {
+        return DB::transaction(function () use ($tenantId, $change) {
+            $raw = DB::table('tenants')->where('id', $tenantId)->lockForUpdate()->value('configuration');
+            $current = json_decode($raw ?: '{}', true) ?: [];
+            $onboarding = $change((array) ($current['onboarding'] ?? []));
+            DB::update(
+                "UPDATE tenants SET configuration = jsonb_set(COALESCE(configuration, '{}'::jsonb), '{onboarding}', ?::jsonb, true), updated_at = now() WHERE id = ?",
+                [json_encode($onboarding), $tenantId],
+            );
+
+            return $onboarding;
+        });
+    }
+
     /** Actualiza el avance del asistente de puesta en marcha. */
     public function updateProgress(Request $request)
     {
@@ -354,35 +373,29 @@ class OnboardingController extends Controller
             'dismissed' => ['nullable', 'boolean'],
         ]);
 
-        $configuration = json_decode($tenant->configuration ?: '{}', true) ?: [];
-        $onboarding = $configuration['onboarding'] ?? [];
+        $onboarding = self::saveOnboarding($tenantId, function (array $onboarding) use ($data) {
+            if (isset($data['current_step'])) {
+                $onboarding['current_step'] = (int) $data['current_step'];
+            }
+            if (isset($data['completed_steps'])) {
+                $existing = (array) ($onboarding['completed_steps'] ?? []);
+                $merged = array_unique(array_merge($existing, $data['completed_steps']));
+                $onboarding['completed_steps'] = array_values(array_map('intval', $merged));
+            }
+            if (isset($data['industry'])) {
+                $onboarding['industry'] = $data['industry'];
+            }
+            if (isset($data['dismissed'])) {
+                $onboarding['dismissed'] = (bool) $data['dismissed'];
+            }
+            if (! empty($data['completed'])) {
+                $onboarding['completed'] = true;
+                $onboarding['completed_at'] = now()->toIso8601String();
+                $onboarding['completed_steps'] = array_values(array_unique(array_merge((array) ($onboarding['completed_steps'] ?? []), [1, 2, 3, 4, 5, 6, 7])));
+            }
 
-        if (isset($data['current_step'])) {
-            $onboarding['current_step'] = (int) $data['current_step'];
-        }
-        if (isset($data['completed_steps'])) {
-            $existing = (array) ($onboarding['completed_steps'] ?? []);
-            $merged = array_unique(array_merge($existing, $data['completed_steps']));
-            $onboarding['completed_steps'] = array_values(array_map('intval', $merged));
-        }
-        if (isset($data['industry'])) {
-            $onboarding['industry'] = $data['industry'];
-        }
-        if (isset($data['dismissed'])) {
-            $onboarding['dismissed'] = (bool) $data['dismissed'];
-        }
-        if (! empty($data['completed'])) {
-            $onboarding['completed'] = true;
-            $onboarding['completed_at'] = now()->toIso8601String();
-            $onboarding['completed_steps'] = array_values(array_unique(array_merge((array) ($onboarding['completed_steps'] ?? []), [1, 2, 3, 4, 5, 6, 7])));
-        }
-
-        $configuration['onboarding'] = $onboarding;
-
-        DB::table('tenants')->where('id', $tenantId)->update([
-            'configuration' => json_encode($configuration),
-            'updated_at' => now(),
-        ]);
+            return $onboarding;
+        });
 
         AuditLogger::log(
             tenantId: $tenantId,
@@ -410,20 +423,22 @@ class OnboardingController extends Controller
         $tenantId = (string) $request->attributes->get('tenant_id');
         $data = $request->validate([
             'industry' => ['required', 'string', 'max:50'],
-            'services' => ['required', 'array', 'min:1'],
+            'services' => ['required', 'array', 'min:1', 'max:100'],
             'services.*.code' => ['required', 'string', 'max:30'],
             'services.*.name' => ['required', 'string', 'max:255'],
             'services.*.category' => ['required', 'string', 'max:100'],
             'services.*.unit' => ['required', 'string', 'max:50'],
             'services.*.billing_mode' => ['required', 'in:ONE_TIME,RECURRING,PER_EVENT'],
-            'services.*.price' => ['required', 'numeric', 'min:0'],
+            'services.*.price' => ['required', 'numeric', 'min:0', 'max:999999999'],
             'services.*.description' => ['nullable', 'string', 'max:1000'],
-            'services.*.frequency' => ['nullable', 'string', 'in:WEEKLY,BIWEEKLY,MONTHLY,BIMONTHLY,QUARTERLY,SEMIANNUAL,ANNUAL'],
+            // Las frecuencias que acepta la base (service_recurring_configs).
+            'services.*.frequency' => ['nullable', 'string', 'in:DAILY,WEEKLY,MONTHLY,QUARTERLY,YEARLY'],
         ]);
 
         $created = [];
+        $skipped = [];
 
-        DB::transaction(function () use ($tenantId, $data, &$created) {
+        DB::transaction(function () use ($tenantId, $data, &$created, &$skipped) {
             foreach ($data['services'] as $item) {
                 // Categoría: si no existe para la empresa, se crea automáticamente
                 $categoryName = trim($item['category']);
@@ -436,13 +451,13 @@ class OnboardingController extends Controller
                         'active' => true,
                     ]);
 
-                // Generar código único para la empresa si ya existe
-                $code = strtoupper(trim($item['code']));
-                $finalCode = $code;
-                $counter = 1;
-                while (Service::where('tenant_id', $tenantId)->where('code', $finalCode)->exists()) {
-                    $counter++;
-                    $finalCode = $code.'-'.$counter;
+                // Aplicar la plantilla otra vez (recargar, volver al paso, reintento) no duplica el
+                // catálogo: el servicio con ese código ya existe y se deja como está.
+                $finalCode = strtoupper(trim($item['code']));
+                if (Service::where('tenant_id', $tenantId)->where('code', $finalCode)->exists()) {
+                    $skipped[] = $finalCode;
+
+                    continue;
                 }
 
                 // Crear el servicio
@@ -488,21 +503,13 @@ class OnboardingController extends Controller
             }
 
             // Registrar avance en la configuración del tenant
-            $tenant = DB::table('tenants')->where('id', $tenantId)->first();
-            $configuration = json_decode($tenant->configuration ?: '{}', true) ?: [];
-            $onboarding = $configuration['onboarding'] ?? [];
-            $onboarding['industry'] = $data['industry'];
-            $steps = (array) ($onboarding['completed_steps'] ?? []);
-            if (! in_array(4, $steps, true)) {
-                $steps[] = 4;
-            }
-            $onboarding['completed_steps'] = array_values(array_unique($steps));
-            $configuration['onboarding'] = $onboarding;
+            self::saveOnboarding($tenantId, function (array $onboarding) use ($data) {
+                $onboarding['industry'] = $data['industry'];
+                $steps = array_map('intval', (array) ($onboarding['completed_steps'] ?? []));
+                $onboarding['completed_steps'] = array_values(array_unique([...$steps, 4]));
 
-            DB::table('tenants')->where('id', $tenantId)->update([
-                'configuration' => json_encode($configuration),
-                'updated_at' => now(),
-            ]);
+                return $onboarding;
+            });
         });
 
         AuditLogger::log(
@@ -517,8 +524,9 @@ class OnboardingController extends Controller
         );
 
         return response()->json([
-            'message' => 'Servicios importados con éxito.',
+            'message' => $created ? 'Servicios importados con éxito.' : 'Esos servicios ya estaban en tu catálogo.',
             'imported_count' => count($created),
+            'skipped' => $skipped,
             'services' => $created,
         ], 201);
     }

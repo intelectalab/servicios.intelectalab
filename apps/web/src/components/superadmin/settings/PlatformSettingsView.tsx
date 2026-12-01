@@ -107,7 +107,7 @@ export function PlatformSettingsView() {
               </p>
             </div>
             <a
-              href={`${process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "http://localhost:3000"}/?edit=1#editar`}
+              href="/?edit=1#editar"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--app-brand)] text-white text-xs font-semibold hover:opacity-90 transition shrink-0"

@@ -88,6 +88,9 @@ Route::prefix('v1')->group(function () {
     Route::post('/reset-password', [PasswordResetController::class, 'resetPassword'])->middleware('throttle:10,1,reset');
     // Pantalla de ingreso con la marca de una empresa (/e/{nombre-corto}): solo nombre, logo, color y bienvenida.
     Route::get('/public/login-brand/{slug}', [\App\Http\Controllers\BrandingController::class, 'publicLogin'])->middleware('throttle:30,1,login-brand');
+    // Orden y bloques visibles de la landing (los define el superadmin).
+    Route::get('/public/landing-blocks', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\LandingBlocksController::class, 'show'])->middleware('throttle:60,1,landing-blocks');
+    Route::get('/public/contact', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\LandingBlocksController::class, 'contact'])->middleware('throttle:60,1,landing-contact');
 
     Route::middleware('auth:sanctum')->post('/logout', [AuthController::class, 'logout']);
 
@@ -549,7 +552,8 @@ Route::prefix('v1')->group(function () {
             Route::post('/work-orders/{workOrder}/checklist-items/{item}/evidence', [WorkOrderController::class, 'attachEvidence']);
             Route::delete('/work-orders/{workOrder}/checklist-items/{item}/evidence', [WorkOrderController::class, 'removeEvidence']);
             // Consumo de repuestos e insumos en campo (HU-INV-FIELD)
-            Route::post('/work-orders/{workOrder}/materials', [WorkOrderController::class, 'recordMaterial'])->whereUuid('workOrder');
+            Route::post('/work-orders/{workOrder}/materials', [WorkOrderController::class, 'recordMaterial'])->whereUuid('workOrder')
+                ->middleware(['permission:inventory.create', 'throttle:120,1,inventory-moves']);
             // App del técnico: deja en el historial los cambios sin conexión que no se pudieron aplicar.
             Route::post('/field/sync-log', [FieldController::class, 'syncLog']);
         });
@@ -1302,6 +1306,7 @@ Route::prefix('v1')->group(function () {
         // Configuración global de la plataforma (soporte, canales, etc.)
         Route::get('/settings', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformSettingsController::class, 'show']);
         Route::put('/settings', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformSettingsController::class, 'update']);
+        Route::put('/landing-blocks', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\LandingBlocksController::class, 'update']);
 
         // Auditoría de plataforma (acciones del super admin)
         Route::get('/audit', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformAuditController::class, 'index']);

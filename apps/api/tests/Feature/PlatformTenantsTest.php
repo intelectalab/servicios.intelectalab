@@ -79,7 +79,7 @@ class PlatformTenantsTest extends TestCase
         // Un módulo por grupo de pantallas del menú; Compras y Contabilidad aparte de Finanzas.
         $this->assertSame(['CLIENTES'], $catalog->where('is_core', true)->keys()->all());
         $this->assertTrue($catalog->every(fn ($m) => $m['own_screens']));
-        $this->assertSame(['purchases', 'payables'], $catalog['COMPRAS']['prefixes']);
+        $this->assertSame(['purchases', 'payables', 'payment_batches'], $catalog['COMPRAS']['prefixes']);
         $this->assertSame(['accounting', 'budgets'], $catalog['CONTABILIDAD']['prefixes']);
         $this->assertNotContains('purchases', $catalog['FINANZAS']['prefixes']);
         foreach (['TICKETS', 'ENTREGABLES', 'PROVEEDORES', 'TAREAS'] as $retired) {
@@ -291,6 +291,32 @@ class PlatformTenantsTest extends TestCase
             $this->putJson("/api/v1/superadmin/plans/{$plan->id}", ['name' => 'X'])->assertStatus(403);
         }
         $this->assertSame('ACTIVE', DB::table('tenants')->where('id', $this->tenantId)->value('status'));
+    }
+
+    public function test_landing_blocks_are_saved_by_the_superadmin_and_shown_to_every_visitor(): void
+    {
+        $this->signIn($this->superAdmin());
+        $this->putJson('/api/v1/superadmin/landing-blocks', ['order' => ['Hero'], 'hidden' => []])->assertStatus(422)->assertJsonValidationErrors('order.0');
+        $this->putJson('/api/v1/superadmin/landing-blocks', ['order' => ['planes', 'hero', 'faq'], 'hidden' => ['faq', 'no-existe']])
+            ->assertOk()->assertJsonPath('blocks', ['order' => ['planes', 'hero', 'faq'], 'hidden' => ['faq']]);
+        $this->getJson('/api/v1/superadmin/audit?action=platform.settings_updated')->assertOk()->assertJsonPath('data.0.action', 'platform.settings_updated');
+
+        // Cualquier visitante (sin sesión) recibe lo mismo.
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $this->getJson("/api/v1/public/landing-blocks")->assertOk()->assertJsonPath('blocks.order', ['planes', 'hero', 'faq']);
+
+        // El chat de la landing lee solo los canales de contacto (sin sesión), con el WhatsApp en dígitos.
+        $this->signIn($this->superAdmin());
+        $this->putJson('/api/v1/superadmin/settings', ['support' => ['whatsapp' => '+51 987 654 321', 'email' => 'ventas@ejemplo.pe', 'schedule' => 'L-V 9 a 18']])->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $this->getJson('/api/v1/public/contact')->assertOk()->assertExactJson(['contact' => ['whatsapp' => '51987654321', 'email' => 'ventas@ejemplo.pe', 'schedule' => 'L-V 9 a 18']]);
+
+        // Una cuenta de empresa no lo cambia.
+        $this->makeTenant(['CRM']);
+        $this->signIn($this->makeUser('Administrador', ['tenant.manage']));
+        $this->putJson('/api/v1/superadmin/landing-blocks', ['order' => ['hero'], 'hidden' => []])->assertForbidden();
     }
 
     public function test_superadmin_can_manage_platform_settings(): void

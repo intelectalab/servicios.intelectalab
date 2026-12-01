@@ -18,7 +18,7 @@ class PaymentBatchItem extends Model
 
     protected $fillable = [
         'tenant_id', 'batch_id', 'payable_id', 'supplier_id', 'amount',
-        'beneficiary_name', 'beneficiary_bank', 'beneficiary_account', 'beneficiary_cci',
+        'beneficiary_name', 'beneficiary_document', 'beneficiary_bank', 'beneficiary_account', 'beneficiary_cci',
         'status', 'supplier_payment_id', 'rejection_reason',
     ];
 

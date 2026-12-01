@@ -90,8 +90,8 @@ function BlockedContent() {
   return (
     <main className={`${poppins.className} app-page flex min-h-screen flex-col items-center justify-center gap-6 px-6 py-10`}>
       <div className="relative h-11 w-[200px]">
-        <Image src="/logo.png" alt="GsCreativas" fill priority sizes="200px" className="logo-light object-contain" />
-        <Image src="/logo-blanco.png" alt="GsCreativas" fill priority sizes="200px" className="logo-dark object-contain" />
+        <Image src="/brand/intelectaerp-logo.png" unoptimized alt="IntelectaERP" fill priority sizes="200px" className="logo-light object-contain" />
+        <Image src="/brand/intelectaerp-logo-blanco.png" unoptimized alt="IntelectaERP" fill priority sizes="200px" className="logo-dark object-contain" />
       </div>
 
       <div className="app-surface app-border w-full max-w-[460px] rounded-xl border p-8 text-center shadow-sm">

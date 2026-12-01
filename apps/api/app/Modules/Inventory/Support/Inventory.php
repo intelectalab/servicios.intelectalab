@@ -65,6 +65,7 @@ class Inventory
             'work_order_id' => $data['work_order_id'] ?? null, 'project_id' => $data['project_id'] ?? null,
             'purchase_order_item_id' => $data['purchase_order_item_id'] ?? null, 'transfer_id' => $data['transfer_id'] ?? null,
             'count_id' => $data['count_id'] ?? null, 'reverses_id' => $data['reverses_id'] ?? null,
+            'client_op_id' => $data['client_op_id'] ?? null,
             'reason' => isset($data['reason']) && trim((string) $data['reason']) !== '' ? trim((string) $data['reason']) : null,
             'moved_at' => $data['moved_at'] ?? DB::raw('clock_timestamp()'), 'user_id' => $userId,
             'created_at' => DB::raw('clock_timestamp()'),
