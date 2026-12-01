@@ -176,6 +176,7 @@ export function PaymentBatchesList({
             onChanged();
             setSelectedBatch(null);
           }}
+          onRefresh={onChanged}
           toast={toast}
         />
       )}

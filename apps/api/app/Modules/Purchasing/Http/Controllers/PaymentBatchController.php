@@ -4,6 +4,7 @@ namespace App\Modules\Purchasing\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Accounting\Support\Posting;
+use App\Modules\Finance\Models\FinancialAccount;
 use App\Modules\Finance\Support\Treasury;
 use App\Modules\Purchasing\Models\Payable;
 use App\Modules\Purchasing\Models\PaymentBatch;
@@ -36,6 +37,22 @@ class PaymentBatchController extends Controller
         $pendingDoc = $pendingPen > 0 && $rate > 0 ? min($balance, round($pendingPen / $rate, 2)) : 0.0;
 
         return round($balance - $pendingDoc, 2);
+    }
+
+    /**
+     * Cuentas bancarias de cargo para armar un lote. Va con el permiso de crear lotes: quien arma el
+     * lote no necesita poder pagar a mano (payables.pay), porque el lote lo aprueba otra persona.
+     */
+    public function options(Request $request)
+    {
+        $accounts = FinancialAccount::query()->where('tenant_id', $request->attributes->get('tenant_id'))->where('status', 'ACTIVE')->where('account_type', 'BANK')
+            ->select('financial_accounts.*')->selectRaw(Treasury::BALANCE.' AS balance')->orderBy('name')->get()
+            ->map(fn (FinancialAccount $account) => [
+                'id' => $account->id, 'name' => $account->name, 'currency' => $account->currency, 'account_type' => $account->account_type,
+                'balance' => round((float) $account->balance, 2),
+            ])->all();
+
+        return response()->json(['accounts' => $accounts]);
     }
 
     public function index(Request $request)

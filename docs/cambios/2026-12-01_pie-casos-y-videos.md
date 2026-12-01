@@ -104,7 +104,7 @@ Tres arreglos de la landing:
   - el bloque de seguridad dice «Respaldos diarios cifrados… con recuperación a un punto en el tiempo», y producción no tiene respaldos diarios ni fuera del servidor;
   - dice «API abierta y documentada», y no hay documentación pública.
   - Conviene ajustar los textos o cumplirlos.
-- **Errores vistos al grabar los videos:**
+- **Errores vistos al grabar los videos** (los tres primeros, arreglados en [2026-12-01_lotes-de-pago-y-menu-landing.md](2026-12-01_lotes-de-pago-y-menu-landing.md)):
   1. **Finanzas no puede armar lotes de pago:** el formulario del lote pide las cuentas de cargo a `/v1/supplier-payments/options`, que exige `payables.pay`. Un rol con `payment_batches.create` sin ese permiso ve «No hay cuentas bancarias activas en PEN».
   2. **El detalle del lote se cierra al descargar el archivo del banco**, porque se recarga la lista; hay que volver a abrirlo para confirmar.
   3. **Al guardar una ficha en Clientes y actores**, el aviso dice «Party actualizada» (en inglés).

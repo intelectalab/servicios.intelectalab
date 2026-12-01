@@ -953,6 +953,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/payment-batches/{paymentBatch}/file', [PaymentBatchController::class, 'downloadFile'])->whereUuid('paymentBatch');
         });
         Route::middleware('permission:payment_batches.create')->group(function () {
+            Route::get('/payment-batches/options', [PaymentBatchController::class, 'options']);
             Route::post('/payment-batches', [PaymentBatchController::class, 'store']);
             Route::post('/payment-batches/{paymentBatch}/submit', [PaymentBatchController::class, 'submit'])->whereUuid('paymentBatch');
             Route::delete('/payment-batches/{paymentBatch}', [PaymentBatchController::class, 'destroy'])->whereUuid('paymentBatch');

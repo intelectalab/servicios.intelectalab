@@ -300,6 +300,22 @@ class PaymentBatchTest extends TestCase
         $this->assertSame(['Interbank', '200-3001234567', '00320000300123456789'], [$batch['items'][0]['beneficiary_bank'], $batch['items'][0]['beneficiary_account'], $batch['items'][0]['beneficiary_cci']]);
     }
 
+    public function test_who_builds_batches_sees_the_bank_accounts_without_the_manual_payment_permission(): void
+    {
+        $this->makeTenant(self::MODULES);
+        $bank = $this->createBankAccount(12000.0);
+        // Finanzas arma lotes (los aprueba otra persona) pero no paga a mano.
+        $this->as($this->makeUser('Finanzas', ['payment_batches.view', 'payment_batches.create', 'payables.view']));
+        $this->getJson('/api/v1/supplier-payments/options')->assertForbidden();
+        $accounts = $this->getJson('/api/v1/payment-batches/options')->assertOk()->json('accounts');
+        $this->assertSame([$bank], array_column($accounts, 'id'));
+        $this->assertEquals(12000.0, $accounts[0]['balance']);
+
+        // Sin permiso de crear lotes, no ve las cuentas.
+        $this->as($this->makeUser('Lectura', ['payment_batches.view']));
+        $this->getJson('/api/v1/payment-batches/options')->assertForbidden();
+    }
+
     public function test_batches_need_the_purchasing_module(): void
     {
         $this->makeTenant(['FINANZAS', 'CONTABILIDAD']);

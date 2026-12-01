@@ -213,14 +213,14 @@ export function ActorForm({
         await saveTerms(saved.customer_id);
         await saveSupplier(actor.id, saved.supplier_id);
         await saveCustom(actor.id);
-        onSaved(saved, "Party actualizada");
+        onSaved(saved, "Ficha actualizada");
       } else {
         const saved = await apiFetch<ActorDetail>("/v1/parties", { method: "POST", body: JSON.stringify({ ...fields, kind, roles }) });
         // La identidad ya existe: si un campo personalizado falla, se completa luego desde la tabla.
         await saveTerms(saved.customer_id).catch(() => undefined);
         await saveSupplier(saved.id, saved.supplier_id).catch(() => undefined);
         await saveCustom(saved.id).catch(() => undefined);
-        onSaved(saved, "Party creada en CORE");
+        onSaved(saved, "Ficha creada");
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -238,7 +238,7 @@ export function ActorForm({
     setSaving(true);
     try {
       await apiFetch(`/v1/parties/${duplicate.id}/roles`, { method: "POST", body: JSON.stringify({ role }) });
-      onOpenExisting(duplicate.id, "Rol agregado a la Party existente");
+      onOpenExisting(duplicate.id, "Rol agregado a la ficha existente");
     } catch (err) {
       setErrors({ form: err instanceof ApiError ? err.message : "No se pudo agregar el rol." });
       setSaving(false);

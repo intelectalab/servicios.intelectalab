@@ -36,7 +36,7 @@ export function CreatePaymentBatchModal({
   const totalAmount = payables.reduce((acc, p) => acc + p.balance_amount, 0);
 
   useEffect(() => {
-    apiFetchLater<{ accounts: PayAccount[] }>("/v1/supplier-payments/options")
+    apiFetchLater<{ accounts: PayAccount[] }>("/v1/payment-batches/options")
       .then((res) => {
         // Solo cuentas bancarias en la misma moneda que las facturas
         const valid = (res.accounts || []).filter((a) => a.account_type === "BANK" && a.currency === currency);
@@ -171,11 +171,14 @@ export function PaymentBatchDetailModal({
   batchId,
   onClose,
   onChanged,
+  onRefresh,
   toast,
 }: {
   batchId: string;
   onClose: () => void;
   onChanged: () => void;
+  /** Actualiza la lista sin cerrar el detalle (al descargar el archivo se sigue con «Confirmar pago masivo»). */
+  onRefresh?: () => void;
   toast: Toast;
 }) {
   const [data, setData] = useState<{ batch: PaymentBatch; creator_name: string | null; approver_name: string | null } | null>(null);
@@ -283,7 +286,8 @@ export function PaymentBatchDetailModal({
       a.remove();
       toast("Archivo bancario descargado", "success");
       await load();
-      onChanged();
+      if (onRefresh) onRefresh();
+      else onChanged();
     } catch {
       toast("No se pudo descargar el archivo bancario.", "danger");
     } finally {
