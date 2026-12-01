@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { TenantRegisterModal } from "@/components/landing/TenantRegisterModal";
 import { DemoVideoPlayer } from "@/components/landing/DemoVideoPlayer";
 import { LandingPricing } from "@/components/landing/LandingPricing";
+import { LandingBlogPosts } from "@/components/landing/LandingBlogPosts";
 import type { SaasPlan, SelectedPlan, BillingPeriod } from "@/types/saas-plan";
 import { initLanding } from "./landing-init";
 import { applyLandingLang, savedLandingLang, type LandingLang } from "./landing-i18n";
@@ -98,7 +100,7 @@ export default function MarketingPage() {
         <a className="navlink" href="#implementacion">Implementación</a>
         <a className="navlink" href="#precios">Precios</a>
         <a className="navlink" href="#faq">Preguntas</a>
-        <a className="navlink" href="#blog">Blog</a>
+        <Link className="navlink" href="/blog">Blog</Link>
       </nav>
       <div className="hdr-r">
         <div className="lang" role="group" aria-label="Idioma">
@@ -614,16 +616,17 @@ export default function MarketingPage() {
         <span className="eyebrow">Blog</span>
         <h2>Guías prácticas para empresas de servicios en Perú</h2>
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-start' }}><a className="btn btn-secondary" href="#">Ver todos los artículos <span className="ms">arrow_forward</span></a></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-start' }}><Link className="btn btn-secondary" href="/blog">Ver todos los artículos <span className="ms">arrow_forward</span></Link></div>
     </div>
-    <div className="posts">
-      <a className="post" href="#"><div className="post-cover c1"><span className="tag">Inventario</span><span className="big">KX</span></div><div className="post-b"><h3>Repuestos por técnico: cómo cargar cada material a su orden</h3><p>Almacenes móviles, kárdex valorizado y consumo por orden para que ningún repuesto quede sin facturar.</p><div className="post-m"><span>8 min de lectura · Oct 2026</span><b>Leer <span className="ms">arrow_forward</span></b></div></div></a>
-      <a className="post" href="#"><div className="post-cover c2"><span className="tag">Operaciones</span><span className="big">SLA</span></div><div className="post-b"><h3>Cómo definir tiempos de respuesta que sí puede cumplir</h3><p>Criterios para pactar SLA por tipo de cliente y medirlos sin hojas de cálculo.</p><div className="post-m"><span>6 min · Oct 2026</span><b>Leer <span className="ms">arrow_forward</span></b></div></div></a>
-      <a className="post" href="#"><div className="post-cover c3"><span className="tag">Tesorería</span><span className="big">S/</span></div><div className="post-b"><h3>Conciliación bancaria: de dos días a diez minutos al mes</h3><p>Cómo cruzar extractos con cobros y pagos sin trabajo manual.</p><div className="post-m"><span>5 min · Set 2026</span><b>Leer <span className="ms">arrow_forward</span></b></div></div></a>
-    </div>
+    <LandingBlogPosts />
     <div className="newsletter">
       <div><b>Boletín mensual para gerencia y finanzas</b><small>Cambios normativos y buenas prácticas, una vez al mes.</small></div>
-      <form id="f-news"><input type="email" required placeholder="correo@empresa.com.pe" aria-label="Correo electrónico" /><button className="btn btn-orange" type="submit">Suscribirme</button></form>
+      <form id="f-news" noValidate>
+        <div className="news-row"><input type="email" name="email" required placeholder="correo@empresa.com.pe" aria-label="Correo electrónico" /><button className="btn btn-orange" type="submit">Suscribirme</button></div>
+        <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hp" />
+        <label className="news-consent"><input type="checkbox" name="consent" required /> <span>Acepto recibir el boletín mensual y que mi correo se use solo para eso. Puedo darme de baja cuando quiera.</span></label>
+        <small className="news-msg" role="status" hidden></small>
+      </form>
     </div>
   </div>
 </section>
@@ -688,7 +691,7 @@ export default function MarketingPage() {
         </div>
       </div>
       <div><h4>Producto</h4><ul><li><a href="#modulos">Módulos</a></li><li><a href="#precios">Precios</a></li><li><a href="#demo">Videos</a></li><li><a href="#implementacion">Implementación</a></li><li><a href="#">Documentación API</a></li><li><a href="#">Novedades</a></li></ul></div>
-      <div><h4>Empresa</h4><ul><li><a href="#">Nosotros</a></li><li><a href="#blog">Blog</a></li><li><a href="#casos">Casos</a></li><li><a href="#">Partners</a></li><li><a href="#">Contacto comercial</a></li></ul></div>
+      <div><h4>Empresa</h4><ul><li><a href="#">Nosotros</a></li><li><Link href="/blog">Blog</Link></li><li><a href="#casos">Casos</a></li><li><a href="#">Partners</a></li><li><a href="#">Contacto comercial</a></li></ul></div>
       <div><h4>Soporte</h4><ul><li><a href="#">Centro de ayuda</a></li><li><a href="#faq">Preguntas frecuentes</a></li><li><a href="#">Estado del servicio</a></li><li><button type="button" data-chat>Chat en línea</button></li></ul></div>
       <div><h4>Legal</h4><ul><li><button type="button" data-legal="terminos">Términos y condiciones</button></li><li><button type="button" data-legal="privacidad">Política de privacidad</button></li><li><button type="button" data-legal="cookies">Política de cookies</button></li><li><button type="button" data-legal="sla">Nivel de servicio</button></li></ul>
         <div style={{ marginTop: '18px' }}><button className="lr-badge" type="button" data-open="m-lr"><span className="ms">menu_book</span><span><b>Libro de Reclamaciones</b><small>Ley N° 29571 · Indecopi</small></span></button></div>

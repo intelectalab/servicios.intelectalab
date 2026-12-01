@@ -1,0 +1,21 @@
+/* Texto de un artículo del blog: el mismo en la página pública, la vista previa y el editor de la consola. */
+.blog-article { font-size: 17px; line-height: 1.75; color: #1d1d1b; overflow-wrap: anywhere; }
+.blog-article > * + * { margin-top: 1.05em; }
+.blog-article h2 { font-size: 1.5em; line-height: 1.25; font-weight: 700; margin-top: 1.6em; letter-spacing: -0.01em; }
+.blog-article h3 { font-size: 1.22em; line-height: 1.3; font-weight: 700; margin-top: 1.4em; }
+.blog-article a { color: #1679ab; text-decoration: underline; text-underline-offset: 2px; }
+.blog-article ul { list-style: disc; padding-left: 1.4em; }
+.blog-article ol { list-style: decimal; padding-left: 1.4em; }
+.blog-article li + li { margin-top: 0.35em; }
+.blog-article blockquote { border-left: 4px solid #1b8fc9; background: #f3f9fd; padding: 0.7em 1em; border-radius: 0 8px 8px 0; color: #374151; }
+.blog-article img { display: block; max-width: 100%; height: auto; border-radius: 10px; margin-left: auto; margin-right: auto; }
+.blog-article hr { border: 0; border-top: 1px solid #e5e7eb; margin: 2em 0; }
+.blog-article code { background: #f1f5f9; border-radius: 4px; padding: 0.1em 0.35em; font-size: 0.9em; }
+.blog-article pre { background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 1em; overflow-x: auto; font-size: 0.88em; line-height: 1.55; }
+.blog-article pre code { background: none; padding: 0; color: inherit; }
+.blog-article p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: #9ca3af; float: left; height: 0; pointer-events: none; }
+[data-theme="dark"] .blog-article { color: #e5e7eb; }
+[data-theme="dark"] .blog-article a { color: #7ccbf2; }
+[data-theme="dark"] .blog-article blockquote { background: #14324a; color: #d1d5db; }
+[data-theme="dark"] .blog-article code { background: #1e293b; }
+[data-theme="dark"] .blog-article hr { border-top-color: #334155; }

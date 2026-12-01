@@ -91,6 +91,15 @@ Route::prefix('v1')->group(function () {
     // Orden y bloques visibles de la landing (los define el superadmin).
     Route::get('/public/landing-blocks', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\LandingBlocksController::class, 'show'])->middleware('throttle:60,1,landing-blocks');
     Route::get('/public/contact', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\LandingBlocksController::class, 'contact'])->middleware('throttle:60,1,landing-contact');
+    // Blog de la landing (/blog y cada artículo) y boletín, sin sesión.
+    Route::prefix('public/blog')->group(function () {
+        $blog = \App\Modules\Subscription\Http\Controllers\BlogPublicController::class;
+        Route::get('/', [$blog, 'index'])->middleware('throttle:120,1,blog-read');
+        Route::get('/posts/{slug}', [$blog, 'show'])->middleware('throttle:120,1,blog-read');
+        Route::get('/images/{name}', [$blog, 'image'])->middleware('throttle:600,1,blog-images');
+        Route::post('/newsletter', [$blog, 'subscribe'])->middleware('throttle:5,10,newsletter');
+        Route::post('/newsletter/unsubscribe', [$blog, 'unsubscribe'])->middleware('throttle:20,10,newsletter-off');
+    });
 
     Route::middleware('auth:sanctum')->post('/logout', [AuthController::class, 'logout']);
 
@@ -1307,6 +1316,19 @@ Route::prefix('v1')->group(function () {
         Route::get('/settings', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformSettingsController::class, 'show']);
         Route::put('/settings', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformSettingsController::class, 'update']);
         Route::put('/landing-blocks', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\LandingBlocksController::class, 'update']);
+        // Blog de la landing y suscriptores del boletín.
+        Route::prefix('blog')->group(function () {
+            $blog = \App\Modules\Subscription\Http\Controllers\SuperAdmin\BlogController::class;
+            Route::get('/posts', [$blog, 'index']);
+            Route::post('/posts', [$blog, 'store']);
+            Route::get('/posts/{post}', [$blog, 'show']);
+            Route::put('/posts/{post}', [$blog, 'update']);
+            Route::delete('/posts/{post}', [$blog, 'destroy']);
+            Route::post('/posts/{post}/publish', [$blog, 'publish']);
+            Route::post('/posts/{post}/unpublish', [$blog, 'unpublish']);
+            Route::post('/images', [$blog, 'uploadImage'])->middleware('throttle:30,1,blog-upload');
+            Route::get('/subscribers', [$blog, 'subscribers']);
+        });
 
         // Auditoría de plataforma (acciones del super admin)
         Route::get('/audit', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformAuditController::class, 'index']);

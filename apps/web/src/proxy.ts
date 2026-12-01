@@ -36,8 +36,9 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const host = SPLIT_DOMAINS ? request.headers.get("host")?.toLowerCase() : null;
 
-  // En el dominio público solo vive la landing: lo demás se abre en el del sistema.
-  if (SPLIT_DOMAINS && host === SITE_HOST && pathname !== "/") {
+  // En el dominio público viven la landing y el blog: lo demás se abre en el del sistema.
+  const isPublicSite = pathname === "/" || pathname === "/blog" || pathname.startsWith("/blog/");
+  if (SPLIT_DOMAINS && host === SITE_HOST && !isPublicSite) {
     return NextResponse.redirect(new URL(`${pathname}${search}`, APP_URL));
   }
 

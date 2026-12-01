@@ -210,13 +210,30 @@ export function initLanding() {
       finish(e.target);
     });
 
-  const fNews = $("#f-news");
+  // Boletín: guarda el correo con su aceptación (Ley 29733); la respuesta no revela si ya estaba.
+  const fNews: any = $("#f-news");
   if (fNews)
-    fNews.addEventListener("submit", (e: any) => {
+    fNews.addEventListener("submit", async (e: any) => {
       e.preventDefault();
-      const f = e.target;
-      f.innerHTML =
-        '<span class="chip ok" style="height:auto;padding:10px 12px"><span class="ms" style="font-size:16px">check</span>Suscripción registrada</span>';
+      const msg: any = fNews.querySelector(".news-msg");
+      const btn: any = fNews.querySelector("button[type=submit]");
+      const email = (fNews.elements.email?.value || "").trim();
+      const consent = Boolean(fNews.elements.consent?.checked);
+      const show = (text: string, err = false) => { if (msg) { msg.textContent = text; msg.hidden = false; msg.classList.toggle("err", err); } };
+      if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return show("Escribe un correo válido.", true);
+      if (!consent) return show("Marca la casilla para aceptar recibir el boletín.", true);
+      if (btn) btn.disabled = true;
+      try {
+        const res: any = await apiFetch("/v1/public/blog/newsletter", {
+          method: "POST", body: JSON.stringify({ email, consent: true, website: fNews.elements.website?.value || "" }),
+        });
+        fNews.innerHTML = '<span class="chip ok" style="height:auto;padding:10px 12px"><span class="ms" style="font-size:16px">check</span></span>';
+        const chip: any = fNews.querySelector(".chip");
+        if (chip) chip.append(res?.message || "Listo: recibirás el boletín una vez al mes.");
+      } catch (err: any) {
+        show(err?.errors ? (Object.values(err.errors)[0] as any)?.[0] : "No se pudo registrar. Inténtalo de nuevo en unos minutos.", true);
+        if (btn) btn.disabled = false;
+      }
     });
 
   /* Module filter */
@@ -911,6 +928,11 @@ export function initLanding() {
   }
 
   applyBlocks();
+  // Desde el blog (/blog): «Solicitar demo» llega con #solicitar-demo y abre el formulario.
+  if (window.location.hash === "#solicitar-demo") {
+    const open: any = document.querySelector('[data-open="m-demo"]');
+    if (open) setTimeout(() => open.click(), 300);
+  }
   // Lo que definió el superadmin (sin configuración, el orden de siempre).
   apiFetch("/v1/public/landing-blocks")
     .then((data) => {
