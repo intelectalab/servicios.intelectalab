@@ -103,12 +103,24 @@ Las canceladas no se muestran. Es adonde lleva el aviso «Trabajo terminado».
 - **Landing:** el video carga (239 s) y el capítulo 3 salta a 1:57 y queda marcado.
 - **Lo que no se probó:** la llegada real de un aviso a un celular. Requiere el servicio de avisos del navegador en un celular de verdad, y en local, además, PHP arrancado con `OPENSSL_CONF`.
 
-## 4. Pendiente
+## 4. Despliegue (2026-12-01)
 
-- **En el servidor:**
-  - correr `composer install`;
-  - generar las claves VAPID con `php artisan portal:vapid-keys` y ponerlas en el `.env`;
-  - correr la migración `2026_12_01_000100`.
+- **Lo que se subió:**
+  - GitHub y el servidor quedan en `deea912`, que incluye `368b8c1`.
+  - `deploy.sh` respaldó antes de actualizar (`/root/backups/erp/20261201_063443_antes_deploy_4118e5b`) e instaló la librería con composer.
+  - Corrieron las migraciones `2026_11_30_000100`, `000200` y `000300` y `2026_12_01_000100` (lote 17).
+  - Recompiló la web.
+- **Lo que se comprobó después:**
+  - la web responde 200 y la API 401;
+  - RLS activo en `payment_batches`, `payment_batch_items` y `portal_push_subscriptions`;
+  - el logo, el video y el contacto público responden;
+  - de los procesos pm2, solo se reinició el del ERP; los de otros sitios quedaron igual.
+- **Claves VAPID del servidor:** se generaron y agregaron al `.env` de producción. Respaldo y vuelta atrás en `/root/backups/vapid_20261201/LEEME.txt`.
+- **Contacto de la plataforma:** en producción tiene datos de ejemplo (WhatsApp 51999999998, soporte@erp-saas.com). El chat de la landing manda a ese número hasta que se pongan los reales en Consola → Configuración.
+
+## 5. Pendiente
+
+- **Poner el WhatsApp y el correo reales** de la plataforma en Consola → Configuración (producción).
 - **Probar un aviso real en un celular**, ya con el servidor en https.
 - **Mensajes de validación en inglés:** la API usa `APP_LOCALE=en` y no tiene traducción al castellano de los mensajes de Laravel. Cada pantalla define los suyos, pero un campo sin mensaje propio responde en inglés. Conviene agregar `lang/es/validation.php` y pasar a `APP_LOCALE=es`.
 - **Cuenta de prueba creada en local:** un usuario de portal (Portal Admin) para «Clínica San Gabriel», en la empresa de ejemplo. Sus datos están solo en el scratchpad de esta sesión. Se puede desactivar desde «Usuarios del portal».
