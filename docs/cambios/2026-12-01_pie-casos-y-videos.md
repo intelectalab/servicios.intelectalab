@@ -84,7 +84,19 @@ Tres arreglos de la landing:
   - **`/nosotros` y `/contacto`:** cargan con los datos de la empresa y los canales, y en celular (390 px) no se desbordan;
   - **consola → Casos**, con la API simulada (no hay sesión de superadmin local): crear un caso con cifra, autorización y publicación; «Publicar» deshabilitado sin autorización; borrar.
 
-## 4. Pendiente
+## 4. Despliegue (2026-12-01)
+
+- **Lo que se subió:** GitHub y el servidor quedan en `a1d2884`. `deploy.sh` respaldó antes de actualizar (`/root/backups/erp/20261201_140332_antes_deploy_f5aa0ac`; registro en `/root/backups/deploy_20261201_landing.log`), corrió la migración `2026_12_01_000500` y recompiló la web.
+- **Lo que se comprobó después:**
+  - `/nosotros` y `/contacto` responden con el RUC y los canales;
+  - los tres videos y sus pósters se sirven, también por partes, para poder adelantar;
+  - la landing tiene las tres tarjetas nuevas y ya no los enlaces quitados;
+  - no hay casos publicados, así que el bloque «Casos» no se muestra;
+  - la consola de casos pide sesión;
+  - sin errores en el log de la API;
+  - de los procesos pm2, solo se reinició el del ERP.
+
+## 5. Pendiente
 
 - **Contacto de la plataforma en producción:** WhatsApp y correo siguen con datos de ejemplo (51999999998, soporte@erp-saas.com), y `/contacto` los muestra. Hay que poner los reales en Consola → Configuración.
 - **Íconos de redes sociales del pie** (LinkedIn, YouTube, Facebook y X): siguen yendo a `#`. Faltan las direcciones reales, o quitarlos.
@@ -98,4 +110,3 @@ Tres arreglos de la landing:
   3. **Al guardar una ficha en Clientes y actores**, el aviso dice «Party actualizada» (en inglés).
   4. **El archivo del banco no entra en el visor:** las líneas largas del TXT se cortan a la derecha.
   5. **Hora de una OT creada por la API** sin zona horaria: se ve 5 horas antes. Puede ser solo cómo se envió.
-- **Al desplegar:** migración `2026_12_01_000500`.
