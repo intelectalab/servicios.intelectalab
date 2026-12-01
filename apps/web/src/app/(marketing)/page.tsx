@@ -765,105 +765,39 @@ export default function MarketingPage() {
   </div>
 </aside>
 
-{/* ================= MODAL · CONTRATAR PLAN ================= */}
-<div className="overlay" id="m-plan" hidden>
-  <div className="modal" role="dialog" aria-modal="true" aria-labelledby="t-plan">
-    <div className="modal-h"><div><h3 id="t-plan">Contratar plan</h3><p>Complete los datos y un asesor le enviará el contrato y la primera factura.</p></div><button className="x" type="button" data-close aria-label="Cerrar"><span className="ms">close</span></button></div>
-    <form id="f-plan">
-      <div className="modal-b" data-form>
-        <div className="sum"><b id="p-name">Plan Empresa</b><strong id="p-price">$499 <span>/ mes + IGV</span></strong><small id="p-desc"></small></div>
-        <fieldset>
-          <legend><i>1</i>Plan y periodo</legend>
-          <div className="fg"><label htmlFor="p-sel">Plan</label><select id="p-sel"><option value="Servicios">Servicios</option><option value="Empresa">Empresa</option><option value="Corporativo">Corporativo</option></select></div>
-          <div className="seg" id="p-per"><label><input type="radio" name="per" value="m" defaultChecked /><span>Mensual<small>Sin permanencia</small></span></label><label><input type="radio" name="per" value="a" /><span>Anual<small>2 meses sin costo</small></span></label></div>
-          <div className="fr">
-            <div className="fg"><label htmlFor="p-users">Usuarios estimados</label><input id="p-users" type="number" min="1" max={500} defaultValue={10} /></div>
-            <div className="fg"><label htmlFor="p-start">Inicio deseado</label><input id="p-start" type="date" /></div>
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend><i>2</i>Datos de facturación</legend>
-          <div className="fr">
-            <div className="fg"><label htmlFor="p-ruc">RUC *</label><input id="p-ruc" required inputMode="numeric" pattern="\d{11}" maxLength={11} placeholder="20XXXXXXXXX" title="11 dígitos" /></div>
-            <div className="fg"><label htmlFor="p-rs">Razón social *</label><input id="p-rs" required /></div>
-          </div>
-          <div className="fg"><label htmlFor="p-dir">Dirección fiscal</label><input id="p-dir" placeholder="Av., distrito, provincia" /></div>
-        </fieldset>
-        <fieldset>
-          <legend><i>3</i>Contacto responsable</legend>
-          <div className="fr">
-            <div className="fg"><label htmlFor="p-nom">Nombre y cargo *</label><input id="p-nom" required /></div>
-            <div className="fg"><label htmlFor="p-tel">Teléfono *</label><input id="p-tel" type="tel" required /></div>
-          </div>
-          <div className="fg"><label htmlFor="p-mail">Correo corporativo *</label><input id="p-mail" type="email" required /></div>
-          <div className="fg"><label htmlFor="p-com">Comentarios</label><textarea id="p-com" style={{ height: '66px' }} placeholder="Sistema actual, número de sedes, módulos de interés…"></textarea></div>
-        </fieldset>
-        <label className="check"><input type="checkbox" required /> <span>Acepto los <a href="#" data-legal="terminos">términos del servicio</a> y la <a href="#" data-legal="privacidad">política de privacidad</a>.</span></label>
-      </div>
-      <div className="done" data-done hidden><span className="ms">task_alt</span><h4>Solicitud de contratación registrada</h4><code id="p-code">—</code><dl id="p-dl"></dl><p>Un asesor le enviará el contrato y la factura en las próximas horas hábiles. La prueba de 30 días se activa al confirmar el correo.</p></div>
-      <div className="modal-f" data-foot><button className="btn btn-secondary" type="button" data-swap="m-cita">Prefiero agendar una cita</button><button className="btn btn-primary" type="submit">Enviar solicitud</button></div>
-    </form>
-  </div>
-</div>
-
-{/* ================= MODAL · AGENDAR CITA ================= */}
-<div className="overlay" id="m-cita" hidden>
-  <div className="modal" role="dialog" aria-modal="true" aria-labelledby="t-cita">
-    <div className="modal-h"><div><h3 id="t-cita">Agendar cita</h3><p>Reunión de 30 minutos con un asesor. Horario de Lima (GMT−5).</p></div><button className="x" type="button" data-close aria-label="Cerrar"><span className="ms">close</span></button></div>
-    <form id="f-cita">
-      <div className="modal-b" data-form>
-        <fieldset>
-          <legend><i>1</i>Motivo y modalidad</legend>
-          <div className="fr">
-            <div className="fg"><label htmlFor="c-plan">Plan de interés</label><select id="c-plan"><option>Servicios</option><option>Empresa</option><option>Corporativo</option><option>Aún no lo sé</option></select></div>
-            <div className="fg"><label htmlFor="c-tema">Tema</label><select id="c-tema"><option>Demostración del sistema</option><option>Resolver dudas de precio</option><option>Migración de datos</option><option>Marca blanca</option></select></div>
-          </div>
-          <div className="seg" style={{ "--n": 3 } as React.CSSProperties}><label><input type="radio" name="mod" value="Videollamada" defaultChecked /><span>Videollamada<small>Teams o Meet</small></span></label><label><input type="radio" name="mod" value="Llamada telefónica" /><span>Llamada<small>Teléfono</small></span></label><label><input type="radio" name="mod" value="Presencial (Lima)" /><span>Presencial<small>Solo Lima</small></span></label></div>
-        </fieldset>
-        <fieldset>
-          <legend><i>2</i>Fecha y hora</legend>
-          <div className="days" id="days" role="group" aria-label="Fecha"></div>
-          <div className="slots" id="slots" role="group" aria-label="Hora"></div>
-          <div className="pick-err" id="pick-err" hidden>Seleccione una fecha y una hora.</div>
-        </fieldset>
-        <fieldset>
-          <legend><i>3</i>Sus datos</legend>
-          <div className="fr">
-            <div className="fg"><label htmlFor="c-nom">Nombre y cargo *</label><input id="c-nom" required /></div>
-            <div className="fg"><label htmlFor="c-emp">Empresa *</label><input id="c-emp" required /></div>
-          </div>
-          <div className="fr">
-            <div className="fg"><label htmlFor="c-mail">Correo *</label><input id="c-mail" type="email" required /></div>
-            <div className="fg"><label htmlFor="c-tel">Teléfono *</label><input id="c-tel" type="tel" required /></div>
-          </div>
-        </fieldset>
-        <label className="check"><input type="checkbox" required /> <span>Acepto la <a href="#" data-legal="privacidad">política de privacidad</a> para coordinar la reunión.</span></label>
-      </div>
-      <div className="done" data-done hidden><span className="ms">event_available</span><h4>Cita agendada</h4><dl id="c-dl"></dl><p>Le enviaremos la invitación y el enlace de la reunión a su correo.</p></div>
-      <div className="modal-f" data-foot><button className="btn btn-secondary" type="button" data-close>Cancelar</button><button className="btn btn-primary" type="submit">Confirmar cita</button></div>
-    </form>
-  </div>
-</div>
-
 {/* ================= MODAL · DEMO ================= */}
 <div className="overlay" id="m-demo" hidden>
-  <div className="modal sm" role="dialog" aria-modal="true" aria-labelledby="t-demo">
-    <div className="modal-h"><div><h3 id="t-demo">Agendar demo</h3><p>Videollamada de 30 minutos con un consultor.</p></div><button className="x" type="button" data-close aria-label="Cerrar"><span className="ms">close</span></button></div>
+  <div className="modal" role="dialog" aria-modal="true" aria-labelledby="t-demo">
+    <div className="modal-h"><div><h3 id="t-demo">Agendar demo</h3><p>Reunión de 30 minutos con un consultor. Horario de Lima (GMT−5).</p></div><button className="x" type="button" data-close aria-label="Cerrar"><span className="ms">close</span></button></div>
     <form id="f-demo">
       <div className="modal-b" data-form>
-        <div className="fr">
-          <div className="fg"><label htmlFor="d1">Nombre y cargo *</label><input id="d1" required placeholder="Ana Torres · Gerente de finanzas" /></div>
-          <div className="fg"><label htmlFor="d2">RUC y razón social *</label><input id="d2" required placeholder="20XXXXXXXXX · Empresa S.A.C." /></div>
-        </div>
-        <div className="fr">
-          <div className="fg"><label htmlFor="d3">Correo corporativo *</label><input id="d3" type="email" required placeholder="nombre@empresa.com.pe" /></div>
-          <div className="fg"><label htmlFor="d4">Teléfono</label><input id="d4" type="tel" placeholder="9XX XXX XXX" /></div>
-        </div>
-        <div className="fr">
-          <div className="fg"><label htmlFor="d5">Colaboradores</label><select id="d5"><option>1 a 15</option><option>16 a 50</option><option>51 a 200</option><option>Más de 200</option></select></div>
-          <div className="fg"><label htmlFor="d6">Interés principal</label><select id="d6"><option>Operación y órdenes de servicio</option><option>Facturación y SUNAT</option><option>Tesorería y cobranzas</option><option>Inventario y almacén</option><option>Marca blanca</option></select></div>
-        </div>
-        <label className="check"><input type="checkbox" required /> <span>Acepto la <a href="#" data-legal="privacidad">política de privacidad</a> y el uso de mis datos para coordinar la demostración.</span></label>
+        <fieldset>
+          <legend><i>1</i>Sus datos</legend>
+          <div className="fr">
+            <div className="fg"><label htmlFor="d1">Nombre y cargo *</label><input id="d1" required maxLength={200} placeholder="Ana Torres · Gerente de finanzas" /></div>
+            <div className="fg"><label htmlFor="d2">RUC y razón social *</label><input id="d2" required maxLength={250} placeholder="20XXXXXXXXX · Empresa S.A.C." /></div>
+          </div>
+          <div className="fr">
+            <div className="fg"><label htmlFor="d3">Correo corporativo *</label><input id="d3" type="email" required maxLength={255} placeholder="nombre@empresa.com.pe" /></div>
+            <div className="fg"><label htmlFor="d4">Teléfono</label><input id="d4" type="tel" maxLength={40} placeholder="9XX XXX XXX" /></div>
+          </div>
+          <div className="fr">
+            <div className="fg"><label htmlFor="d5">Colaboradores</label><select id="d5"><option>1 a 15</option><option>16 a 50</option><option>51 a 200</option><option>Más de 200</option></select></div>
+            <div className="fg"><label htmlFor="d6">Interés principal</label><select id="d6"><option>Operación y órdenes de servicio</option><option>Facturación y SUNAT</option><option>Tesorería y cobranzas</option><option>Inventario y almacén</option><option>Marca blanca</option></select></div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend><i>2</i>La reunión</legend>
+          <div className="seg" style={{ "--n": 3 } as React.CSSProperties}><label><input type="radio" name="dmod" value="VIDEO" defaultChecked /><span>Videollamada<small>Teams o Meet</small></span></label><label><input type="radio" name="dmod" value="PHONE" /><span>Llamada<small>Teléfono</small></span></label><label><input type="radio" name="dmod" value="ONSITE" /><span>Presencial<small>Solo Lima</small></span></label></div>
+          <div className="fr">
+            <div className="fg"><label htmlFor="d7">Fecha preferida</label><input id="d7" type="date" /></div>
+            <div className="fg"><label htmlFor="d8">Franja horaria</label><select id="d8"><option value="ANY">Cualquier hora</option><option value="MORNING">Mañana (9:00 a 13:00)</option><option value="AFTERNOON">Tarde (14:00 a 18:00)</option></select></div>
+          </div>
+          <div className="fg"><label htmlFor="d9">Comentarios</label><textarea id="d9" maxLength={2000} style={{ height: '66px' }} placeholder="Sistema actual, número de sedes, módulos de interés…"></textarea></div>
+        </fieldset>
+        <input type="text" name="website" id="d-hp" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hp" />
+        <p className="lr-err" id="d-err" role="alert" hidden></p>
+        <label className="check"><input type="checkbox" id="d-ok" required /> <span>Acepto la <a href="#" data-legal="privacidad">política de privacidad</a> y el uso de mis datos para coordinar la demostración.</span></label>
       </div>
       <div className="done" data-done hidden><span className="ms">event_available</span><h4>Solicitud registrada</h4><p>Un consultor le escribirá en las próximas horas hábiles para confirmar fecha y hora.</p></div>
       <div className="modal-f" data-foot><button className="btn btn-secondary" type="button" data-close>Cancelar</button><button className="btn btn-orange" type="submit">Solicitar demo</button></div>

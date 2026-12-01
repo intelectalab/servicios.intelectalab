@@ -127,6 +127,13 @@ export function initLanding() {
     if (id === "m-demo") {
       const f = $("#f-demo");
       if (f && f.querySelector("[data-form]").hidden) resetForm(f, demoFoot);
+      // Fecha preferida: desde mañana y hasta 3 meses (lo confirma el consultor).
+      const d7: any = $("#d7");
+      if (d7) {
+        const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
+        d7.min = day(1);
+        d7.max = day(89);
+      }
     }
     if (id === "m-lr") {
       const f = $("#f-lr");
@@ -202,11 +209,38 @@ export function initLanding() {
     t.addEventListener("click", () => showTab(t.dataset.tab))
   );
 
-  const fDemo = $("#f-demo");
+  // «Solicitar demo»: la solicitud llega a la consola (Solicitudes de demo) y avisa a la plataforma.
+  const fDemo: any = $("#f-demo");
   if (fDemo)
-    fDemo.addEventListener("submit", (e: any) => {
+    fDemo.addEventListener("submit", async (e: any) => {
       e.preventDefault();
-      finish(e.target);
+      const field = (id: string) => ((document.getElementById(id) as any)?.value || "").trim();
+      const err: any = $("#d-err");
+      if (err) err.hidden = true;
+      if (!fDemo.reportValidity()) return;
+      const submit: any = fDemo.querySelector("[data-foot] button[type=submit]");
+      if (submit) submit.disabled = true;
+      const mod: any = fDemo.querySelector('input[name="dmod"]:checked');
+      try {
+        await apiFetch("/v1/public/demo-requests", {
+          method: "POST",
+          body: JSON.stringify({
+            contact_name: field("d1"), company: field("d2"), email: field("d3"), phone: field("d4"),
+            team_size: field("d5"), interest: field("d6"), modality: mod ? mod.value : "VIDEO",
+            preferred_date: field("d7") || null, preferred_slot: field("d8") || null, message: field("d9"),
+            consent: Boolean((document.getElementById("d-ok") as any)?.checked), website: field("d-hp"),
+          }),
+        });
+        finish(fDemo);
+      } catch (ex: any) {
+        if (err) {
+          err.textContent = ex?.status === 429
+            ? "Ya recibimos varias solicitudes desde su conexión. Inténtelo de nuevo en unos minutos."
+            : ex?.errors ? (Object.values(ex.errors)[0] as any)?.[0] : "No se pudo enviar la solicitud. Inténtelo de nuevo en unos minutos.";
+          err.hidden = false;
+        }
+        if (submit) submit.disabled = false;
+      }
     });
 
   // Libro de Reclamaciones: la hoja se registra en el sistema con su número correlativo (Ley 29571).
@@ -497,256 +531,6 @@ export function initLanding() {
       if (i) i.value = "";
       answer(v);
     });
-
-  /* ===== Contratar plan ===== */
-  const PLANS: Record<string, any> = {
-    Servicios: {
-      m: 299,
-      a: 249,
-      d: "Hasta 15 usuarios · 1 razón social · operación y facturación",
-    },
-    Empresa: {
-      m: 499,
-      a: 416,
-      d: "Hasta 50 usuarios · 3 razones sociales · tesorería, SLA e integración contable",
-    },
-    Corporativo: {
-      m: null,
-      a: null,
-      d: "Usuarios sin tope · base dedicada · marca blanca",
-    },
-  };
-  const planFoot =
-    '<button class="btn btn-secondary" type="button" data-swap="m-cita">Prefiero agendar una cita</button><button class="btn btn-primary" type="submit">Enviar solicitud</button>';
-  const citaFoot =
-    '<button class="btn btn-secondary" type="button" data-close>Cancelar</button><button class="btn btn-primary" type="submit">Confirmar cita</button>';
-  let curPlan = "Empresa";
-
-  function paintPlan() {
-    const checkedRadio: any = $(
-      '#f-plan input[name="per"]:checked'
-    );
-    const per = checkedRadio ? checkedRadio.value : "m";
-    const P = PLANS[curPlan] || PLANS["Empresa"];
-    const pName = $("#p-name");
-    if (pName) pName.textContent = "Plan " + curPlan;
-    const pDesc = $("#p-desc");
-    if (pDesc) pDesc.textContent = P.d;
-    const pSel = $("#p-sel");
-    if (pSel) pSel.value = curPlan;
-    const tPlan = $("#t-plan");
-    if (tPlan) {
-      tPlan.textContent =
-        curPlan === "Corporativo"
-          ? "Solicitar cotización · Corporativo"
-          : "Contratar plan " + curPlan;
-    }
-    const pPer = $("#p-per");
-    if (pPer) pPer.hidden = curPlan === "Corporativo";
-    const pPrice = $("#p-price");
-    if (pPrice) {
-      pPrice.innerHTML =
-        P.m == null
-          ? "A cotizar"
-          : "$" +
-            (per === "a" ? P.a : P.m) +
-            " <span>/ mes + IGV" +
-            (per === "a" ? " · pago anual" : "") +
-            "</span>";
-    }
-  }
-
-  const pSel = $("#p-sel");
-  if (pSel)
-    pSel.addEventListener("change", (e: any) => {
-      curPlan = e.target.value;
-      paintPlan();
-    });
-
-  $$('#f-plan input[name="per"]').forEach((r: any) =>
-    r.addEventListener("change", paintPlan)
-  );
-
-  const pStart: any = $("#p-start");
-  if (pStart) {
-    const d = new Date();
-    d.setDate(d.getDate() + 7);
-    pStart.value = d.toISOString().slice(0, 10);
-    pStart.min = new Date().toISOString().slice(0, 10);
-  }
-
-  const fPlan = $("#f-plan");
-  if (fPlan)
-    fPlan.addEventListener("submit", (e: any) => {
-      e.preventDefault();
-      const checkedPer: any = $('#f-plan input[name="per"]:checked');
-      const per = checkedPer ? checkedPer.value : "m";
-      const code =
-        "SC-" +
-        new Date().getFullYear() +
-        "-" +
-        (Math.floor(Math.random() * 9000) + 1000);
-      const pCode = $("#p-code");
-      if (pCode) pCode.textContent = code;
-      const rows = [
-        ["Plan", curPlan],
-        [
-          "Periodo",
-          curPlan === "Corporativo"
-            ? "Por cotizar"
-            : per === "a"
-            ? "Anual"
-            : "Mensual",
-        ],
-        ["Empresa", ($("#p-rs")?.value || "") + " · RUC " + ($("#p-ruc")?.value || "")],
-        ["Contacto", $("#p-mail")?.value || ""],
-      ];
-      const pDl = $("#p-dl");
-      if (pDl) {
-        pDl.innerHTML = "";
-        rows.forEach(([k, v]) => {
-          const dt = document.createElement("dt");
-          dt.textContent = k;
-          const dd = document.createElement("dd");
-          dd.textContent = v;
-          pDl.append(dt, dd);
-        });
-      }
-      finish(e.target);
-    });
-
-  /* ===== Agendar cita ===== */
-  let pickDay: any = null;
-  let pickSlot: any = null;
-
-  function buildDays() {
-    const wrap = $("#days");
-    if (!wrap) return;
-    wrap.innerHTML = "";
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    let n = 0;
-    while (n < 10) {
-      d.setDate(d.getDate() + 1);
-      const w = d.getDay();
-      if (w === 0 || w === 6) continue;
-      n++;
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "day";
-      b.setAttribute("aria-pressed", "false");
-      b.dataset.iso = d.toISOString().slice(0, 10);
-      b.dataset.label = d.toLocaleDateString("es-PE", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-      });
-      b.innerHTML =
-        "<small>" +
-        d.toLocaleDateString("es-PE", { weekday: "short" }) +
-        "</small>" +
-        d.getDate() +
-        " " +
-        d.toLocaleDateString("es-PE", { month: "short" }).replace(".", "");
-      b.addEventListener("click", () => {
-        $$(".day").forEach((x: any) =>
-          x.setAttribute("aria-pressed", String(x === b))
-        );
-        pickDay = b;
-        pickSlot = null;
-        buildSlots(b.dataset.iso);
-      });
-      wrap.appendChild(b);
-    }
-    buildSlots(null);
-  }
-
-  function buildSlots(iso: string | null) {
-    const wrap = $("#slots");
-    if (!wrap) return;
-    wrap.innerHTML = "";
-    const hours = [
-      "09:00",
-      "10:00",
-      "11:00",
-      "12:00",
-      "14:00",
-      "15:00",
-      "16:00",
-      "17:00",
-    ];
-    hours.forEach((h, i) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "slot";
-      b.textContent = h;
-      b.setAttribute("aria-pressed", "false");
-      const seed = iso
-        ? (parseInt(iso.replace(/-/g, ""), 10) + i * 7) % 5
-        : 0;
-      b.disabled = !iso || seed === 0;
-      b.addEventListener("click", () => {
-        $$(".slot").forEach((x: any) =>
-          x.setAttribute("aria-pressed", String(x === b))
-        );
-        pickSlot = h;
-        const err = $("#pick-err");
-        if (err) err.hidden = true;
-      });
-      wrap.appendChild(b);
-    });
-  }
-
-  const fCita = $("#f-cita");
-  if (fCita)
-    fCita.addEventListener("submit", (e: any) => {
-      e.preventDefault();
-      if (!pickDay || !pickSlot) {
-        const err = $("#pick-err");
-        if (err) err.hidden = false;
-        return;
-      }
-      const checkedMod: any = $('#f-cita input[name="mod"]:checked');
-      const mod = checkedMod ? checkedMod.value : "Videollamada";
-      const rows = [
-        ["Fecha", pickDay.dataset.label],
-        ["Hora", pickSlot + " (Lima)"],
-        ["Modalidad", mod],
-        ["Plan", $("#c-plan")?.value || ""],
-        ["Tema", $("#c-tema")?.value || ""],
-      ];
-      const cDl = $("#c-dl");
-      if (cDl) {
-        cDl.innerHTML = "";
-        rows.forEach(([k, v]) => {
-          const dt = document.createElement("dt");
-          dt.textContent = k;
-          const dd = document.createElement("dd");
-          dd.textContent = v;
-          cDl.append(dt, dd);
-        });
-      }
-      finish(e.target);
-    });
-
-  document.addEventListener(
-    "click",
-    (e: any) => {
-      const b = e.target?.closest?.("[data-plan]");
-      if (!b) return;
-      if (b.dataset.open === "m-plan") {
-        curPlan = b.dataset.plan;
-      }
-      if (b.dataset.open === "m-cita") {
-        const v = b.dataset.plan;
-        setTimeout(() => {
-          const cPlan: any = $("#c-plan");
-          if (cPlan) cPlan.value = v;
-        }, 0);
-      }
-    },
-    true
-  );
 
   /* Cookies */
   const ck = $("#cookie");

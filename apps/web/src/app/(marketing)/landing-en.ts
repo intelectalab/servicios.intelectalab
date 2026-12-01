@@ -751,5 +751,12 @@ export const EN: Record<string, string> = {
   "“Cada acta firmada en campo genera la pre-factura en minutos. Antes la conciliación de horas nos tomaba casi dos semanas después del cierre.”": "“Every report signed in the field generates the pre-invoice in minutes. Before, reconciling hours took us almost two weeks after close.”",
   "“Cada factura, cobro y compra llega sola a nuestra contabilidad. Ya no digitamos dos veces y el cierre sale en un día.”": "“Every invoice, collection, and purchase reaches our accounting on its own. We no longer key things twice and the close is done in a day.”",
   "“Controlamos repuestos por cuadrilla y prometemos tiempos que sí cumplimos. Los clientes renuevan porque ven el SLA medido.”": "“We control spare parts by crew and promise times we actually meet. Customers renew because they see the SLA measured.”",
-  "−6 días": "−6 days"
+  "−6 días": "−6 days",
+  "Cualquier hora": "Any time",
+  "Fecha preferida": "Preferred date",
+  "Franja horaria": "Time slot",
+  "La reunión": "The meeting",
+  "Mañana (9:00 a 13:00)": "Morning (9:00 to 13:00)",
+  "Tarde (14:00 a 18:00)": "Afternoon (14:00 to 18:00)",
+  "Reunión de 30 minutos con un consultor. Horario de Lima (GMT−5).": "30-minute meeting with a consultant. Lima time (GMT−5).",
 };
