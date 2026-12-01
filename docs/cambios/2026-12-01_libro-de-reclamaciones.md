@@ -80,9 +80,19 @@ El formulario del Libro de Reclamaciones (botón flotante y pie de página) qued
 - **En la base local quedó esa hoja de prueba** (LR-2026-000001): por diseño no se puede borrar. En producción la numeración empieza de cero en su propia base.
 - **La bandeja de la consola** no se probó en el navegador, por falta de sesión de superadmin. La cubren las pruebas de la API.
 
-## 4. Pendiente
+## 4. Despliegue (2026-12-01)
+
+- **Lo que se subió:** GitHub y el servidor quedan en `5678ea5`, junto con el blog. `deploy.sh` respaldó antes de actualizar (`/root/backups/erp/20261201_091327_antes_deploy_deea912`), corrió la migración `2026_12_01_000300` y recompiló la web.
+- **Lo que se comprobó después:**
+  - `GET /v1/public/complaints/info` responde con el proveedor y el plazo de 15 días;
+  - la bandeja de la API responde 401 sin sesión, y la pantalla de la consola pide sesión;
+  - la landing tiene el formulario nuevo, con la consulta;
+  - sin errores en el log de la API después del despliegue;
+  - de los procesos pm2, solo se reinició el del ERP.
+- **No se registró ninguna hoja de prueba en producción:** la primera quedaría para siempre con el número 1. Se prueba con una hoja real o se acepta que la primera sea de prueba.
+
+## 5. Pendiente
 
 - **El correo de la plataforma.** Mientras siga caído, ni la copia ni la respuesta llegan por correo: hay que reenviarlas desde la consola cuando vuelva. El consumidor tiene la constancia en PDF.
 - **Revisar con legal los datos del proveedor**: la dirección hoy dice «Lima, Perú», y el reglamento pide la dirección del establecimiento. Se cambia en el `.env` del servidor (`COMPLAINTS_PROVIDER_ADDRESS`).
 - **Agregar los feriados de 2028** a la lista antes de fin de 2027.
-- **Al desplegar:** correr la migración `2026_12_01_000300`.

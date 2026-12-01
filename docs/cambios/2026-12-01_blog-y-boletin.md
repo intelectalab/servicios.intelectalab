@@ -85,8 +85,18 @@ Aprobó la propuesta de hacerlo editable desde la consola, con estas decisiones:
   - un artículo inexistente da 404.
 - **Consola del blog:** no se probó en el navegador. El permiso para crear un superadmin local de prueba fue denegado, y la contraseña del superadmin local no está guardada. Queda cubierta por las pruebas de la API; falta mirar el editor con una sesión de superadmin.
 
-## 4. Pendiente
+## 4. Despliegue (2026-12-01)
+
+- **Lo que se subió:** GitHub y el servidor quedan en `5678ea5`, junto con el Libro de Reclamaciones. `deploy.sh` respaldó antes de actualizar (`/root/backups/erp/20261201_091327_antes_deploy_deea912`; registro en `/root/backups/deploy_20261201_blog_libro.log`), corrió la migración `2026_12_01_000200`, instaló las librerías de la web (Tiptap) y la recompiló.
+- **Lo que se comprobó después:**
+  - la landing, `/blog` y `/blog/baja` responden 200, y un artículo inexistente, 404;
+  - la API pública del blog responde vacía: los 3 artículos de ejemplo son borradores;
+  - la landing tiene el enlace al blog y el formulario del boletín con la aceptación;
+  - las pantallas del blog en la consola piden sesión;
+  - PHP del servidor tiene WebP en GD (lo usan las imágenes);
+  - de los procesos pm2, solo se reinició el del ERP; los de otros sitios quedaron igual.
+
+## 5. Pendiente
 
 - **Enviar el boletín:** cuando vuelva el correo de la plataforma (con el enlace de baja en cada envío).
-- **Probar el editor** de la consola con una sesión de superadmin.
-- **Al desplegar:** correr la migración `2026_12_01_000200` y `npm ci` (por Tiptap).
+- **Probar el editor** de la consola con una sesión de superadmin: en producción, publicar o borrar los 3 borradores de ejemplo.
