@@ -47,6 +47,10 @@ Fecha: 2026-12-01.
   - **Menú de la consola**, con la API simulada: el grupo «Landing» con sus 5 pantallas, y las migas.
 - **En la empresa de ejemplo local** quedó el lote LP-2026-0002 pagado (una factura de proveedor).
 
-## 4. Pendiente
+## 4. Despliegue (2026-12-01)
 
-- **Al desplegar:** no hay migraciones.
+- **Lo que se subió:** GitHub y el servidor quedan en `f53736e`, sin migraciones. `deploy.sh` respaldó antes de actualizar (`/root/backups/erp/20261201_141853_antes_deploy_a1d2884`; registro en `/root/backups/deploy_20261201_lotes.log`) y recompiló la web.
+- **Lo que se comprobó después:**
+  - la ruta nueva `/v1/payment-batches/options` está registrada y pide sesión (401);
+  - sin errores en el log de la API;
+  - de los procesos pm2, solo se reinició el del ERP.
