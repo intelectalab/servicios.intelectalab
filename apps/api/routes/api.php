@@ -1324,6 +1324,10 @@ Route::prefix('v1')->group(function () {
         Route::get('/branding', [\App\Http\Controllers\BrandingController::class, 'show']);
         Route::post('/me/password', [\App\Http\Controllers\Auth\AuthController::class, 'changePassword'])->middleware('throttle:5,1,password');
         Route::middleware('portal.section:home')->get('/home', [PortalController::class, 'home']);
+        // Avisos al celular (Web Push): cada persona los activa o desactiva en su propio celular.
+        Route::get('/push', [\App\Modules\Portal\Http\Controllers\PortalPushController::class, 'show']);
+        Route::post('/push', [\App\Modules\Portal\Http\Controllers\PortalPushController::class, 'store'])->middleware('throttle:10,1,portal-push');
+        Route::delete('/push', [\App\Modules\Portal\Http\Controllers\PortalPushController::class, 'destroy']);
 
         Route::middleware('portal.section:quotes')->group(function () {
             Route::get('/quotations', [PortalCommercialController::class, 'quotations']);

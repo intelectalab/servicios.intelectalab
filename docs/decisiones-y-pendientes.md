@@ -317,7 +317,8 @@ Revisados el 2026-11-02 contra el prototipo, el código y la base. Del menú del
 - **Activos fijos:** seguros, revaluación y deterioro, depreciación tributaria aparte, código de barras; decidir con contabilidad cómo se factura la venta de un activo (hoy la baja deja 1653/7561 y la factura de Facturación usaría 7041).
 - **Inventario:** reservas de stock; agregar a una toma un artículo que no estaba en el sistema; confirmar D-47 (costeo).
 - **Gestión de servicios:** proyecto en la ficha y el listado de Órdenes de compra; portal del especialista externo (D-29).
-- **Portal instalable (HU-POR-PWA):** avisos al celular (Web Push) por OT lista, comprobante emitido e hito por aprobar; consultar sin señal el detalle de servicios y OT (hoy sin señal solo abre las páginas ya visitadas, sin datos).
+- **Portal instalable (HU-POR-PWA):** hecho el 2026-12-01; falta probar un aviso real en un celular con el servidor en https (claves VAPID y `composer install` en el VPS).
+- **API:** mensajes de validación de Laravel en castellano (`lang/es/validation.php` y `APP_LOCALE=es`); hoy un campo sin mensaje propio responde en inglés.
 - **Proveedores peruanos preconfigurados (HU-INT-PERU):** plantillas de conexión para Nubefact, Resend/SMTP, Niubiz, Izipay, Yape, Firma Perú y DocuSign, con modo de prueba. Sin empezar.
 - **Compras / lotes de pago:** validar con cada banco el formato de los archivos (BCP, BBVA); editar un lote en borrador.
 - **Operaciones:** App del técnico: borrar lo guardado al cerrar sesión, registrar dónde estaba el técnico; Agenda: rejilla por horas y arrastrar para reprogramar.

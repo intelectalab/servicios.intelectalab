@@ -36,7 +36,8 @@ class TenantProvisioner
             'timezone' => 'America/Lima',
             'locale' => 'es-PE',
             'currency' => 'PEN',
-            'configuration' => [],
+            // Objeto JSON ({}), no arreglo ([]): las pantallas guardan sus claves dentro (onboarding, seguridad…).
+            'configuration' => (object) [],
             // Enlace de ingreso con su marca (/e/…), a partir del nombre; se puede cambiar en Marca.
             'login_slug' => \App\Services\LoginSlug::forName($data['name']),
         ]);

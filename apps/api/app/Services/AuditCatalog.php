@@ -439,6 +439,8 @@ class AuditCatalog
         'document.download_url' => 'Enlace de descarga generado',
         'portal_request.create' => 'Solicitud enviada desde el portal',
         'portal_user.invite' => 'Usuario del portal invitado',
+        'portal.push.enable' => 'Avisos al celular activados',
+        'portal.push.disable' => 'Avisos al celular desactivados',
         'portal_user.resend' => 'Invitación al portal reenviada',
         'portal_user.update' => 'Usuario del portal actualizado',
         'portal_user.activate' => 'Acceso al portal activado',

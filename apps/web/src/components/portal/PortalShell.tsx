@@ -15,6 +15,9 @@ import { brandVars, loadBranding, readableOnWhite, type Branding } from "@/lib/b
 import { PORTAL_NAV, type PortalMe, type PortalSection } from "@/lib/portal";
 import { Btn, Field, INPUT, LoadError, Modal, useToasts } from "@/components/ui/proto";
 import { PortalInstallPrompt } from "./PortalInstallPrompt";
+import { PortalPushButton } from "./PortalPushButton";
+import { clearPortalOffline, portalRead } from "@/lib/portal-offline";
+import { disablePush } from "@/lib/portal-push";
 
 const ICONS: Record<PortalSection, LucideIcon> = {
   home: Home, quotes: FileText, approve: FileText, services: Layers, projects: Kanban, milestones: Kanban, sign: FileSignature, requests: Send,
@@ -118,8 +121,9 @@ export default function PortalShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    apiFetch<PortalMe>("/v1/portal/me")
-      .then((data) => {
+    // Con copia: sin señal, la cabecera y el menú se arman con lo último guardado.
+    portalRead<PortalMe>("/v1/portal/me")
+      .then(({ data }) => {
         if (!cancelled) {
           setMe(data);
           setError("");
@@ -131,6 +135,7 @@ export default function PortalShell({ children }: { children: ReactNode }) {
         if (err instanceof ApiError && err.status === 403 && (err.body as { code?: string } | undefined)?.code === "NOT_PORTAL_USER") {
           // La cookie de la sesión la borra la API al salir (la página no la puede borrar).
           apiFetch("/v1/logout", { method: "POST" }).catch(() => undefined).finally(() => {
+            clearPortalOffline();
             clearSession();
             router.replace("/login");
           });
@@ -188,6 +193,9 @@ export default function PortalShell({ children }: { children: ReactNode }) {
   async function logout() {
     setLeaving(true);
     try {
+      // Este celular deja de recibir avisos de esta cuenta y se borra lo guardado para usar sin señal.
+      await disablePush().catch(() => undefined);
+      clearPortalOffline();
       await apiFetch("/v1/logout", { method: "POST" });
     } catch {
       // Aunque falle, la sesión se cierra en este navegador.
@@ -276,6 +284,7 @@ export default function PortalShell({ children }: { children: ReactNode }) {
               <Moon size={15} className="theme-moon-icon" aria-hidden="true" />
               <Sun size={15} className="theme-sun-icon" aria-hidden="true" />
             </button>
+            <PortalPushButton />
             <button
               type="button"
               onClick={() => setPassword(true)}

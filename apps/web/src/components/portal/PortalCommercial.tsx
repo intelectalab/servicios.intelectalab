@@ -7,7 +7,10 @@ import { excelTone, shortDate, stateOf } from "@/lib/commercial";
 import { Download, WifiOff } from "lucide-react";
 import { CONTRACT_STATES, downloadContractPdf, slaLabel } from "@/lib/contracts";
 import type { Contract } from "@/types/commercial";
-import { CONTRACTED_STATES } from "@/lib/operations";
+import { CONTRACTED_STATES, WORK_ORDER_STATES } from "@/lib/operations";
+import { dateTime } from "@/lib/crm";
+import { portalRead } from "@/lib/portal-offline";
+import type { WorkOrderStatus } from "@/types/operations";
 import type { ExportColumn } from "@/lib/export-table";
 import {
   PORTAL_REQUEST_STATES, type PortalContract, type PortalContractedService, type PortalRequestRow,
@@ -15,6 +18,22 @@ import {
 import { Badge, Btn, Card, Chip, DataTable, Field, INPUT, LoadError, SearchSelect, type Column } from "@/components/ui/proto";
 import { PortalTitle, usePortal } from "./PortalShell";
 import { PortalExport } from "./PortalExport";
+
+type PortalWorkOrder = {
+  id: string; code: string; title: string | null; status: WorkOrderStatus; location: string | null;
+  scheduled_start: string | null; started_at: string | null; completed_at: string | null;
+};
+type PortalServicesData = { contracts: PortalContract[]; services: PortalContractedService[]; work_orders: PortalWorkOrder[] };
+
+/** Aviso de que se muestra la copia guardada en el celular (sin señal), con su fecha. */
+export function OfflineNote({ savedAt }: { savedAt: string }) {
+  return (
+    <div role="status" className="mb-3 flex items-center gap-2 rounded-lg bg-[var(--p-warning-soft)] px-3 py-2 text-[12px] text-[color:var(--p-warning-text)] shadow-sm">
+      <WifiOff size={14} aria-hidden="true" />
+      <span>Estás viendo los datos guardados en este celular (al {dateTime(savedAt)})</span>
+    </div>
+  );
+}
 
 function errorText(err: unknown, fallback: string) {
   return err instanceof ApiError ? (err.errors && Object.values(err.errors)[0]?.[0]) || err.message : fallback;
@@ -37,40 +56,41 @@ const SERVICE_EXPORT: ExportColumn<PortalContractedService>[] = [
 
 export function PortalServices() {
   const { can, toast } = usePortal();
-  const [data, setData] = useState<{ contracts: PortalContract[]; services: PortalContractedService[] } | null>(null);
+  const [data, setData] = useState<PortalServicesData | null>(null);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
-  const [isOffline, setIsOffline] = useState(false);
+  // Fecha de la copia guardada cuando se muestra sin señal (null: datos al día).
+  const [savedAt, setSavedAt] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    apiFetch<{ contracts: PortalContract[]; services: PortalContractedService[] }>("/v1/portal/services")
+    portalRead<PortalServicesData>("/v1/portal/services")
       .then((response) => {
         if (!cancelled) {
-          setData(response);
+          setData(response.data);
+          setSavedAt(response.savedAt);
           setError("");
-          setIsOffline(false);
-          try {
-            window.localStorage.setItem("portal_offline_services", JSON.stringify(response));
-          } catch {}
         }
       })
       .catch(() => {
-        if (cancelled) return;
-        try {
-          const cached = window.localStorage.getItem("portal_offline_services");
-          if (cached) {
-            setData(JSON.parse(cached));
-            setIsOffline(true);
-            setError("");
-            return;
-          }
-        } catch {}
-        setError("No se pudieron cargar tus servicios.");
+        if (!cancelled) setError("No se pudieron cargar tus servicios.");
       });
     return () => { cancelled = true; };
   }, [reload]);
+
+  // El aviso «Trabajo terminado» abre /portal/services#ot-…: se resalta esa orden.
+  const [focus, setFocus] = useState("");
+  useEffect(() => {
+    if (!data) return;
+    const id = window.location.hash.startsWith("#ot-") ? window.location.hash.slice(4) : "";
+    if (!id) return;
+    const timer = window.setTimeout(() => {
+      setFocus(id);
+      document.getElementById(`ot-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [data]);
 
   async function renew(service: PortalContractedService) {
     setBusy(service.id);
@@ -148,12 +168,7 @@ export function PortalServices() {
   return (
     <>
       <PortalTitle>Mis servicios</PortalTitle>
-      {isOffline && (
-        <div className="mb-3 flex items-center gap-2 rounded-lg bg-[var(--p-warning-soft)] px-3 py-2 text-[12px] text-[color:var(--p-warning-text)] shadow-sm">
-          <WifiOff size={14} />
-          <span>Modo sin conexión: mostrando tus servicios guardados en este dispositivo.</span>
-        </div>
-      )}
+      {savedAt && <OfflineNote savedAt={savedAt} />}
       {error ? <Card><LoadError text={error} onRetry={() => setReload((n) => n + 1)} /></Card> : (
         <>
           <Card title="Contratos" flush>
@@ -162,6 +177,32 @@ export function PortalServices() {
             </div>
             <PortalExport file="contratos" title="Contratos" columns={CONTRACT_EXPORT} rows={data?.contracts ?? []} />
           </Card>
+          {(data?.work_orders?.length ?? 0) > 0 && (
+            <Card title="Órdenes de trabajo" flush>
+              <ul className="divide-y divide-[color:var(--app-border)]">
+                {data!.work_orders.map((wo) => {
+                  const [label, tone] = stateOf(WORK_ORDER_STATES, wo.status);
+                  return (
+                    <li
+                      key={wo.id}
+                      id={`ot-${wo.id}`}
+                      className={`flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px] ${focus === wo.id ? "bg-[var(--p-brand-soft)]" : ""}`}
+                    >
+                      <span className="min-w-0">
+                        <strong className="font-semibold">{wo.code}</strong>
+                        <span className="app-muted"> · {wo.title}</span>
+                        <small className="app-muted block text-xs">
+                          {wo.completed_at ? `Terminado el ${dateTime(wo.completed_at)}` : wo.started_at ? `En curso desde ${dateTime(wo.started_at)}` : wo.scheduled_start ? `Programado para ${dateTime(wo.scheduled_start)}` : "Por programar"}
+                          {wo.location ? ` · ${wo.location}` : ""}
+                        </small>
+                      </span>
+                      <Badge tone={tone}>{label}</Badge>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          )}
           <Card title="Servicios activos" flush>
             <div className="pt-2">
               <DataTable dense cols={serviceCols} rows={data?.services ?? []} rowKey={(row) => row.id} loading={!data} empty="No tienes servicios contratados." />

@@ -24,6 +24,13 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
+    // Avisos al celular del portal (Web Push). Sin claves, el portal no ofrece activarlos.
+    'webpush' => [
+        'public_key' => env('VAPID_PUBLIC_KEY'),
+        'private_key' => env('VAPID_PRIVATE_KEY'),
+        'subject' => env('VAPID_SUBJECT', 'mailto:soporte@intelectaerp.com'),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],

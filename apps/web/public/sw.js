@@ -1,7 +1,7 @@
 // App del técnico y Portal del cliente instalable (PWA): guarda las pantallas /campo y /portal
 // y los archivos de la web la primera vez que se abre con conexión, para poder abrirla después sin señal.
 // HU-POR-PWA (meta 04/12)
-const CACHE = "erp-pwa-v3";
+const CACHE = "erp-pwa-v4";
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -61,4 +61,33 @@ self.addEventListener("fetch", (event) => {
       })),
     );
   }
+});
+
+// Avisos al celular del portal (Web Push, HU-POR-PWA): título, texto y la página del portal que abre.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = { body: event.data ? event.data.text() : "" }; }
+  const title = data.title || "IntelectaERP";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || "",
+      tag: data.tag || undefined,
+      renotify: Boolean(data.tag),
+      icon: "/brand/intelectaerp-app-192.png",
+      badge: "/brand/intelectaerp-app-192.png",
+      data: { url: typeof data.url === "string" && data.url.startsWith("/portal") ? data.url : "/portal" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/portal", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => w.url.startsWith(self.location.origin + "/portal"));
+      if (open) return open.navigate(target).then((w) => (w || open).focus());
+      return self.clients.openWindow(target);
+    }),
+  );
 });

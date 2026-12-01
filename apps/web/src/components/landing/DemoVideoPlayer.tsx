@@ -15,10 +15,10 @@ const VIDEO_SRC = "/demo-intelectaerp.mp4";
 const POSTER_SRC = "/demo-poster.jpg";
 
 const CHAPTERS: Chapter[] = [
-  { id: 1, start: 0, title: "Orden y asignación del técnico", subtitle: "Del servicio contratado a la orden de trabajo asignada." },
-  { id: 2, start: 60, title: "Parte de trabajo en campo", subtitle: "App del técnico: checklist, repuestos de su almacén móvil y cierre." },
-  { id: 3, start: 120, title: "Factura con detracción SUNAT", subtitle: "Comprobante electrónico con detracción a partir de la orden." },
-  { id: 4, start: 180, title: "Cobranza y conciliación", subtitle: "Cobro, conciliación bancaria y asiento contable." },
+  { id: 1, start: 4.52, title: "Orden y asignación del técnico", subtitle: "Del contrato a la orden de trabajo, asignada en minutos." },
+  { id: 2, start: 67.4, title: "Parte de trabajo en campo", subtitle: "El técnico ejecuta la visita desde su teléfono." },
+  { id: 3, start: 117.64, title: "Factura con detracción SUNAT", subtitle: "La orden completada se factura con su detracción calculada." },
+  { id: 4, start: 142.56, title: "Cobranza y conciliación", subtitle: "Cobro, conciliación bancaria y asiento contable, sin digitar dos veces." },
 ];
 
 const clock = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -47,7 +47,7 @@ export function DemoVideoPlayer({ isModal = false }: { isModal?: boolean }) {
   // El capítulo que se está viendo, para resaltarlo en la lista.
   const onTime = () => {
     const t = video.current?.currentTime ?? 0;
-    const active = [...CHAPTERS].reverse().find((ch) => t >= ch.start)?.id ?? 1;
+    const active = [...CHAPTERS].reverse().find((ch) => t >= Math.floor(ch.start))?.id ?? 1;
     if (active !== current) setCurrent(active);
   };
 

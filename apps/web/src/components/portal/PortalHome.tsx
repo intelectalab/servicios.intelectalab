@@ -2,14 +2,15 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { AlertCircle, Bell, FileSignature, FileText, LifeBuoy, Receipt, Repeat, WifiOff } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { AlertCircle, Bell, FileSignature, FileText, LifeBuoy, Receipt, Repeat } from "lucide-react";
 import { money } from "@/lib/commercial";
 import { WORK_ORDER_STATES } from "@/lib/operations";
 import { stateOf } from "@/lib/commercial";
 import { dateTimeText, relTime, type PortalHome as HomeData } from "@/lib/portal";
 import { Badge, Card, LoadError } from "@/components/ui/proto";
 import { PortalTitle, usePortal } from "./PortalShell";
+import { OfflineNote } from "./PortalCommercial";
+import { portalRead } from "@/lib/portal-offline";
 
 const SHADOW = "shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)]";
 
@@ -34,33 +35,21 @@ export default function PortalHome() {
   const [data, setData] = useState<HomeData | null>(null);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
-  const [isOffline, setIsOffline] = useState(false);
+  // Fecha de la copia guardada cuando se muestra sin señal (null: datos al día).
+  const [savedAt, setSavedAt] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    apiFetch<HomeData>("/v1/portal/home")
+    portalRead<HomeData>("/v1/portal/home")
       .then((response) => {
         if (!cancelled) {
-          setData(response);
+          setData(response.data);
+          setSavedAt(response.savedAt);
           setError("");
-          setIsOffline(false);
-          try {
-            window.localStorage.setItem("portal_offline_home", JSON.stringify(response));
-          } catch {}
         }
       })
       .catch(() => {
-        if (cancelled) return;
-        try {
-          const cached = window.localStorage.getItem("portal_offline_home");
-          if (cached) {
-            setData(JSON.parse(cached));
-            setIsOffline(true);
-            setError("");
-            return;
-          }
-        } catch {}
-        setError("No se pudo cargar el inicio.");
+        if (!cancelled) setError("No se pudo cargar el inicio.");
       });
     return () => { cancelled = true; };
   }, [reload]);
@@ -73,12 +62,7 @@ export default function PortalHome() {
   return (
     <>
       <PortalTitle>Hola, {firstName}</PortalTitle>
-      {isOffline && (
-        <div className="mb-3 flex items-center gap-2 rounded-lg bg-[var(--p-warning-soft)] px-3 py-2 text-[12px] text-[color:var(--p-warning-text)] shadow-sm">
-          <WifiOff size={14} />
-          <span>Modo sin conexión: mostrando datos guardados en este dispositivo.</span>
-        </div>
-      )}
+      {savedAt && <OfflineNote savedAt={savedAt} />}
       {error ? (
         <Card><LoadError text={error} onRetry={() => setReload((n) => n + 1)} /></Card>
       ) : !data ? (

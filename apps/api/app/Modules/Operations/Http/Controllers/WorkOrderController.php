@@ -296,7 +296,14 @@ class WorkOrderController extends Controller
             }
         }
 
-        return $this->transition($request, $order, ['IN_PROGRESS'], 'COMPLETED', 'completar', 'work_order.complete');
+        $response = $this->transition($request, $order, ['IN_PROGRESS'], 'COMPLETED', 'completar', 'work_order.complete');
+        // Aviso al celular del cliente (portal): su trabajo quedó terminado.
+        \App\Modules\Portal\Support\PortalPush::notify(
+            (string) $order->tenant_id, $order->customer_id, 'services', 'Trabajo terminado',
+            trim("{$order->code} · {$order->title}", ' ·'), '/portal/services#ot-'.$order->id, 'ot-'.$order->id,
+        );
+
+        return $response;
     }
 
     public function cancel(string $workOrder, Request $request)
@@ -797,6 +804,9 @@ class WorkOrderController extends Controller
             'contracted_service_id.required' => 'Elige el servicio contratado.',
             'title.required' => 'El título es obligatorio.',
             'scheduled_end.after_or_equal' => 'El fin no puede ser anterior al inicio.',
+            'priority.in' => 'Elige una prioridad de la lista (alta, media o baja).',
+            'latitude.required_with' => 'Indica la latitud junto con la longitud.',
+            'longitude.required_with' => 'Indica la longitud junto con la latitud.',
         ];
     }
 

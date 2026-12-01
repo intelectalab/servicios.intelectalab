@@ -349,7 +349,7 @@ class OnboardingController extends Controller
             $current = json_decode($raw ?: '{}', true) ?: [];
             $onboarding = $change((array) ($current['onboarding'] ?? []));
             DB::update(
-                "UPDATE tenants SET configuration = jsonb_set(COALESCE(configuration, '{}'::jsonb), '{onboarding}', ?::jsonb, true), updated_at = now() WHERE id = ?",
+                "UPDATE tenants SET configuration = jsonb_set(CASE WHEN jsonb_typeof(configuration) = 'object' THEN configuration ELSE '{}'::jsonb END, '{onboarding}', ?::jsonb, true), updated_at = now() WHERE id = ?",
                 [json_encode($onboarding), $tenantId],
             );
 

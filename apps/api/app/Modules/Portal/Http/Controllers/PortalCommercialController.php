@@ -130,11 +130,19 @@ class PortalCommercialController extends Controller
                 'contracts.contract_number', 'recurring.status as recurring_status', 'recurring.end_date as renewal_date', 'recurring.frequency',
             ]);
 
+        // Sus órdenes de trabajo (las abiertas y las últimas cerradas): adonde lleva el aviso «Trabajo terminado».
+        $workOrders = DB::table('work_orders')->where('customer_id', $customerId)->where('status', '!=', 'CANCELLED')
+            ->orderByRaw("CASE WHEN status IN ('ASSIGNED', 'IN_PROGRESS', 'BLOCKED', 'PLANNED') THEN 0 ELSE 1 END")
+            ->orderByDesc(DB::raw('COALESCE(completed_at, scheduled_start, created_at)'))
+            ->limit(30)
+            ->get(['id', 'code', 'title', 'status', 'location', 'scheduled_start', 'started_at', 'completed_at']);
+
         // Una renovación ya pedida y sin atender no se pide de nuevo.
         $pending = DB::table('portal_requests')->where('customer_id', $customerId)->where('request_type', 'RENEWAL')
             ->whereIn('status', ['SUBMITTED', 'IN_REVIEW'])->pluck('service_id')->all();
 
         return response()->json([
+            'work_orders' => $workOrders,
             'contracts' => $contracts->map(fn ($contract) => [
                 ...(array) $contract, 'total_value' => (float) $contract->total_value,
             ]),

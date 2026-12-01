@@ -105,6 +105,8 @@ const HISTORY_LABELS: Record<string, string> = {
   "work_order.checklist.evidence_remove": "Foto de evidencia retirada",
   "work_order.checklist.evidence_download": "Foto de evidencia descargada",
   "work_order.sync_rejected": "Cambio sin conexión rechazado",
+  "inventory.consumption": "Material registrado",
+  "inventory.return": "Material devuelto",
 };
 
 export const operationsHistoryLabel = (entry: HistoryEntry) => HISTORY_LABELS[entry.action] ?? entry.action;

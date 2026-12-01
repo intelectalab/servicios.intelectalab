@@ -271,6 +271,11 @@ class InvoiceController extends Controller
                 'total' => Notifier::money($invoice->total, $invoice->currency),
                 'vencimiento' => $invoice->due_date ? \Illuminate\Support\Carbon::parse($invoice->due_date)->format('d/m/Y') : '—',
             ], '/portal/invoices');
+            // Y aviso al celular de quienes ven sus comprobantes en el portal.
+            \App\Modules\Portal\Support\PortalPush::notify(
+                $tenantId, $invoice->customer_id, 'invoices', $invoice->invoice_type === 'RECEIPT' ? 'Nueva boleta' : 'Nueva factura',
+                $invoice->invoice_number.' · '.Notifier::money($invoice->total, $invoice->currency), '/portal/invoices', 'invoice-'.$invoice->id,
+            );
         });
 
         return response()->json($this->detail($invoice, $request));

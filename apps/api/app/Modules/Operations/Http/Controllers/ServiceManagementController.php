@@ -166,6 +166,10 @@ class ServiceManagementController extends Controller
         MessageCenter::customer($project->tenant_id, 'customer.milestone_awaiting', $project->customer_id, [
             'proyecto' => "{$project->code} · {$project->name}", 'hito' => $milestone->name,
         ], "/portal/projects/{$project->id}");
+        \App\Modules\Portal\Support\PortalPush::notify(
+            (string) $project->tenant_id, $project->customer_id, 'milestones', 'Hito por aprobar',
+            "{$project->name}: {$milestone->name}", "/portal/projects/{$project->id}", 'milestone-'.$milestone->id,
+        );
 
         return $response;
     }

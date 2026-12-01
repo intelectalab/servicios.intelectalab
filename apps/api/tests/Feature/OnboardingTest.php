@@ -169,6 +169,11 @@ class OnboardingTest extends TestCase
             ]],
         ])->assertCreated()->assertJsonPath('imported_count', 1);
 
+        // Una empresa creada con la configuración como arreglo vacío ([]) también guarda su avance.
+        DB::table('tenants')->where('id', $tenantId)->update(['configuration' => DB::raw("'[]'::jsonb")]);
+        $this->putJson('/api/v1/onboarding/progress', ['current_step' => 2])->assertOk();
+        $this->assertSame(2, json_decode(DB::table('tenants')->where('id', $tenantId)->value('configuration'), true)['onboarding']['current_step']);
+
         // El avance del asistente solo toca su propia clave: lo demás de la configuración se conserva.
         DB::table('tenants')->where('id', $tenantId)->update(['configuration' => DB::raw("COALESCE(configuration, '{}'::jsonb) || '{\"otra\": 1}'::jsonb")]);
         $this->putJson('/api/v1/onboarding/progress', ['current_step' => 5])->assertOk();
