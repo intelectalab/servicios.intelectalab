@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return <div className="marketing-scope">{children}</div>;
 }

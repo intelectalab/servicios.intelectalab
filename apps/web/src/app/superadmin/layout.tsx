@@ -2,15 +2,17 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Building2, CreditCard, Eye, Globe, LayoutDashboard, Plus, Receipt, Settings, ShieldCheck, Newspaper, BookOpen, CalendarCheck2, Quote } from "lucide-react";
+import { Building2, CreditCard, Eye, Globe, Home, LayoutDashboard, Plus, Receipt, Settings, ShieldCheck, Newspaper, BookOpen, CalendarCheck2, Quote, UserCog } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { PROFILE_NAME_EVENT, clearSession } from "@/lib/auth";
 import Header, { type UserProfile } from "@/components/layout/Header";
 import Sidebar, { type BuiltMenuItem } from "@/components/layout/Sidebar";
 
-const GROUP = "Administración SaaS";
+const INICIO = "Inicio";
+const EMPRESAS = "Empresas y planes";
 // Lo que se ve en la web pública: la landing, lo que llega desde ella y su contenido.
 const LANDING = "Landing";
+const PLATAFORMA = "Plataforma";
 const PLATFORM_NAME = "Plataforma SaaS";
 const PROFILE_HREF = "/superadmin/profile";
 
@@ -19,21 +21,30 @@ const PROFILE_HREF = "/superadmin/profile";
 // is_super_admin), así que "module" y "requiredPermission" son solo de relleno.
 
 const ADMIN_MENU_ITEMS: BuiltMenuItem[] = [
-  { href: "/superadmin/dashboard", label: "Dashboard", icon: LayoutDashboard, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform" },
-  { href: "/superadmin/plans", label: "Planes SaaS", icon: CreditCard, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform" },
-  { href: "/superadmin/subscriptions", label: "Suscripciones", icon: Receipt, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform" },
-  { href: "/superadmin/tenants", label: "Tenants / Empresas", icon: Building2, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform" },
-  { href: "/superadmin/tenants/new", label: "Aprovisionar tenant", icon: Plus, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform" },
-  { href: "/superadmin/settings", label: "Configuración", icon: Settings, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform" },
-  { href: "/superadmin/audit", label: "Auditoría de plataforma", icon: Eye, superModule: GROUP, module: "PLATAFORMA", requiredPermission: "platform" },
+  { href: "/superadmin/dashboard", label: "Dashboard", icon: LayoutDashboard, superModule: INICIO, module: "PLATAFORMA", requiredPermission: "platform" },
+
+  { href: "/superadmin/tenants", label: "Tenants / Empresas", icon: Building2, superModule: EMPRESAS, module: "PLATAFORMA", requiredPermission: "platform" },
+  { href: "/superadmin/tenants/new", label: "Aprovisionar tenant", icon: Plus, superModule: EMPRESAS, module: "PLATAFORMA", requiredPermission: "platform" },
+  { href: "/superadmin/plans", label: "Planes SaaS", icon: CreditCard, superModule: EMPRESAS, module: "PLATAFORMA", requiredPermission: "platform" },
+  { href: "/superadmin/subscriptions", label: "Suscripciones", icon: Receipt, superModule: EMPRESAS, module: "PLATAFORMA", requiredPermission: "platform" },
+
   { href: "/?edit=1#editar", label: "Modificar Landing", icon: Globe, superModule: LANDING, module: "PLATAFORMA", requiredPermission: "platform", target: "_blank" },
   { href: "/superadmin/demos", label: "Solicitudes de demo", icon: CalendarCheck2, superModule: LANDING, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/reclamaciones", label: "Libro de Reclamaciones", icon: BookOpen, superModule: LANDING, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/casos", label: "Casos", icon: Quote, superModule: LANDING, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/blog", label: "Blog", icon: Newspaper, superModule: LANDING, module: "PLATAFORMA", requiredPermission: "platform" },
+
+  { href: "/superadmin/users", label: "Usuarios SuperAdmin", icon: UserCog, superModule: PLATAFORMA, module: "PLATAFORMA", requiredPermission: "platform" },
+  { href: "/superadmin/settings", label: "Configuración", icon: Settings, superModule: PLATAFORMA, module: "PLATAFORMA", requiredPermission: "platform" },
+  { href: "/superadmin/audit", label: "Auditoría de plataforma", icon: Eye, superModule: PLATAFORMA, module: "PLATAFORMA", requiredPermission: "platform" },
 ];
 
-const GROUP_ICONS = { [GROUP]: ShieldCheck, [LANDING]: Globe };
+const GROUP_ICONS = {
+  [INICIO]: Home,
+  [EMPRESAS]: Building2,
+  [LANDING]: Globe,
+  [PLATAFORMA]: ShieldCheck,
+};
 
 const SEARCH_SCREENS = [
   ...ADMIN_MENU_ITEMS.map((item) => ({ label: item.label, href: item.href, group: item.superModule })),

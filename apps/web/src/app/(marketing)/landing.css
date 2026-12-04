@@ -2,7 +2,7 @@
 @import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..500,0,0&display=swap");
 
 /* ================= TOKENS · azul cobalto + naranja corporativo ================= */
-:root{
+.marketing-scope{
   --canvas:#FFFFFF; --sand:#F8FAFC; --sand-2:#F1F5F9; --sub:#F1F5F9; --tint:#EAF6FC; --acc:#1B8FC9; --on-acc:#FFFFFF;
   --surface:#FFFFFF; --line:#E2E8F0; --line-2:#CBD5E1; --line-sand:#E2E8F0;
   --ink:#0F1E46; --ink-2:#475569; --ink-3:#64748B;
@@ -18,8 +18,15 @@
   --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
   --display:'Plus Jakarta Sans','Inter',system-ui,sans-serif;
   --sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  margin:0;
+  background:var(--canvas);
+  color:var(--ink-2);
+  font:400 15.5px/1.6 var(--sans);
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+  min-height:100vh;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .marketing-scope{
   --canvas:#0B1220; --sand:#0F172A; --sand-2:#162036; --sub:#111A2E; --tint:#12304A; --acc:#4DB4E8; --on-acc:#FFFFFF;
   --surface:#131C30; --line:#212C44; --line-2:#2D3B58; --line-sand:#263049;
   --ink:#ECF1FB; --ink-2:#A9B5CA; --ink-3:#7686A2;
@@ -30,8 +37,8 @@
   --warn:#FCD34D; --warn-bg:#2A1E05; --warn-line:#5C420C;
   color-scheme:dark;
 }}
-:root[data-theme="dark"],
-html[data-theme="dark"],
+:root[data-theme="dark"] .marketing-scope,
+html[data-theme="dark"] .marketing-scope,
 .intelecta-landing-container[data-theme="dark"]{
   --canvas:#0B1220; --sand:#0F172A; --sand-2:#162036; --sub:#111A2E; --tint:#12304A; --acc:#4DB4E8; --on-acc:#FFFFFF;
   --surface:#131C30; --line:#212C44; --line-2:#2D3B58; --line-sand:#263049;
@@ -44,9 +51,8 @@ html[data-theme="dark"],
   color-scheme:dark;
 }
 
-*,*::before,*::after{box-sizing:border-box}
-[hidden]{display:none!important}
-html{scroll-behavior:smooth}
+:where(.marketing-scope) *,:where(.marketing-scope) *::before,:where(.marketing-scope) *::after{box-sizing:border-box}
+:where(.marketing-scope) [hidden]{display:none!important}
 .intelecta-landing-container{
   margin:0;
   background:var(--canvas);
@@ -56,12 +62,11 @@ html{scroll-behavior:smooth}
   min-height:100vh;
   width:100%;
 }
-body{margin:0;background:var(--canvas);color:var(--ink-2);font:400 15.5px/1.6 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--surface)}
-h1,h2,h3,h4{font-family:var(--display);color:var(--ink);margin:0;text-wrap:balance;letter-spacing:-.02em}
-p{margin:0}
-a{color:inherit}
-button{font:inherit}
+.marketing-scope::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--surface)}
+:where(.marketing-scope) h1,:where(.marketing-scope) h2,:where(.marketing-scope) h3,:where(.marketing-scope) h4{font-family:var(--display);color:var(--ink);margin:0;text-wrap:balance;letter-spacing:-.02em}
+:where(.marketing-scope) p{margin:0}
+:where(.marketing-scope) a{color:inherit}
+:where(.marketing-scope) button{font:inherit}
 .ms, .material-symbols-outlined{
   font-family:'Material Symbols Outlined', system-ui, sans-serif;
   font-weight:400;
@@ -569,9 +574,9 @@ nav.main{display:flex;gap:2px}
 @media(max-width:900px){.cta{grid-template-columns:1fr}.cta-a,.cta-o{padding:44px max(20px,env(safe-area-inset-right,0px)) 44px max(20px,env(safe-area-inset-left,0px))}}
 
 /* ================= FOOTER ================= */
-footer{background:#0E2A63;color:var(--navy-fg2)}
-:root[data-theme="dark"] footer{background:#0A1C42}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) footer{background:#0A1C42}}
+:where(.marketing-scope) footer{background:#0E2A63;color:var(--navy-fg2)}
+:root[data-theme="dark"] :where(.marketing-scope) footer{background:#0A1C42}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) :where(.marketing-scope) footer{background:#0A1C42}}
 .foot{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(4,minmax(0,1fr));gap:36px;padding-block:60px 44px}
 .foot .logo-txt b{color:#fff}.foot .logo-txt b span{color:var(--acc)}.foot .logo-txt small{color:var(--navy-fg2)}
 .foot-brand{display:flex;flex-direction:column;gap:16px}
@@ -807,7 +812,7 @@ legend i{font-style:normal;width:22px;height:22px;border-radius:4px;background:v
 .cta-a .btn-orange{background:#fff;color:var(--blue-h)}
 .cta-a .btn-orange:hover{background:#E3F2FA}
 /* footer */
-footer{background:#0B1B3F}
+:where(.marketing-scope) footer{background:#0B1B3F}
 .foot .logo-txt b span{color:#8FCDEE}
 .foot .logo-mark{background:var(--blue)!important}
 .lr-badge .ms{color:var(--blue-h)}

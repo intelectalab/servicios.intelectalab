@@ -1364,6 +1364,16 @@ Route::prefix('v1')->group(function () {
         // Auditoría de plataforma (acciones del super admin)
         Route::get('/audit', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformAuditController::class, 'index']);
         Route::get('/audit/options', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformAuditController::class, 'options']);
+
+        // Usuarios Super Administrador de la plataforma
+        Route::prefix('users')->group(function () {
+            $users = \App\Modules\Subscription\Http\Controllers\SuperAdmin\SuperAdminUserController::class;
+            Route::get('/', [$users, 'index']);
+            Route::post('/', [$users, 'store'])->middleware('throttle:10,1,platform-superadmin-invite');
+            Route::post('/{user}/resend-invitation', [$users, 'resendInvitation'])->middleware('throttle:10,1,platform-superadmin-invite');
+            Route::post('/{user}/revoke', [$users, 'revoke']);
+            Route::post('/{user}/reactivate', [$users, 'reactivate'])->middleware('throttle:10,1,platform-superadmin-invite');
+        });
     });
 
     // Activar la invitación al portal (sin sesión): código del correo + contraseña.
