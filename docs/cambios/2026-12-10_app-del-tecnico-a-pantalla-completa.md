@@ -76,3 +76,10 @@ En `app.localhost:3000`, con el navegador de pruebas.
 **Revisión del código:** `tsc --noEmit` sin errores. `eslint` sin errores; quedan tres avisos de importaciones sin usar que ya estaban en `FieldApp.tsx`.
 
 **Pendiente:** no se corrió la prueba con el service worker real (`e2e/campo-offline.spec.ts`). Solo se puede correr contra la compilación de producción, y compilar aquí pisaba la carpeta `.next` del servidor de desarrollo, que estaba en uso. La prueba entra como administrador y sigue esperando la supervisión, que no cambió. El indicador de Next en desarrollo («N») tapa el botón «Salir» en el teléfono; en producción no aparece.
+
+## 5. Despliegue
+
+- **2026-12-10:** desplegado `1d1f2dd` en el VPS, sin migraciones. Respaldo previo en `/root/backups/erp/20261210_203623_antes_deploy_d91253c` y registro en `/root/backups/deploy_20261210_app_tecnico.log`.
+- **Comprobado en producción:** `/login` 200; `/api/v1/me` 401 (pide sesión); `/manifest.webmanifest` sirve `id` y `start_url` `/campo` con `display: standalone`; `/sw.js` 200.
+- **Los demás sitios del VPS no se tocaron:** solo se reinició `servicios-web`; los otros procesos de pm2 siguen sin reinicios nuevos.
+- Los teléfonos que ya tienen la app instalada toman la versión nueva al abrirla con señal: el service worker pide primero la red.
