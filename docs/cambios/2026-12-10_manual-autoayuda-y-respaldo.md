@@ -179,7 +179,7 @@ Es un menú nuevo (`/superadmin/maintenance`). Sus rutas en la API son `GET /v1/
 - **Migración** `2026_12_10_000100_tenant_backups.php`, como `erp_user` con `DB_MIGRATE_PASSWORD`. Es aditiva: crea una tabla, una función y el permiso, y se lo da a los roles Administrador.
 - **Comprobar antes del despliegue que el PHP 8.4 del VPS tiene la extensión `zip`** (`php8.4 -m | grep zip`). Sin ella la copia falla con su aviso. No se revisó, porque no se entró al VPS.
 - **El programador de tareas** (`schedule:run` cada minuto) debe estar activo. La consola muestra si no corre. Con php-fpm la copia se genera después de responder; en local, `php artisan serve` atiende una petición a la vez y la respuesta espera a la copia.
-- **`schema_reference.sql`:** no se regeneró. El volcado local sale con otro formato (dueños y fines de línea) y cambiaría miles de líneas ajenas. Regenerarlo como se hace al subir migraciones.
+- **`schema_reference.sql`:** regenerado después (ver 7).
 
 ## 5. Pendientes y decisiones
 
@@ -200,4 +200,16 @@ Es un menú nuevo (`/superadmin/maintenance`). Sus rutas en la API son `GET /v1/
   - `/help`, `/settings`, `/superadmin/maintenance` y `/superadmin/help` responden; sin sesión llevan al login.
   - Las rutas nuevas de la API piden sesión (401).
   - Los procesos pm2 de los otros proyectos, sin reinicios nuevos.
-- **Archivo de estado para la consola:** el despliegue respalda antes de bajar el código nuevo, así que ese respaldo lo hizo el `backup.sh` anterior, que no deja el archivo de estado. Por eso se corrió una vez el nuevo con `BACKUP_KEEP=20`, para no borrar ningún respaldo viejo: `/root/backups/erp/20261210_183547_estado_consola` (4,3 MB). En el archivo de estado se dejó `keep` en 14, el valor normal. Desde el próximo despliegue el archivo se actualiza solo.
+- **Archivo de estado para la consola (respaldo extra):** el despliegue respalda antes de bajar el código nuevo, así que ese respaldo lo hizo el `backup.sh` anterior, que no deja el archivo de estado. Por eso se corrió una vez el nuevo con `BACKUP_KEEP=20`, para no borrar ningún respaldo viejo: `/root/backups/erp/20261210_183547_estado_consola` (4,3 MB). En el archivo de estado se dejó `keep` en 14, el valor normal. Desde el próximo despliegue el archivo se actualiza solo.
+
+## 7. CI de la repo de la empresa: las pruebas de la API fallaban desde el 01/12
+
+- **Causa:** el CI no corre las migraciones. Arma la base solo con `apps/api/database/schema_reference.sql`, que es la estructura más los catálogos (migraciones, módulos, permisos y planes). Ese archivo no se regeneraba desde el 24/11. Así, faltaban las tablas de las migraciones del 26/11 al 10/12: lotes de pago, avisos del portal, blog y boletín, Libro de Reclamaciones, demos, casos y copias. Sus pruebas fallaban. La web y las pruebas de punta a punta (E2E) sí pasaban.
+- **Arreglo:** se regeneró `schema_reference.sql` desde la base local, con el mismo formato de antes:
+  - `pg_dump --schema-only` con dueños, seguido de `pg_dump --data-only` de `migrations`, `module_catalog`, `permissions` y `saas_plans`.
+  - Se quitaron las líneas `\restrict` que agrega el `pg_dump` nuevo.
+  - Comparado con el anterior, solo suma objetos: nada desaparece.
+- **Cómo se probó:**
+  - Se armó una base temporal igual que el CI: el archivo nuevo, cargado sin disparadores, más `.github/ci-fixture.sql`. Ahí pasan las 421 pruebas.
+  - Con el archivo anterior fallan las pruebas de Blog, Libro de Reclamaciones, Demos y Lotes de pago.
+- **Para que no vuelva a pasar:** regenerar `schema_reference.sql` en el mismo commit de cada migración nueva.

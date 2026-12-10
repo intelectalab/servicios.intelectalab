@@ -847,6 +847,26 @@ CREATE FUNCTION public.check_support_holiday_update() RETURNS trigger
 ALTER FUNCTION public.check_support_holiday_update() OWNER TO erp_user;
 
 --
+-- Name: check_tenant_backup_update(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.check_tenant_backup_update() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    BEGIN
+        IF NEW.tenant_id <> OLD.tenant_id OR NEW.requested_by IS DISTINCT FROM OLD.requested_by OR NEW.created_at <> OLD.created_at THEN
+            RAISE EXCEPTION 'No se puede cambiar la empresa, el autor ni la fecha de una copia.';
+        END IF;
+        IF OLD.status IN ('EXPIRED', 'FAILED') AND NEW.status <> OLD.status THEN
+            RAISE EXCEPTION 'Una copia vencida o fallida no cambia de estado.';
+        END IF;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.check_tenant_backup_update() OWNER TO erp_user;
+
+--
 -- Name: check_tenant_user_not_portal(); Type: FUNCTION; Schema: public; Owner: erp_user
 --
 
@@ -1394,6 +1414,26 @@ CREATE FUNCTION public.platform_tenant(p_tenant uuid) RETURNS jsonb
 ALTER FUNCTION public.platform_tenant(p_tenant uuid) OWNER TO erp_user;
 
 --
+-- Name: platform_tenant_backups(integer); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.platform_tenant_backups(p_limit integer DEFAULT 200) RETURNS TABLE(id uuid, tenant_id uuid, tenant_code character varying, tenant_name character varying, status character varying, requested_by_name character varying, size_bytes bigint, rows_count bigint, files_count integer, created_at timestamp with time zone, finished_at timestamp with time zone, expires_at timestamp with time zone, download_count integer, last_downloaded_at timestamp with time zone)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+        SELECT b.id, b.tenant_id, t.code, t.name, b.status, u.name, b.size_bytes, b.rows_count, b.files_count,
+               b.created_at, b.finished_at, b.expires_at, b.download_count, b.last_downloaded_at
+        FROM tenant_backups b
+        JOIN tenants t ON t.id = b.tenant_id
+        LEFT JOIN users u ON u.id = b.requested_by
+        ORDER BY b.created_at DESC
+        LIMIT least(greatest(coalesce(p_limit, 200), 1), 1000)
+    $$;
+
+
+ALTER FUNCTION public.platform_tenant_backups(p_limit integer) OWNER TO erp_user;
+
+--
 -- Name: platform_tenant_rows(uuid); Type: FUNCTION; Schema: public; Owner: erp_user
 --
 
@@ -1672,6 +1712,35 @@ END $$;
 ALTER FUNCTION public.protect_cash_expense_reclassification() OWNER TO erp_user;
 
 --
+-- Name: protect_complaint_sheet(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.protect_complaint_sheet() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    BEGIN
+        IF TG_OP = 'DELETE' THEN
+            RAISE EXCEPTION 'Una hoja del Libro de Reclamaciones no se borra' USING ERRCODE = 'check_violation';
+        END IF;
+        IF (NEW.number, NEW.code, NEW.provider_name, NEW.provider_ruc, NEW.provider_address, NEW.consumer_name, NEW.consumer_document,
+            NEW.consumer_email, NEW.consumer_phone, NEW.consumer_address, NEW.guardian, NEW.item_type, NEW.amount, NEW.item_description,
+            NEW.kind, NEW.detail, NEW.request, NEW.due_date, NEW.created_at, NEW.ip_hash)
+           IS DISTINCT FROM
+           (OLD.number, OLD.code, OLD.provider_name, OLD.provider_ruc, OLD.provider_address, OLD.consumer_name, OLD.consumer_document,
+            OLD.consumer_email, OLD.consumer_phone, OLD.consumer_address, OLD.guardian, OLD.item_type, OLD.amount, OLD.item_description,
+            OLD.kind, OLD.detail, OLD.request, OLD.due_date, OLD.created_at, OLD.ip_hash) THEN
+            RAISE EXCEPTION 'La hoja registrada no se modifica' USING ERRCODE = 'check_violation';
+        END IF;
+        IF OLD.status = 'ANSWERED' AND (NEW.response IS DISTINCT FROM OLD.response OR NEW.responded_at IS DISTINCT FROM OLD.responded_at OR NEW.status <> 'ANSWERED') THEN
+            RAISE EXCEPTION 'La respuesta enviada no se modifica' USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.protect_complaint_sheet() OWNER TO erp_user;
+
+--
 -- Name: protect_contract_signature(); Type: FUNCTION; Schema: public; Owner: erp_user
 --
 
@@ -1713,6 +1782,32 @@ CREATE FUNCTION public.protect_cost_center() RETURNS trigger
 
 
 ALTER FUNCTION public.protect_cost_center() OWNER TO erp_user;
+
+--
+-- Name: protect_demo_request(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.protect_demo_request() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    BEGIN
+        IF TG_OP = 'DELETE' THEN
+            RAISE EXCEPTION 'Una solicitud de demo no se borra: se descarta' USING ERRCODE = 'check_violation';
+        END IF;
+        -- Lo que escribió el interesado no se cambia desde la consola.
+        IF (NEW.contact_name, NEW.company, NEW.email, NEW.phone, NEW.team_size, NEW.interest, NEW.modality,
+            NEW.preferred_date, NEW.preferred_slot, NEW.message, NEW.created_at, NEW.ip_hash)
+           IS DISTINCT FROM
+           (OLD.contact_name, OLD.company, OLD.email, OLD.phone, OLD.team_size, OLD.interest, OLD.modality,
+            OLD.preferred_date, OLD.preferred_slot, OLD.message, OLD.created_at, OLD.ip_hash) THEN
+            RAISE EXCEPTION 'Los datos de la solicitud no se modifican' USING ERRCODE = 'check_violation';
+        END IF;
+        NEW.updated_at := clock_timestamp();
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.protect_demo_request() OWNER TO erp_user;
 
 --
 -- Name: protect_financial_account(); Type: FUNCTION; Schema: public; Owner: erp_user
@@ -2613,6 +2708,38 @@ CREATE TABLE public.billable_events (
 ALTER TABLE public.billable_events OWNER TO erp_user;
 
 --
+-- Name: blog_posts; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.blog_posts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    slug character varying(120) NOT NULL,
+    title character varying(160) NOT NULL,
+    excerpt character varying(300) DEFAULT ''::character varying NOT NULL,
+    tag character varying(40),
+    cover_image character varying(120),
+    body_html text DEFAULT ''::text NOT NULL,
+    author_name character varying(120),
+    reading_minutes smallint DEFAULT 1 NOT NULL,
+    status character varying(12) DEFAULT 'DRAFT'::character varying NOT NULL,
+    published_at timestamp with time zone,
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_by uuid,
+    updated_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT blog_posts_cover_check CHECK (((cover_image IS NULL) OR ((cover_image)::text ~ '^[0-9a-f-]{36}\.(webp|jpg|png)$'::text))),
+    CONSTRAINT blog_posts_published_check CHECK ((((status)::text <> 'PUBLISHED'::text) OR (published_at IS NOT NULL))),
+    CONSTRAINT blog_posts_reading_check CHECK (((reading_minutes >= 1) AND (reading_minutes <= 240))),
+    CONSTRAINT blog_posts_slug_check CHECK (((slug)::text ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text)),
+    CONSTRAINT blog_posts_status_check CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'PUBLISHED'::character varying])::text[]))),
+    CONSTRAINT blog_posts_title_check CHECK ((btrim((title)::text) <> ''::text))
+);
+
+
+ALTER TABLE public.blog_posts OWNER TO erp_user;
+
+--
 -- Name: branches; Type: TABLE; Schema: public; Owner: erp_user
 --
 
@@ -2888,6 +3015,49 @@ CREATE TABLE public.company_branding (
 
 
 ALTER TABLE public.company_branding OWNER TO erp_user;
+
+--
+-- Name: complaint_sheets; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.complaint_sheets (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    number integer NOT NULL,
+    code character varying(20) NOT NULL,
+    provider_name character varying(200) NOT NULL,
+    provider_ruc character varying(11) NOT NULL,
+    provider_address character varying(300) NOT NULL,
+    consumer_name character varying(200) NOT NULL,
+    consumer_document character varying(40) NOT NULL,
+    consumer_email character varying(255) NOT NULL,
+    consumer_phone character varying(40) NOT NULL,
+    consumer_address character varying(300),
+    guardian character varying(200),
+    item_type character varying(120) NOT NULL,
+    amount numeric(14,2),
+    item_description character varying(500),
+    kind character varying(10) NOT NULL,
+    detail text NOT NULL,
+    request text NOT NULL,
+    status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
+    due_date date NOT NULL,
+    response text,
+    responded_at timestamp with time zone,
+    responded_by uuid,
+    copy_sent_at timestamp with time zone,
+    response_sent_at timestamp with time zone,
+    ip_hash character varying(64),
+    user_agent character varying(255),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT complaint_sheets_amount_check CHECK (((amount IS NULL) OR (amount >= (0)::numeric))),
+    CONSTRAINT complaint_sheets_answer_check CHECK ((((status)::text = 'ANSWERED'::text) = ((response IS NOT NULL) AND (responded_at IS NOT NULL)))),
+    CONSTRAINT complaint_sheets_kind_check CHECK (((kind)::text = ANY ((ARRAY['RECLAMO'::character varying, 'QUEJA'::character varying])::text[]))),
+    CONSTRAINT complaint_sheets_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'ANSWERED'::character varying])::text[]))),
+    CONSTRAINT complaint_sheets_text_check CHECK (((btrim(detail) <> ''::text) AND (btrim(request) <> ''::text) AND (btrim((consumer_name)::text) <> ''::text)))
+);
+
+
+ALTER TABLE public.complaint_sheets OWNER TO erp_user;
 
 --
 -- Name: contacts; Type: TABLE; Schema: public; Owner: erp_user
@@ -3568,6 +3738,43 @@ CREATE TABLE public.deliverables (
 
 
 ALTER TABLE public.deliverables OWNER TO erp_user;
+
+--
+-- Name: demo_requests; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.demo_requests (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    contact_name character varying(200) NOT NULL,
+    company character varying(250) NOT NULL,
+    email character varying(255) NOT NULL,
+    phone character varying(40),
+    team_size character varying(40),
+    interest character varying(120),
+    modality character varying(10) DEFAULT 'VIDEO'::character varying NOT NULL,
+    preferred_date date,
+    preferred_slot character varying(10),
+    message character varying(2000),
+    status character varying(12) DEFAULT 'NEW'::character varying NOT NULL,
+    scheduled_at timestamp with time zone,
+    meeting_link character varying(500),
+    notes text,
+    notice_sent_at timestamp with time zone,
+    confirmation_sent_at timestamp with time zone,
+    updated_by uuid,
+    ip_hash character varying(64),
+    user_agent character varying(255),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT demo_requests_modality_check CHECK (((modality)::text = ANY ((ARRAY['VIDEO'::character varying, 'PHONE'::character varying, 'ONSITE'::character varying])::text[]))),
+    CONSTRAINT demo_requests_scheduled_check CHECK ((((status)::text <> 'SCHEDULED'::text) OR (scheduled_at IS NOT NULL))),
+    CONSTRAINT demo_requests_slot_check CHECK (((preferred_slot IS NULL) OR ((preferred_slot)::text = ANY ((ARRAY['MORNING'::character varying, 'AFTERNOON'::character varying, 'ANY'::character varying])::text[])))),
+    CONSTRAINT demo_requests_status_check CHECK (((status)::text = ANY ((ARRAY['NEW'::character varying, 'CONTACTED'::character varying, 'SCHEDULED'::character varying, 'DONE'::character varying, 'DISCARDED'::character varying])::text[]))),
+    CONSTRAINT demo_requests_text_check CHECK (((btrim((contact_name)::text) <> ''::text) AND (btrim((company)::text) <> ''::text) AND (btrim((email)::text) <> ''::text)))
+);
+
+
+ALTER TABLE public.demo_requests OWNER TO erp_user;
 
 --
 -- Name: document_links; Type: TABLE; Schema: public; Owner: erp_user
@@ -4489,6 +4696,7 @@ CREATE TABLE public.inv_movements (
     moved_at timestamp with time zone DEFAULT now() NOT NULL,
     user_id uuid NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    client_op_id uuid,
     CONSTRAINT inv_movements_quantity_check CHECK (((quantity > (0)::numeric) AND (unit_cost >= (0)::numeric) AND (total_cost >= (0)::numeric) AND (balance_qty_after >= (0)::numeric) AND (avg_cost_after >= (0)::numeric))),
     CONSTRAINT inv_movements_source_check CHECK (((((type)::text <> 'CONSUMPTION'::text) OR ((work_order_id IS NOT NULL) OR (project_id IS NOT NULL))) AND (((type)::text <> 'RETURN'::text) OR (reverses_id IS NOT NULL)) AND (((type)::text <> ALL ((ARRAY['TRANSFER_IN'::character varying, 'TRANSFER_OUT'::character varying])::text[])) OR (transfer_id IS NOT NULL)) AND (((type)::text <> 'PURCHASE_RECEIPT'::text) OR (purchase_order_item_id IS NOT NULL)) AND (((type)::text <> ALL ((ARRAY['ADJUSTMENT_IN'::character varying, 'ADJUSTMENT_OUT'::character varying])::text[])) OR (count_id IS NOT NULL) OR (btrim((COALESCE(reason, ''::character varying))::text) <> ''::text)))),
     CONSTRAINT inv_movements_type_check CHECK (((((type)::text = ANY ((ARRAY['INITIAL'::character varying, 'PURCHASE_RECEIPT'::character varying, 'RETURN'::character varying, 'TRANSFER_IN'::character varying, 'ADJUSTMENT_IN'::character varying])::text[])) AND ((direction)::text = 'IN'::text)) OR (((type)::text = ANY ((ARRAY['CONSUMPTION'::character varying, 'TRANSFER_OUT'::character varying, 'ADJUSTMENT_OUT'::character varying])::text[])) AND ((direction)::text = 'OUT'::text))))
@@ -4753,6 +4961,30 @@ ALTER SEQUENCE public.jobs_id_seq OWNED BY public.jobs.id;
 
 
 --
+-- Name: landing_cases; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.landing_cases (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    author_name character varying(120) NOT NULL,
+    author_detail character varying(160) NOT NULL,
+    quote character varying(600) NOT NULL,
+    metrics jsonb DEFAULT '[]'::jsonb NOT NULL,
+    "position" integer DEFAULT 0 NOT NULL,
+    published boolean DEFAULT false NOT NULL,
+    consent_confirmed boolean DEFAULT false NOT NULL,
+    updated_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT landing_cases_consent_check CHECK (((NOT published) OR consent_confirmed)),
+    CONSTRAINT landing_cases_metrics_check CHECK (((jsonb_typeof(metrics) = 'array'::text) AND (jsonb_array_length(metrics) <= 2))),
+    CONSTRAINT landing_cases_text_check CHECK (((btrim((author_name)::text) <> ''::text) AND (btrim((author_detail)::text) <> ''::text) AND (btrim((quote)::text) <> ''::text)))
+);
+
+
+ALTER TABLE public.landing_cases OWNER TO erp_user;
+
+--
 -- Name: message_templates; Type: TABLE; Schema: public; Owner: erp_user
 --
 
@@ -4838,6 +5070,25 @@ ALTER TABLE public.module_catalog OWNER TO erp_user;
 
 COMMENT ON TABLE public.module_catalog IS 'Catálogo maestro de módulos disponibles para armar planes SaaS; saas_plans.modules referencia estos codes.';
 
+
+--
+-- Name: newsletter_subscribers; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.newsletter_subscribers (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    email character varying(255) NOT NULL,
+    consent_text text NOT NULL,
+    consent_at timestamp with time zone DEFAULT now() NOT NULL,
+    unsubscribe_token character varying(64) NOT NULL,
+    unsubscribed_at timestamp with time zone,
+    source character varying(40) DEFAULT 'landing'::character varying NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT newsletter_email_lower CHECK ((((email)::text = lower((email)::text)) AND ((email)::text ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'::text)))
+);
+
+
+ALTER TABLE public.newsletter_subscribers OWNER TO erp_user;
 
 --
 -- Name: notification_preferences; Type: TABLE; Schema: public; Owner: erp_user
@@ -5101,6 +5352,72 @@ CREATE TABLE public.payment_allocations (
 ALTER TABLE public.payment_allocations OWNER TO erp_user;
 
 --
+-- Name: payment_batch_items; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.payment_batch_items (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    batch_id uuid NOT NULL,
+    payable_id uuid NOT NULL,
+    supplier_id uuid NOT NULL,
+    amount numeric(14,2) NOT NULL,
+    beneficiary_name text NOT NULL,
+    beneficiary_bank text DEFAULT 'BCP'::text NOT NULL,
+    beneficiary_account text,
+    beneficiary_cci text,
+    status character varying(20) DEFAULT 'INCLUDED'::character varying NOT NULL,
+    supplier_payment_id uuid,
+    rejection_reason text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    beneficiary_document character varying(20),
+    CONSTRAINT payment_batch_items_account_check CHECK (((beneficiary_account IS NOT NULL) OR (beneficiary_cci IS NOT NULL))),
+    CONSTRAINT payment_batch_items_amount_check CHECK ((amount > (0)::numeric)),
+    CONSTRAINT payment_batch_items_status_check CHECK (((status)::text = ANY ((ARRAY['INCLUDED'::character varying, 'PAID'::character varying, 'REJECTED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.payment_batch_items OWNER TO erp_user;
+
+--
+-- Name: payment_batches; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.payment_batches (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    number character varying(50) NOT NULL,
+    financial_account_id uuid NOT NULL,
+    currency character(3) DEFAULT 'PEN'::bpchar NOT NULL,
+    payment_date date NOT NULL,
+    file_format character varying(20) DEFAULT 'BCP'::character varying NOT NULL,
+    item_count integer DEFAULT 0 NOT NULL,
+    total_amount numeric(14,2) DEFAULT 0 NOT NULL,
+    status character varying(20) DEFAULT 'DRAFT'::character varying NOT NULL,
+    approved_by uuid,
+    approved_at timestamp with time zone,
+    sent_at timestamp with time zone,
+    confirmed_at timestamp with time zone,
+    note text,
+    rejection_reason text,
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_by uuid,
+    updated_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT payment_batches_approval_check CHECK ((((status)::text <> ALL ((ARRAY['APPROVED'::character varying, 'SENT'::character varying, 'CONFIRMED'::character varying])::text[])) OR (approved_by IS NOT NULL))),
+    CONSTRAINT payment_batches_currency_check CHECK ((currency = ANY (ARRAY['PEN'::bpchar, 'USD'::bpchar]))),
+    CONSTRAINT payment_batches_file_format_check CHECK (((file_format)::text = ANY ((ARRAY['BCP'::character varying, 'BBVA'::character varying, 'INTERBANK'::character varying, 'SCOTIABANK'::character varying, 'GENERICO'::character varying])::text[]))),
+    CONSTRAINT payment_batches_segregation_check CHECK (((approved_by IS NULL) OR (approved_by <> created_by))),
+    CONSTRAINT payment_batches_status_check CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'SUBMITTED'::character varying, 'APPROVED'::character varying, 'SENT'::character varying, 'CONFIRMED'::character varying, 'REJECTED'::character varying, 'CANCELLED'::character varying])::text[]))),
+    CONSTRAINT payment_batches_totals_check CHECK (((item_count >= 0) AND (total_amount >= (0)::numeric)))
+);
+
+
+ALTER TABLE public.payment_batches OWNER TO erp_user;
+
+--
 -- Name: payments; Type: TABLE; Schema: public; Owner: erp_user
 --
 
@@ -5337,6 +5654,27 @@ CREATE TABLE public.portal_notifications (
 
 
 ALTER TABLE public.portal_notifications OWNER TO erp_user;
+
+--
+-- Name: portal_push_subscriptions; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.portal_push_subscriptions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    portal_user_id uuid NOT NULL,
+    endpoint text NOT NULL,
+    p256dh text NOT NULL,
+    auth text NOT NULL,
+    user_agent character varying(255),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_sent_at timestamp with time zone,
+    CONSTRAINT portal_push_endpoint_https CHECK (((endpoint ~ '^https://'::text) AND (length(endpoint) <= 2000))),
+    CONSTRAINT portal_push_keys_check CHECK ((((length(p256dh) >= 40) AND (length(p256dh) <= 200)) AND ((length(auth) >= 10) AND (length(auth) <= 100))))
+);
+
+
+ALTER TABLE public.portal_push_subscriptions OWNER TO erp_user;
 
 --
 -- Name: portal_requests; Type: TABLE; Schema: public; Owner: erp_user
@@ -6503,7 +6841,13 @@ CREATE TABLE public.suppliers (
     status character varying(30) DEFAULT 'ACTIVE'::character varying NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    detraction_account character varying(30)
+    detraction_account character varying(30),
+    bank_name character varying(40),
+    bank_account character varying(30),
+    bank_cci character varying(20),
+    CONSTRAINT suppliers_bank_account_check CHECK (((bank_account IS NULL) OR ((bank_account)::text ~ '^[0-9][0-9-]{5,28}[0-9]$'::text))),
+    CONSTRAINT suppliers_bank_cci_check CHECK (((bank_cci IS NULL) OR ((bank_cci)::text ~ '^\d{20}$'::text))),
+    CONSTRAINT suppliers_bank_name_check CHECK ((((bank_account IS NULL) AND (bank_cci IS NULL)) OR (bank_name IS NOT NULL)))
 );
 
 
@@ -6826,6 +7170,37 @@ CREATE TABLE public.teams (
 
 
 ALTER TABLE public.teams OWNER TO erp_user;
+
+--
+-- Name: tenant_backups; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.tenant_backups (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    requested_by uuid,
+    status character varying(10) DEFAULT 'QUEUED'::character varying NOT NULL,
+    file_path character varying(300),
+    size_bytes bigint,
+    tables_count integer,
+    rows_count bigint,
+    files_count integer,
+    files_missing integer DEFAULT 0 NOT NULL,
+    error character varying(500),
+    started_at timestamp with time zone,
+    finished_at timestamp with time zone,
+    expires_at timestamp with time zone,
+    download_count integer DEFAULT 0 NOT NULL,
+    last_downloaded_at timestamp with time zone,
+    last_downloaded_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT tenant_backups_ready_check CHECK ((((status)::text <> 'READY'::text) OR ((file_path IS NOT NULL) AND (expires_at IS NOT NULL)))),
+    CONSTRAINT tenant_backups_status_check CHECK (((status)::text = ANY ((ARRAY['QUEUED'::character varying, 'RUNNING'::character varying, 'READY'::character varying, 'FAILED'::character varying, 'EXPIRED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.tenant_backups OWNER TO erp_user;
 
 --
 -- Name: tenant_modules; Type: TABLE; Schema: public; Owner: erp_user
@@ -7571,6 +7946,22 @@ ALTER TABLE ONLY public.billable_events
 
 
 --
+-- Name: blog_posts blog_posts_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.blog_posts
+    ADD CONSTRAINT blog_posts_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: blog_posts blog_posts_slug_unique; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.blog_posts
+    ADD CONSTRAINT blog_posts_slug_unique UNIQUE (slug);
+
+
+--
 -- Name: branches branches_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -7744,6 +8135,30 @@ ALTER TABLE ONLY public.companies
 
 ALTER TABLE ONLY public.company_branding
     ADD CONSTRAINT company_branding_pkey PRIMARY KEY (tenant_id);
+
+
+--
+-- Name: complaint_sheets complaint_sheets_code_unique; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.complaint_sheets
+    ADD CONSTRAINT complaint_sheets_code_unique UNIQUE (code);
+
+
+--
+-- Name: complaint_sheets complaint_sheets_number_unique; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.complaint_sheets
+    ADD CONSTRAINT complaint_sheets_number_unique UNIQUE (number);
+
+
+--
+-- Name: complaint_sheets complaint_sheets_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.complaint_sheets
+    ADD CONSTRAINT complaint_sheets_pkey PRIMARY KEY (id);
 
 
 --
@@ -8120,6 +8535,14 @@ ALTER TABLE ONLY public.dashboard_definitions
 
 ALTER TABLE ONLY public.deliverables
     ADD CONSTRAINT deliverables_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: demo_requests demo_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.demo_requests
+    ADD CONSTRAINT demo_requests_pkey PRIMARY KEY (id);
 
 
 --
@@ -8883,6 +9306,14 @@ ALTER TABLE ONLY public.jobs
 
 
 --
+-- Name: landing_cases landing_cases_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.landing_cases
+    ADD CONSTRAINT landing_cases_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: message_templates message_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -8920,6 +9351,30 @@ ALTER TABLE ONLY public.module_catalog
 
 ALTER TABLE ONLY public.module_catalog
     ADD CONSTRAINT module_catalog_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: newsletter_subscribers newsletter_email_unique; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.newsletter_subscribers
+    ADD CONSTRAINT newsletter_email_unique UNIQUE (email);
+
+
+--
+-- Name: newsletter_subscribers newsletter_subscribers_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.newsletter_subscribers
+    ADD CONSTRAINT newsletter_subscribers_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: newsletter_subscribers newsletter_token_unique; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.newsletter_subscribers
+    ADD CONSTRAINT newsletter_token_unique UNIQUE (unsubscribe_token);
 
 
 --
@@ -9075,6 +9530,46 @@ ALTER TABLE ONLY public.payment_allocations
 
 
 --
+-- Name: payment_batch_items payment_batch_items_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_batch_items
+    ADD CONSTRAINT payment_batch_items_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: payment_batch_items payment_batch_items_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_batch_items
+    ADD CONSTRAINT payment_batch_items_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: payment_batch_items payment_batch_items_unique; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_batch_items
+    ADD CONSTRAINT payment_batch_items_unique UNIQUE (tenant_id, batch_id, payable_id);
+
+
+--
+-- Name: payment_batches payment_batches_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_batches
+    ADD CONSTRAINT payment_batches_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: payment_batches payment_batches_tenant_number_unique; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_batches
+    ADD CONSTRAINT payment_batches_tenant_number_unique UNIQUE (tenant_id, number);
+
+
+--
 -- Name: payments payments_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -9160,6 +9655,14 @@ ALTER TABLE ONLY public.portal_notices
 
 ALTER TABLE ONLY public.portal_notifications
     ADD CONSTRAINT portal_notifications_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: portal_push_subscriptions portal_push_subscriptions_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.portal_push_subscriptions
+    ADD CONSTRAINT portal_push_subscriptions_pkey PRIMARY KEY (id);
 
 
 --
@@ -9944,6 +10447,14 @@ ALTER TABLE ONLY public.tasks
 
 ALTER TABLE ONLY public.teams
     ADD CONSTRAINT teams_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: tenant_backups tenant_backups_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.tenant_backups
+    ADD CONSTRAINT tenant_backups_pkey PRIMARY KEY (id);
 
 
 --
@@ -11579,6 +12090,69 @@ CREATE INDEX inv_transfers_status_idx ON public.inv_transfers USING btree (tenan
 
 
 --
+-- Name: ix_blog_posts_published; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX ix_blog_posts_published ON public.blog_posts USING btree (status, published_at DESC);
+
+
+--
+-- Name: ix_complaint_sheets_status; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX ix_complaint_sheets_status ON public.complaint_sheets USING btree (status, due_date);
+
+
+--
+-- Name: ix_demo_requests_status; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX ix_demo_requests_status ON public.demo_requests USING btree (status, created_at DESC);
+
+
+--
+-- Name: ix_landing_cases_published; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX ix_landing_cases_published ON public.landing_cases USING btree (published, "position");
+
+
+--
+-- Name: ix_payment_batch_items_batch; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX ix_payment_batch_items_batch ON public.payment_batch_items USING btree (tenant_id, batch_id);
+
+
+--
+-- Name: ix_payment_batch_items_payable; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX ix_payment_batch_items_payable ON public.payment_batch_items USING btree (tenant_id, payable_id);
+
+
+--
+-- Name: ix_payment_batches_tenant_date; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX ix_payment_batches_tenant_date ON public.payment_batches USING btree (tenant_id, payment_date);
+
+
+--
+-- Name: ix_payment_batches_tenant_status; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX ix_payment_batches_tenant_status ON public.payment_batches USING btree (tenant_id, status);
+
+
+--
+-- Name: ix_portal_push_user; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX ix_portal_push_user ON public.portal_push_subscriptions USING btree (tenant_id, portal_user_id);
+
+
+--
 -- Name: jobs_queue_index; Type: INDEX; Schema: public; Owner: erp_user
 --
 
@@ -11761,6 +12335,20 @@ CREATE UNIQUE INDEX support_tickets_work_order_key ON public.support_tickets USI
 
 
 --
+-- Name: tenant_backups_pending_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX tenant_backups_pending_idx ON public.tenant_backups USING btree (status) WHERE ((status)::text = ANY ((ARRAY['QUEUED'::character varying, 'RUNNING'::character varying, 'READY'::character varying])::text[]));
+
+
+--
+-- Name: tenant_backups_tenant_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX tenant_backups_tenant_idx ON public.tenant_backups USING btree (tenant_id, created_at DESC);
+
+
+--
 -- Name: tenant_subscription_payments_tenant; Type: INDEX; Schema: public; Owner: erp_user
 --
 
@@ -11915,6 +12503,13 @@ CREATE UNIQUE INDEX ux_fiscal_void_requests_live ON public.fiscal_void_requests 
 
 
 --
+-- Name: ux_inv_movements_client_op; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE UNIQUE INDEX ux_inv_movements_client_op ON public.inv_movements USING btree (tenant_id, client_op_id) WHERE (client_op_id IS NOT NULL);
+
+
+--
 -- Name: ux_invoices_one_credit_note; Type: INDEX; Schema: public; Owner: erp_user
 --
 
@@ -11940,6 +12535,20 @@ CREATE UNIQUE INDEX ux_orders_one_per_contract ON public.orders USING btree (ten
 --
 
 CREATE UNIQUE INDEX ux_orders_one_per_quotation ON public.orders USING btree (tenant_id, quotation_id) WHERE (quotation_id IS NOT NULL);
+
+
+--
+-- Name: ux_payment_batches_tenant_id; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE UNIQUE INDEX ux_payment_batches_tenant_id ON public.payment_batches USING btree (tenant_id, id);
+
+
+--
+-- Name: ux_portal_push_endpoint; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE UNIQUE INDEX ux_portal_push_endpoint ON public.portal_push_subscriptions USING btree (tenant_id, endpoint);
 
 
 --
@@ -12209,6 +12818,13 @@ CREATE TRIGGER trg_companies_updated_at BEFORE UPDATE ON public.companies FOR EA
 
 
 --
+-- Name: complaint_sheets trg_complaint_sheets_protect; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_complaint_sheets_protect BEFORE DELETE OR UPDATE ON public.complaint_sheets FOR EACH ROW EXECUTE FUNCTION public.protect_complaint_sheet();
+
+
+--
 -- Name: contract_signature_requests trg_contract_signature_requests_protect; Type: TRIGGER; Schema: public; Owner: erp_user
 --
 
@@ -12304,6 +12920,13 @@ CREATE TRIGGER trg_customers_updated_at BEFORE UPDATE ON public.customers FOR EA
 --
 
 CREATE TRIGGER trg_dashboard_definitions_updated_at BEFORE UPDATE ON public.dashboard_definitions FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: demo_requests trg_demo_requests_protect; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_demo_requests_protect BEFORE DELETE OR UPDATE ON public.demo_requests FOR EACH ROW EXECUTE FUNCTION public.protect_demo_request();
 
 
 --
@@ -12976,6 +13599,20 @@ CREATE TRIGGER trg_support_tickets_updated_at BEFORE UPDATE ON public.support_ti
 --
 
 CREATE TRIGGER trg_tasks_updated_at BEFORE UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: tenant_backups trg_tenant_backup_update; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_tenant_backup_update BEFORE UPDATE ON public.tenant_backups FOR EACH ROW EXECUTE FUNCTION public.check_tenant_backup_update();
+
+
+--
+-- Name: tenant_backups trg_tenant_backups_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_tenant_backups_updated_at BEFORE UPDATE ON public.tenant_backups FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 
 --
@@ -16390,6 +17027,94 @@ ALTER TABLE ONLY public.payment_allocations
 
 
 --
+-- Name: payment_batch_items payment_batch_items_batch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_batch_items
+    ADD CONSTRAINT payment_batch_items_batch_id_fkey FOREIGN KEY (batch_id) REFERENCES public.payment_batches(id) ON DELETE CASCADE;
+
+
+--
+-- Name: payment_batch_items payment_batch_items_batch_tenant_fk; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_batch_items
+    ADD CONSTRAINT payment_batch_items_batch_tenant_fk FOREIGN KEY (tenant_id, batch_id) REFERENCES public.payment_batches(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: payment_batch_items payment_batch_items_payable_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_batch_items
+    ADD CONSTRAINT payment_batch_items_payable_id_fkey FOREIGN KEY (payable_id) REFERENCES public.payables(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: payment_batch_items payment_batch_items_supplier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_batch_items
+    ADD CONSTRAINT payment_batch_items_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES public.suppliers(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: payment_batch_items payment_batch_items_supplier_payment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_batch_items
+    ADD CONSTRAINT payment_batch_items_supplier_payment_id_fkey FOREIGN KEY (supplier_payment_id) REFERENCES public.supplier_payments(id) ON DELETE SET NULL;
+
+
+--
+-- Name: payment_batch_items payment_batch_items_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_batch_items
+    ADD CONSTRAINT payment_batch_items_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: payment_batches payment_batches_approved_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_batches
+    ADD CONSTRAINT payment_batches_approved_by_fkey FOREIGN KEY (approved_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: payment_batches payment_batches_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_batches
+    ADD CONSTRAINT payment_batches_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: payment_batches payment_batches_financial_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_batches
+    ADD CONSTRAINT payment_batches_financial_account_id_fkey FOREIGN KEY (financial_account_id) REFERENCES public.financial_accounts(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: payment_batches payment_batches_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_batches
+    ADD CONSTRAINT payment_batches_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: payment_batches payment_batches_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_batches
+    ADD CONSTRAINT payment_batches_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: payments payments_branch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -16491,6 +17216,22 @@ ALTER TABLE ONLY public.portal_notifications
 
 ALTER TABLE ONLY public.portal_notifications
     ADD CONSTRAINT portal_notifications_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: portal_push_subscriptions portal_push_subscriptions_portal_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.portal_push_subscriptions
+    ADD CONSTRAINT portal_push_subscriptions_portal_user_id_fkey FOREIGN KEY (portal_user_id) REFERENCES public.portal_users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: portal_push_subscriptions portal_push_subscriptions_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.portal_push_subscriptions
+    ADD CONSTRAINT portal_push_subscriptions_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 
 --
@@ -18230,6 +18971,30 @@ ALTER TABLE ONLY public.teams
 
 
 --
+-- Name: tenant_backups tenant_backups_last_downloaded_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.tenant_backups
+    ADD CONSTRAINT tenant_backups_last_downloaded_by_fkey FOREIGN KEY (last_downloaded_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: tenant_backups tenant_backups_requested_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.tenant_backups
+    ADD CONSTRAINT tenant_backups_requested_by_fkey FOREIGN KEY (requested_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: tenant_backups tenant_backups_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.tenant_backups
+    ADD CONSTRAINT tenant_backups_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
 -- Name: tenant_modules tenant_modules_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -19434,6 +20199,18 @@ ALTER TABLE public.payables ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payment_allocations ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: payment_batch_items; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.payment_batch_items ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: payment_batches; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.payment_batches ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: payments; Type: ROW SECURITY; Schema: public; Owner: erp_user
 --
 
@@ -19456,6 +20233,12 @@ ALTER TABLE public.portal_notices ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.portal_notifications ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: portal_push_subscriptions; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.portal_push_subscriptions ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: portal_requests; Type: ROW SECURITY; Schema: public; Owner: erp_user
@@ -19804,6 +20587,12 @@ ALTER TABLE public.tasks ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.teams ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: tenant_backups; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.tenant_backups ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: acc_accounts tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
@@ -20580,6 +21369,20 @@ CREATE POLICY tenant_isolation ON public.payment_allocations USING ((tenant_id =
 
 
 --
+-- Name: payment_batch_items tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.payment_batch_items USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: payment_batches tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.payment_batches USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
 -- Name: payments tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
 --
 
@@ -20609,6 +21412,13 @@ CREATE POLICY tenant_isolation ON public.portal_notices USING ((tenant_id = publ
 --
 
 CREATE POLICY tenant_isolation ON public.portal_notifications USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: portal_push_subscriptions tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.portal_push_subscriptions USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
 
 
 --
@@ -21022,6 +21832,13 @@ CREATE POLICY tenant_isolation ON public.teams USING ((tenant_id = public.app_te
 
 
 --
+-- Name: tenant_backups tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.tenant_backups USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
 -- Name: tenant_modules tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
 --
 
@@ -21368,6 +22185,14 @@ GRANT ALL ON FUNCTION public.platform_tenant(p_tenant uuid) TO erp_platform;
 
 
 --
+-- Name: FUNCTION platform_tenant_backups(p_limit integer); Type: ACL; Schema: public; Owner: erp_user
+--
+
+REVOKE ALL ON FUNCTION public.platform_tenant_backups(p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.platform_tenant_backups(p_limit integer) TO erp_platform;
+
+
+--
 -- Name: FUNCTION platform_tenant_rows(p_tenant uuid); Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -21564,6 +22389,13 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.billable_events TO erp_app;
 
 
 --
+-- Name: TABLE blog_posts; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.blog_posts TO erp_platform;
+
+
+--
 -- Name: TABLE branches; Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -21680,6 +22512,13 @@ GRANT SELECT,INSERT ON TABLE public.collection_runs TO erp_app;
 --
 
 GRANT SELECT,INSERT,UPDATE ON TABLE public.company_branding TO erp_app;
+
+
+--
+-- Name: TABLE complaint_sheets; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.complaint_sheets TO erp_platform;
 
 
 --
@@ -21876,6 +22715,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.dashboard_definitions TO erp_a
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.deliverables TO erp_app;
+
+
+--
+-- Name: TABLE demo_requests; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.demo_requests TO erp_platform;
 
 
 --
@@ -22194,6 +23040,13 @@ GRANT SELECT,USAGE ON SEQUENCE public.jobs_id_seq TO erp_app;
 
 
 --
+-- Name: TABLE landing_cases; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.landing_cases TO erp_platform;
+
+
+--
 -- Name: TABLE message_templates; Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -22220,6 +23073,13 @@ GRANT SELECT,USAGE ON SEQUENCE public.migrations_id_seq TO erp_app;
 
 GRANT SELECT ON TABLE public.module_catalog TO erp_platform;
 GRANT SELECT ON TABLE public.module_catalog TO erp_app;
+
+
+--
+-- Name: TABLE newsletter_subscribers; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.newsletter_subscribers TO erp_platform;
 
 
 --
@@ -22307,6 +23167,20 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.payment_allocations TO erp_app
 
 
 --
+-- Name: TABLE payment_batch_items; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.payment_batch_items TO erp_app;
+
+
+--
+-- Name: TABLE payment_batches; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.payment_batches TO erp_app;
+
+
+--
 -- Name: TABLE payments; Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -22345,8 +23219,8 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.persons TO erp_app;
 -- Name: TABLE platform_audit_logs; Type: ACL; Schema: public; Owner: erp_user
 --
 
-GRANT SELECT,INSERT ON TABLE public.platform_audit_logs TO erp_app;
 GRANT INSERT ON TABLE public.platform_audit_logs TO erp_platform;
+GRANT SELECT,INSERT ON TABLE public.platform_audit_logs TO erp_app;
 
 
 --
@@ -22360,8 +23234,8 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.users TO erp_app;
 -- Name: TABLE platform_audit_view; Type: ACL; Schema: public; Owner: erp_user
 --
 
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.platform_audit_view TO erp_app;
 GRANT SELECT ON TABLE public.platform_audit_view TO erp_platform;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.platform_audit_view TO erp_app;
 
 
 --
@@ -22384,6 +23258,13 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.portal_notices TO erp_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.portal_notifications TO erp_app;
+
+
+--
+-- Name: TABLE portal_push_subscriptions; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.portal_push_subscriptions TO erp_app;
 
 
 --
@@ -22829,6 +23710,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.teams TO erp_app;
 
 
 --
+-- Name: TABLE tenant_backups; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.tenant_backups TO erp_app;
+
+
+--
 -- Name: TABLE tenant_modules; Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -23092,6 +23980,16 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 98	2026_11_19_000500_sla_rules	86
 99	2026_11_19_000600_fixed_assets	87
 100	2026_11_23_000100_inventory	88
+101	2026_11_26_000100_payment_batches	89
+102	2026_11_30_000100_payment_batches_hardening	90
+103	2026_11_30_000200_inventory_client_op	91
+104	2026_11_30_000300_supplier_bank_account	92
+105	2026_12_01_000100_portal_push_subscriptions	93
+106	2026_12_01_000200_blog_and_newsletter	94
+107	2026_12_01_000300_complaints_book	95
+109	2026_12_01_000400_demo_requests	96
+110	2026_12_01_000500_landing_cases	97
+111	2026_12_10_000100_tenant_backups	98
 \.
 
 
@@ -23105,8 +24003,8 @@ dd274508-76e7-4643-a09b-97bb9fc60342	SERVICIOS	Servicios	Catálogo de servicios 
 d0086684-0d29-4a7e-bebe-7c19e6ff2eed	PROYECTOS	Proyectos	Proyectos, tareas y entregables	OPERACIONES	f	t	6	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["projects", "tasks", "deliverables", "contracted_services"]
 e9eb34d0-a415-44ca-9ef7-f338099d1858	TIMESHEETS	Horas y costos	Horas trabajadas y costos	OPERACIONES	f	t	7	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["operations", "time_entries", "cost_entries"]
 6a817634-48d9-41ff-9a86-11550cef4844	AGENDA	Agenda	Citas y programación	OPERACIONES	f	t	8	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["agenda"]
+977f2328-7bd2-4c47-bc70-e94bd679628c	COMPRAS	Compras	Órdenes de compra, comprobantes de proveedor y cuentas por pagar	COMPRAS	f	t	10	2026-10-23 00:59:03+00	2026-12-01 03:27:14+00	["purchases", "payables", "payment_batches"]
 9fd3acce-2191-49f9-8d77-0254bf5a4fd6	FINANZAS	Finanzas	Por facturar, comprobantes, cuentas por cobrar, cobros, recurrencia, bancos y caja, facturación electrónica y tipo de cambio	FINANZAS	f	t	9	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["billing", "finance", "receivables", "payments", "fiscal", "recurring", "treasury"]
-977f2328-7bd2-4c47-bc70-e94bd679628c	COMPRAS	Compras	Órdenes de compra, comprobantes de proveedor y cuentas por pagar	COMPRAS	f	t	10	2026-10-23 00:59:03+00	2026-10-23 00:59:03+00	["purchases", "payables"]
 6d351817-e143-4c16-ad05-d16ec24f7b43	CONTABILIDAD	Contabilidad	Libro diario, mayor y balance, estados financieros, plan de cuentas, centros de costo y presupuestos	CONTABILIDAD	f	t	11	2026-10-23 00:59:03+00	2026-10-23 00:59:03+00	["accounting", "budgets"]
 1afceb32-14ea-4dac-9bdb-0112f2614f92	SOPORTE	Soporte	Tickets y SLA, garantías y calendario laboral	SOPORTE	f	t	12	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["tickets", "warranty", "sla"]
 88706a66-8602-4361-a363-00dfb7045318	CLIENTES	Clientes y actores	Clientes, proveedores, empleados y contactos	CORE	t	t	1	2026-10-05 15:32:17+00	2026-10-23 00:59:03+00	["core"]
@@ -23337,6 +24235,11 @@ d930486a-a09b-4e45-aea8-a960dbde7e51	inventory.approve	Aprobar tomas de inventar
 b2d59fd9-9804-4ad3-918b-f547e1d0a9dd	inventory.export	Exportar inventario	Exportar artículos, stock, kárdex, valorización, traslados y tomas.	2026-11-24 04:29:48.330152+00
 7e6de3d1-1cbe-406d-ba98-cb3d6de01d88	inventory.create	Registrar movimientos de inventario	Registrar saldos iniciales, consumos en OT y proyectos, devoluciones y ajustes; crear traslados y tomas de inventario.	2026-11-24 04:29:48.330152+00
 0bcaa7c0-7207-43a4-95e6-6afef729420e	inventory.manage	Gestionar inventario	Crear, editar e importar artículos y almacenes; despachar, recibir y anular traslados; registrar conteos.	2026-11-24 04:29:48.330152+00
+e7646dd3-5322-43ac-8fd8-f5768fdf6544	payment_batches.view	Ver lotes de pago	Consultar lotes de pago masivo a proveedores y su detalle.	2026-11-27 00:09:09.101196+00
+7be29bc3-e645-426f-a24b-e0e764f82ae4	payment_batches.create	Crear lotes de pago	Armar y modificar lotes de pago a proveedores con cuentas por pagar pendientes.	2026-11-27 00:09:09.101196+00
+d4614d76-1c63-476a-8fb5-c427121f3dd6	payment_batches.approve	Aprobar lotes de pago	Aprobar o rechazar lotes de pago (sujeto a segregación de funciones respecto al creador).	2026-11-27 00:09:09.101196+00
+ddd0283d-be4b-4306-85ff-1ba8c270ea88	payment_batches.confirm	Confirmar lotes de pago	Confirmar y aplicar el pago masivo liquidando las cuentas por pagar asociadas.	2026-11-27 00:09:09.101196+00
+6832ed03-761f-4fe3-9e8d-8c7801a8e1ab	tenant.backup	Copia completa de los datos	Generar y descargar la copia completa de los datos y archivos de la empresa. Queda en auditoría y se avisa a los demás administradores.	2026-12-10 16:40:46.492272+00
 \.
 
 
@@ -23349,7 +24252,7 @@ COPY public.saas_plans (id, code, name, active, limits, modules, created_at, upd
 bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AGENDA": true, "PORTAL": true, "ACTIVOS": true, "COMPRAS": true, "CLIENTES": true, "FINANZAS": true, "PERSONAL": true, "CONTRATOS": true, "PROYECTOS": true, "SERVICIOS": true, "DOCUMENTOS": true, "INVENTARIO": true, "TIMESHEETS": true, "CONTABILIDAD": true, "COTIZACIONES": true, "ORDENES_TRABAJO": true}	2026-09-07 16:33:36.858468+00	2026-11-24 04:29:48.330152+00	Para empresas en constante crecimiento y optimización.	2	t	199.0000	1990.0000	PEN	f	0	f	t	MONTHLY	{}	STANDARD	\N	\N	{"email": false, "portal": false, "whatsapp": false, "priority_attention": false}	{}
 01a0f803-8fd8-7127-86f5-c4bdfe64100d	Plan6	Plan 6	t	{"sites": 3, "users": 18, "clients": 100, "branches": 1, "products": 100, "projects": 10, "services": 50, "crm_leads": 500, "documents": 1000, "work_orders": 100, "portal_users": 20, "project_users": 20, "timesheet_hours": 1000, "crm_opportunities": 200}	{"AGENDA": true, "COMPRAS": true, "CLIENTES": true, "FINANZAS": true, "CONTRATOS": true, "PROYECTOS": true, "SERVICIOS": true, "DOCUMENTOS": true, "CONTABILIDAD": true, "COTIZACIONES": true, "ORDENES_TRABAJO": true}	2026-10-01 15:09:38+00	2026-10-23 00:59:03+00	Plan Enterprise	1	f	200.0000	400.0000	PEN	t	30	f	t	MONTHLY	{"api": false, "mfa": true, "audit": true, "automations": false, "integrations": false, "multi_tenant": true, "client_portal": false, "advanced_reports": false, "roles_permissions": true, "electronic_billing": false}	STANDARD	100	24	{"email": true, "portal": true, "whatsapp": false, "priority_attention": false}	{}
 01a1a501-a6e6-7390-b72d-191dff30bc82	E2E	Plan E2E	t	{"users": 5, "crm_leads": 5}	{"CRM": true, "COTIZACIONES": true, "ORDENES_TRABAJO": true}	2026-11-04 05:21:51+00	2026-11-19 05:58:29+00	Solo para las pruebas de punta a punta.	0	f	1.0000	10.0000	PEN	f	0	f	t	MONTHLY	{}	STANDARD	\N	\N	{"email": false, "portal": false, "whatsapp": false, "priority_attention": false}	{}
-4eb52f95-87a2-40d9-bc7f-f210a23acde1	ENTERPRISE	Plan Enterprise	t	{}	{"CRM": true, "AGENDA": true, "PORTAL": true, "ACTIVOS": true, "COMPRAS": true, "SOPORTE": true, "CLIENTES": true, "FINANZAS": true, "PERSONAL": true, "CONTRATOS": true, "PROYECTOS": true, "SERVICIOS": true, "DOCUMENTOS": true, "INVENTARIO": true, "TIMESHEETS": true, "CONTABILIDAD": true, "COTIZACIONES": true, "INTEGRACIONES": true, "ORDENES_TRABAJO": true}	2026-09-07 16:33:36.858468+00	2026-11-24 04:29:48.330152+00	Para empresas ya consolidadas.	3	t	349.0000	3490.0000	PEN	t	15	t	t	MONTHLY	{}	STANDARD	\N	\N	{"email": false, "portal": false, "whatsapp": false, "priority_attention": false}	{}
+4eb52f95-87a2-40d9-bc7f-f210a23acde1	ENTERPRISE	Plan Enterprise	t	{"users": 12, "clients": 100, "projects": 20, "services": 50, "crm_leads": 500, "documents": 200, "work_orders": 10, "portal_users": 5}	{"CRM": true, "AGENDA": true, "PORTAL": true, "ACTIVOS": true, "COMPRAS": true, "SOPORTE": true, "CLIENTES": true, "FINANZAS": true, "PERSONAL": true, "CONTRATOS": true, "PROYECTOS": true, "SERVICIOS": true, "DOCUMENTOS": true, "INVENTARIO": true, "TIMESHEETS": true, "CONTABILIDAD": true, "COTIZACIONES": true, "INTEGRACIONES": true, "ORDENES_TRABAJO": true}	2026-09-07 16:33:36.858468+00	2026-11-24 04:29:48.330152+00	Para empresas ya consolidadas.	3	t	349.0000	3490.0000	PEN	t	15	t	t	MONTHLY	{}	STANDARD	\N	\N	{"email": false, "portal": false, "whatsapp": false, "priority_attention": false}	{}
 \.
 
 
@@ -23357,7 +24260,7 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AG
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 100, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 111, true);
 
 
 --
