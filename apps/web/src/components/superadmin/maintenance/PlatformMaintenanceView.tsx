@@ -380,8 +380,8 @@ export function PlatformMaintenanceView() {
         <div className="px-5 pt-3">
           {openRestores > 0 && <Notice tone="warn">{openRestores === 1 ? "Hay 1 pedido sin cerrar." : `Hay ${openRestores} pedidos sin cerrar.`} A quien lo pidió le llega cada respuesta por correo.</Notice>}
           <p className="app-muted mb-3 text-[12px]">
-            Las empresas no restauran por su cuenta: lo piden desde su Configuración. Se restaura por el acceso al servidor con el respaldo más cercano a la fecha pedida,
-            solo los datos de esa empresa, siguiendo el LEEME de los respaldos.
+            Las empresas no restauran por su cuenta: lo piden desde su Configuración. Se restaura por el acceso al servidor con el respaldo más cercano anterior a la fecha pedida,
+            solo los datos de esa empresa, con <code className="text-[11.5px]">restaurar_empresa.sh</code> (primero revisa sin cambiar nada; el procedimiento está en docs/restaurar-una-empresa.md).
           </p>
         </div>
         <DataTable cols={restoreCols} rows={data.restore_requests} rowKey={(row) => row.id} empty="Ninguna empresa ha pedido una restauración." />

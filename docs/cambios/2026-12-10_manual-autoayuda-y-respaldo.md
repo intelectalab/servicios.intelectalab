@@ -314,4 +314,13 @@ Con muchos módulos (administrador) y un tema corto, la lista de la izquierda qu
   - formulario con la fecha propuesta y su rango, y los errores bajo cada campo.
 - **No se envió un pedido completo desde el navegador**, para no mandar correos reales a los superadmins (el correo local sale por SMTP).
 
-**Pendiente:** el procedimiento escrito para restaurar **una sola empresa** desde un respaldo del servidor. El LEEME de los respaldos explica cómo restaurar el servidor completo. Para una sola empresa hay que restaurar el respaldo en una base aparte y copiar solo sus filas.
+**Restaurar una sola empresa (resuelto después, el mismo día):**
+- Script `infrastructure/deploy/restaurar_empresa.sh`, con dos modos:
+  - **Sin `--aplicar`:** solo revisa. Monta el respaldo en una base aparte y muestra las tablas con diferencias.
+  - **Con `--aplicar`:** hace un respaldo previo y, en una transacción, borra y carga las filas de esa empresa. Antes de confirmar comprueba las claves foráneas, y si alguna quedaría rota no cambia nada. Al final repone los adjuntos que falten.
+- Procedimiento para soporte: `docs/restaurar-una-empresa.md`. La consola lo nombra en «Pedidos de restauración».
+- Probado en local sobre una copia de la base:
+  - la empresa volvió al respaldo;
+  - las demás quedaron idénticas;
+  - se repuso el adjunto;
+  - con una relación rota se detuvo sin cambiar nada.
