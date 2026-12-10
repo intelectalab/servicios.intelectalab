@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpRight, ClipboardList, Coins, Database, Download, FolderKanban, HardDriveDownload, History, Lock, RefreshCw, RotateCcw, Wrench } from "lucide-react";
+import { ArrowUpRight, ClipboardList, Coins, Copy, Database, Download, FolderKanban, HardDriveDownload, History, LifeBuoy, Lock, RefreshCw, RotateCcw, Wrench } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { APP_HEADERS } from "@/lib/auth";
 import { useAccess } from "@/lib/access-context";
@@ -29,7 +29,21 @@ type Backup = {
   last_downloaded_by_name: string | null;
   requested_by_name: string | null;
   error: string | null;
+  sha256: string | null;
   downloadable: boolean;
+};
+
+type RestoreRequest = {
+  id: string;
+  requested_by_name: string;
+  target_at: string;
+  scope: string;
+  reason: string;
+  status: "OPEN" | "IN_PROGRESS" | "DONE" | "REJECTED";
+  platform_note: string | null;
+  handled_by: string | null;
+  handled_at: string | null;
+  created_at: string;
 };
 
 type Maintenance = {
@@ -42,6 +56,32 @@ type Maintenance = {
   pending: boolean;
   last_download: { at: string; by: string | null; days: number } | null;
   backups: Backup[];
+  restore_requests: RestoreRequest[];
+  restore_open: boolean;
+};
+
+const RESTORE_STATES: Record<RestoreRequest["status"], [string, Tone]> = {
+  OPEN: ["Enviado", "info"],
+  IN_PROGRESS: ["En curso", "warning"],
+  DONE: ["Restaurado", "success"],
+  REJECTED: ["No se restauró", "danger"],
+};
+
+const RESTORE_EXPORT: ExportColumn<RestoreRequest>[] = [
+  { label: "Pedido el", value: (row) => dateTime(row.created_at), width: 22, kind: "center" },
+  { label: "Pedido por", value: (row) => row.requested_by_name, width: 26 },
+  { label: "Volver al", value: (row) => dateTime(row.target_at), width: 22, kind: "center" },
+  { label: "Qué recuperar", value: (row) => row.scope, width: 40 },
+  { label: "Qué pasó", value: (row) => row.reason, width: 50 },
+  { label: "Estado", value: (row) => RESTORE_STATES[row.status][0], width: 16, kind: "center" },
+  { label: "Respuesta de soporte", value: (row) => row.platform_note ?? "", width: 50 },
+  { label: "Atendido", value: (row) => (row.handled_at ? `${dateTime(row.handled_at)} · ${row.handled_by ?? ""}` : ""), width: 34 },
+];
+
+/** Valor de un <input type="datetime-local"> (hora del equipo). */
+const localInput = (date: Date) => {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
 const STATES: Record<Backup["status"], [string, Tone]> = {
@@ -115,6 +155,7 @@ const HISTORY_EXPORT: ExportColumn<Backup>[] = [
   { label: "Vence", value: (row) => (row.expires_at ? dateTime(row.expires_at) : ""), width: 22, kind: "center" },
   { label: "Descargas", value: (row) => row.download_count, width: 12, kind: "number" },
   { label: "Última descarga", value: (row) => (row.last_downloaded_at ? `${dateTime(row.last_downloaded_at)} · ${row.last_downloaded_by_name ?? ""}` : ""), width: 34 },
+  { label: "Huella SHA-256", value: (row) => row.sha256 ?? "", width: 68 },
 ];
 
 /** Configuración → Respaldo y mantenimiento. */
@@ -131,6 +172,10 @@ export function BackupSettings({ toast }: { toast: (text: string, tone?: "succes
   const [sending, setSending] = useState(false);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState(false);
+  const [restore, setRestore] = useState({ target_at: "", scope: "", reason: "", password: "" });
+  const [restoreRange, setRestoreRange] = useState({ min: "", max: "" });
+  const [restoreErrors, setRestoreErrors] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     try {
@@ -179,6 +224,47 @@ export function BackupSettings({ toast }: { toast: (text: string, tone?: "succes
     }
   }
 
+  function openRestore() {
+    const now = Date.now();
+    setRestore({ target_at: localInput(new Date(now - 60 * 60 * 1000)), scope: "", reason: "", password: "" });
+    setRestoreRange({ min: localInput(new Date(now - 30 * 24 * 60 * 60 * 1000)), max: localInput(new Date(now)) });
+    setRestoreErrors({});
+    setRestoring(true);
+  }
+
+  async function requestRestore(event: FormEvent) {
+    event.preventDefault();
+    setSending(true);
+    try {
+      const result = await apiFetch<{ message: string }>("/v1/tenant/restore-requests", {
+        method: "POST",
+        body: JSON.stringify({ ...restore, target_at: restore.target_at.replace("T", " ") }),
+      });
+      setRestoring(false);
+      toast(result.message);
+      await load();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 422) {
+        setRestoreErrors(Object.fromEntries(Object.entries(err.errors ?? {}).map(([key, list]) => [key, list[0]])));
+      } else {
+        setRestoring(false);
+        toast(err instanceof ApiError ? err.message : "No se pudo enviar el pedido.", "danger");
+        await load();
+      }
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function copyHash(hash: string) {
+    try {
+      await navigator.clipboard.writeText(hash);
+      toast("Huella copiada.");
+    } catch {
+      toast("No se pudo copiar la huella.", "danger");
+    }
+  }
+
   async function download(row: Backup) {
     setDownloading(row.id);
     try {
@@ -209,6 +295,12 @@ export function BackupSettings({ toast }: { toast: (text: string, tone?: "succes
     if (!data) return;
     if (format === "xlsx") void exportXlsx("historial-copias", "Historial de copias de datos", HISTORY_EXPORT, data.backups);
     else exportCsv("historial-copias", HISTORY_EXPORT, data.backups);
+  }
+
+  function exportRestores(format: "xlsx" | "csv") {
+    if (!data) return;
+    if (format === "xlsx") void exportXlsx("pedidos-de-restauracion", "Pedidos de restauración", RESTORE_EXPORT, data.restore_requests);
+    else exportCsv("pedidos-de-restauracion", RESTORE_EXPORT, data.restore_requests);
   }
 
   if (error) return <Card><LoadError text={error} onRetry={() => setReload((n) => n + 1)} /></Card>;
@@ -249,6 +341,15 @@ export function BackupSettings({ toast }: { toast: (text: string, tone?: "succes
       ),
     },
     { label: "Tamaño", num: true, render: (row) => <span className="whitespace-nowrap tabular-nums">{bytes(row.size_bytes)}</span> },
+    {
+      label: "Huella",
+      render: (row) => row.sha256 ? (
+        <button type="button" onClick={() => copyHash(row.sha256 as string)} title={`SHA-256: ${row.sha256}. Pulsa para copiarla y compárala con la del archivo descargado.`}
+          className="app-muted inline-flex cursor-pointer items-center gap-1 font-mono text-[11.5px] hover:text-[color:var(--p-brand-text)]">
+          {row.sha256.slice(0, 10)}… <Copy size={12} aria-hidden="true" />
+        </button>
+      ) : <span className="app-muted">—</span>,
+    },
     {
       label: "Vence",
       render: (row) => row.status === "READY" && row.expires_at ? <span className="whitespace-nowrap">{dateTime(row.expires_at)}</span> : <span className="app-muted">—</span>,
@@ -309,10 +410,10 @@ export function BackupSettings({ toast }: { toast: (text: string, tone?: "succes
               <span>{downloading === lastReady.id ? "Descargando…" : "Descargar la última copia"}</span>
             </Btn>
           )}
-          <span title="La restauración de datos la hace el equipo de soporte: solicítala por sus canales de atención.">
-            <Btn variant="secondary" disabled>
+          <span title={!canBackup ? deniedText("tenant.backup") : data.restore_open ? "Tu empresa ya tiene un pedido de restauración abierto: soporte te escribirá por correo" : "Pide a soporte volver los datos a una fecha y hora anterior"}>
+            <Btn variant="secondary" permission="tenant.backup" disabled={data.restore_open} onClick={openRestore}>
               <RotateCcw size={16} />
-              <span>Restaurar</span>
+              <span>{data.restore_open ? "Restauración pedida" : "Pedir una restauración"}</span>
             </Btn>
           </span>
         </div>
@@ -333,7 +434,7 @@ export function BackupSettings({ toast }: { toast: (text: string, tone?: "succes
             </Notice>
           )}
           <p className="app-muted -mt-1.5 text-[12px]">
-            La restauración de datos la hace el equipo de soporte: solicítala por sus canales de atención.
+            Tu empresa no restaura por su cuenta: si necesitas volver los datos a una fecha anterior, pide una restauración y el equipo de soporte la hará con el respaldo del servidor, avisándote por correo.
           </p>
         </div>
 
@@ -388,6 +489,77 @@ export function BackupSettings({ toast }: { toast: (text: string, tone?: "succes
           </div>
         )}
       </Card>
+
+      {data.restore_requests.length > 0 && (
+        <Card title={<span className="inline-flex items-center gap-2"><LifeBuoy size={16} aria-hidden="true" />Pedidos de restauración ({data.restore_requests.length})</span>} flush>
+          <DataTable
+            cols={[
+              { label: "Pedido el", render: (row: RestoreRequest) => <span className="whitespace-nowrap">{dateTime(row.created_at)}</span> },
+              { label: "Pedido por", render: (row: RestoreRequest) => row.requested_by_name },
+              { label: "Volver al", render: (row: RestoreRequest) => <span className="whitespace-nowrap">{dateTime(row.target_at)}</span> },
+              { label: "Qué recuperar", render: (row: RestoreRequest) => <span title={row.reason}>{row.scope}</span> },
+              { label: "Estado", render: (row: RestoreRequest) => <Badge tone={RESTORE_STATES[row.status][1]}>{RESTORE_STATES[row.status][0]}</Badge> },
+              {
+                label: "Respuesta de soporte",
+                render: (row: RestoreRequest) => row.platform_note
+                  ? <span title={row.handled_at ? `${dateTime(row.handled_at)} · ${row.handled_by ?? ""}` : undefined}>{row.platform_note}</span>
+                  : <span className="app-muted">—</span>,
+              },
+            ]}
+            rows={data.restore_requests}
+            rowKey={(row) => row.id}
+            empty=""
+          />
+          <div className="flex flex-wrap items-center gap-2 border-t border-[color:var(--app-border)] px-5 py-3">
+            <ExportButtons total={data.restore_requests.length} busy={false} onExport={exportRestores} />
+            <span className="app-muted text-[12px]">Últimos {data.restore_requests.length} pedidos</span>
+          </div>
+        </Card>
+      )}
+
+      {restoring && (
+        <Modal
+          title="Pedir una restauración"
+          size="md"
+          onClose={() => !sending && setRestoring(false)}
+          footer={
+            <>
+              <Btn variant="secondary" disabled={sending} onClick={() => setRestoring(false)}>Cancelar</Btn>
+              <Btn type="submit" form="restore-request" disabled={sending || !restore.password}>
+                <RotateCcw size={16} />
+                <span>{sending ? "Enviando…" : "Enviar pedido"}</span>
+              </Btn>
+            </>
+          }
+        >
+          <form id="restore-request" onSubmit={requestRestore} className="grid gap-3">
+            <p className="text-[13px]">
+              Soporte volverá los datos de tu empresa al respaldo del servidor más cercano a la fecha que indiques, hasta 30 días atrás.
+              Lo que se haya registrado después de esa fecha se pierde, así que descarga antes una copia completa si la necesitas.
+              Te responderán por correo y los demás administradores recibirán un aviso.
+            </p>
+            <Field label="Volver al (fecha y hora)" error={restoreErrors.target_at}>
+              <input
+                type="datetime-local" className={INPUT} value={restore.target_at}
+                min={restoreRange.min} max={restoreRange.max}
+                onChange={(event) => setRestore({ ...restore, target_at: event.target.value })}
+              />
+            </Field>
+            <Field label="Qué necesitas recuperar" error={restoreErrors.scope}>
+              <input className={INPUT} maxLength={300} value={restore.scope} placeholder="Por ejemplo: las cotizaciones borradas ayer"
+                onChange={(event) => setRestore({ ...restore, scope: event.target.value })} />
+            </Field>
+            <Field label="Qué pasó" error={restoreErrors.reason}>
+              <textarea className={`${INPUT} min-h-20`} maxLength={1000} value={restore.reason} placeholder="Cuéntanos qué ocurrió y cuándo lo notaste"
+                onChange={(event) => setRestore({ ...restore, reason: event.target.value })} />
+            </Field>
+            <Field label="Tu contraseña" error={restoreErrors.password}>
+              <input type="password" autoComplete="current-password" className={INPUT} value={restore.password}
+                onChange={(event) => setRestore({ ...restore, password: event.target.value })} />
+            </Field>
+          </form>
+        </Modal>
+      )}
 
       {asking && (
         <Modal

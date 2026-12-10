@@ -3,14 +3,17 @@
 namespace App\Modules\Subscription\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\RestoreRequestMail;
 use App\Modules\Subscription\Support\PlatformSettings;
 use App\Services\PlatformAuditLogger;
 use App\Services\TenantBackup;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 /**
  * Consola → Plataforma → Respaldo y mantenimiento.
@@ -66,6 +69,7 @@ class PlatformMaintenanceController extends Controller
                 'size_bytes' => $row->size_bytes !== null ? (int) $row->size_bytes : null,
                 'rows_count' => $row->rows_count !== null ? (int) $row->rows_count : null,
             ])->values(),
+            'restore_requests' => $platform->select('SELECT * FROM platform_restore_requests(200)'),
             'settings' => [
                 'backup_reminder_days' => TenantBackup::reminderDays(),
                 'backup_retention_hours' => TenantBackup::retentionHours(),
@@ -90,6 +94,64 @@ class PlatformMaintenanceController extends Controller
         PlatformAuditLogger::log($request->user()->id, 'platform.maintenance_settings_updated', 'PlatformSettings', null, $before, $after);
 
         return response()->json(['settings' => $after, 'message' => 'Ajustes guardados.']);
+    }
+
+    /**
+     * Atender un pedido de restauración: en curso, hecho o rechazado, con una respuesta para la
+     * empresa (obligatoria al cerrarlo). La restauración misma se hace por ssh con el LEEME de los
+     * respaldos; aquí solo queda el estado, y a quien lo pidió le llega la respuesta por correo.
+     */
+    public function updateRestore(Request $request, string $restore): JsonResponse
+    {
+        $data = $request->validate([
+            'status' => ['required', 'in:IN_PROGRESS,DONE,REJECTED'],
+            'note' => ['nullable', 'string', 'max:1000', 'required_if:status,DONE,REJECTED'],
+        ], [
+            'status.*' => 'Elige un estado válido.',
+            'note.required_if' => 'Escribe la respuesta para la empresa.',
+            'note.max' => 'La respuesta tiene un máximo de 1000 caracteres.',
+        ]);
+        $platform = DB::connection(PlatformDashboardController::CONNECTION);
+        $row = collect($platform->select('SELECT * FROM platform_restore_requests(1000)'))->firstWhere('id', $restore);
+        if (! $row) {
+            return response()->json(['message' => 'El pedido no existe.'], 404);
+        }
+        if (in_array($row->status, ['DONE', 'REJECTED'], true)) {
+            return response()->json(['message' => 'Ese pedido ya está cerrado.'], 409);
+        }
+
+        $note = isset($data['note']) ? trim((string) $data['note']) : null;
+        $by = mb_substr((string) $request->user()->name, 0, 150);
+        $platform->table('tenant_restore_requests')->where('id', $restore)->update([
+            'status' => $data['status'],
+            'platform_note' => $note ?: $row->platform_note,
+            'handled_by' => $by,
+            'handled_at' => now(),
+        ]);
+        PlatformAuditLogger::log($request->user()->id, 'platform.restore_request_updated', 'TenantRestoreRequest', $restore,
+            ['status' => $row->status], ['status' => $data['status'], 'note' => $note], ['tenant' => $row->tenant_code], PlatformDashboardController::CONNECTION);
+
+        $labels = ['IN_PROGRESS' => 'En curso', 'DONE' => 'Restauración hecha', 'REJECTED' => 'No se pudo restaurar'];
+        $when = Carbon::parse($row->target_at)->setTimezone('America/Lima')->format('d/m/Y H:i');
+        try {
+            Mail::to($row->requested_by_email)->send(new RestoreRequestMail(
+                "Tu pedido de restauración: {$labels[$data['status']]}",
+                $labels[$data['status']],
+                "Soporte actualizó el pedido de restauración de {$row->tenant_name}.",
+                array_filter([
+                    'Volver al' => "{$when} (hora de Lima)",
+                    'Qué recuperar' => $row->scope,
+                    'Estado' => $labels[$data['status']],
+                    'Respuesta de soporte' => $note,
+                ], fn ($value) => filled($value)),
+                'Abrir el sistema',
+                rtrim((string) config('app.frontend_url'), '/').'/settings?tab=backup',
+            ));
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return response()->json(['message' => 'Pedido actualizado. Se avisó por correo a quien lo pidió.']);
     }
 
     public function clearCache(Request $request): JsonResponse

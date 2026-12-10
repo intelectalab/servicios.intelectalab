@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\CheckPermission;
+use App\Mail\RestoreRequestMail;
+use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\LocalTime;
 use App\Services\Notifier;
@@ -11,7 +13,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 use function Illuminate\Support\defer;
@@ -37,7 +41,7 @@ class TenantBackupController extends Controller
                 'tenant_backups.id', 'tenant_backups.status', 'tenant_backups.created_at', 'tenant_backups.finished_at',
                 'tenant_backups.expires_at', 'tenant_backups.size_bytes', 'tenant_backups.rows_count', 'tenant_backups.tables_count',
                 'tenant_backups.files_count', 'tenant_backups.files_missing', 'tenant_backups.download_count',
-                'tenant_backups.last_downloaded_at', 'tenant_backups.error',
+                'tenant_backups.last_downloaded_at', 'tenant_backups.error', 'tenant_backups.sha256',
                 'requester.name as requested_by_name', 'downloader.name as last_downloaded_by_name',
             ]);
 
@@ -57,6 +61,10 @@ class TenantBackupController extends Controller
                 'by' => $last->last_downloaded_by_name,
                 'days' => (int) Carbon::parse($last->last_downloaded_at)->startOfDay()->diffInDays(now()->startOfDay()),
             ] : null,
+            'restore_requests' => DB::table('tenant_restore_requests')->orderByDesc('created_at')->limit(20)->get([
+                'id', 'requested_by_name', 'target_at', 'scope', 'reason', 'status', 'platform_note', 'handled_by', 'handled_at', 'created_at',
+            ]),
+            'restore_open' => DB::table('tenant_restore_requests')->whereIn('status', ['OPEN', 'IN_PROGRESS'])->exists(),
             'backups' => $rows->map(fn ($row) => [
                 ...(array) $row,
                 'size_bytes' => $row->size_bytes !== null ? (int) $row->size_bytes : null,
@@ -89,7 +97,7 @@ class TenantBackupController extends Controller
             ], 429);
         }
 
-        $id = (string) \Illuminate\Support\Str::uuid();
+        $id = (string) Str::uuid();
         DB::table('tenant_backups')->insert([
             'id' => $id, 'tenant_id' => $tenantId, 'requested_by' => $user->id, 'status' => 'QUEUED', 'created_at' => now(),
         ]);
@@ -138,6 +146,90 @@ class TenantBackupController extends Controller
         $name = 'copia-'.strtolower($code).'-'.Carbon::parse($row->created_at)->setTimezone(LocalTime::ZONE)->format('Y-m-d_Hi').'.zip';
 
         return Storage::disk(TenantBackup::DISK)->download($row->file_path, $name, ['Content-Type' => 'application/zip']);
+    }
+
+    /**
+     * «Pedir una restauración»: la empresa no restaura por su cuenta; soporte vuelve los datos a la
+     * fecha pedida con el respaldo del servidor más cercano. Exige la contraseña, admite un pedido
+     * abierto a la vez, avisa a los demás administradores y a los superadministradores por correo.
+     */
+    public function storeRestore(Request $request)
+    {
+        $data = $request->validate([
+            'target_at' => ['required', 'date', 'before_or_equal:now', 'after:-30 days'],
+            'scope' => ['required', 'string', 'min:3', 'max:300'],
+            'reason' => ['required', 'string', 'min:10', 'max:1000'],
+            'password' => ['required', 'string'],
+        ], [
+            'target_at.required' => 'Indica la fecha y hora a la que quieres volver.',
+            'target_at.date' => 'La fecha no es válida.',
+            'target_at.before_or_equal' => 'La fecha no puede ser futura.',
+            'target_at.after' => 'Solo se puede volver hasta 30 días atrás.',
+            'scope.required' => 'Indica qué necesitas recuperar.',
+            'scope.min' => 'Indica qué necesitas recuperar.',
+            'reason.required' => 'Cuenta qué pasó.',
+            'reason.min' => 'Cuenta qué pasó, con al menos 10 caracteres.',
+            'password.required' => 'Escribe tu contraseña para confirmar.',
+        ]);
+        $user = $request->user();
+        $tenantId = (string) $request->attributes->get('tenant_id');
+
+        if (! Hash::check($data['password'], $user->password_hash)) {
+            AuditLogger::log($tenantId, $user->id, 'restore.denied', 'TenantRestoreRequest', metadata: ['reason' => 'password']);
+            throw ValidationException::withMessages(['password' => ['La contraseña no es correcta.']]);
+        }
+
+        $lock = DB::selectOne('SELECT pg_try_advisory_xact_lock(hashtext(?)) AS ok', ['tenant-restore:'.$tenantId]);
+        if (! $lock->ok || DB::table('tenant_restore_requests')->whereIn('status', ['OPEN', 'IN_PROGRESS'])->exists()) {
+            return response()->json(['message' => 'Tu empresa ya tiene un pedido de restauración abierto. Soporte te escribirá por correo.'], 409);
+        }
+
+        $id = (string) Str::uuid();
+        $targetAt = Carbon::parse($data['target_at'], LocalTime::ZONE);
+        $row = [
+            'id' => $id, 'tenant_id' => $tenantId, 'requested_by' => $user->id,
+            'requested_by_name' => mb_substr((string) $user->name, 0, 150), 'requested_by_email' => (string) $user->email,
+            'target_at' => $targetAt, 'scope' => trim($data['scope']), 'reason' => trim($data['reason']),
+            'status' => 'OPEN', 'created_at' => now(),
+        ];
+        DB::table('tenant_restore_requests')->insert($row);
+        AuditLogger::log($tenantId, $user->id, 'restore.requested', 'TenantRestoreRequest', $id,
+            afterData: ['target_at' => $targetAt->toIso8601String(), 'scope' => $row['scope']], metadata: ['ip' => $request->ip()]);
+
+        $when = $targetAt->copy()->setTimezone(LocalTime::ZONE)->format('d/m/Y H:i');
+        Notifier::send(
+            'restore.requested',
+            'Se pidió una restauración de datos',
+            "{$user->name} pidió volver los datos al {$when}: {$row['scope']}.",
+            '/settings?tab=backup',
+            Notifier::withPermission('tenant.backup'),
+        );
+
+        $tenant = DB::table('tenants')->where('id', $tenantId)->first(['code', 'name']);
+        $frontend = rtrim((string) config('app.frontend_url'), '/');
+        $mail = new RestoreRequestMail(
+            "Pedido de restauración: {$tenant->name}",
+            'Pedido de restauración de datos',
+            "{$tenant->name} pidió volver sus datos a una fecha anterior.",
+            [
+                'Empresa' => "{$tenant->name} ({$tenant->code})",
+                'Volver al' => "{$when} (hora de Lima)",
+                'Qué recuperar' => $row['scope'],
+                'Qué pasó' => $row['reason'],
+                'Pedido por' => "{$user->name} · {$user->email}",
+            ],
+            'Ver en la consola',
+            $frontend.'/superadmin/maintenance',
+        );
+        foreach (User::where('is_super_admin', true)->where('status', 'ACTIVE')->pluck('email') as $email) {
+            try {
+                Mail::to($email)->send($mail);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return response()->json(['id' => $id, 'message' => 'Pedido enviado. Soporte lo revisará y te escribirá a tu correo.'], 201);
     }
 
     private function usedToday(): int

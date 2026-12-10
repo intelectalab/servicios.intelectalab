@@ -84,8 +84,16 @@ class PlatformMaintenanceTest extends TestCase
         // Tras limpiar, los ajustes siguen (se guardan en la base, no en la caché).
         $this->assertSame(24, TenantBackup::retentionHours());
 
+        // Pedidos de restauración: estado válido, respuesta al cerrarlo y que exista.
+        $missing = (string) Str::uuid();
+        $this->putJson("/api/v1/superadmin/maintenance/restore-requests/{$missing}", ['status' => 'OPEN'])->assertStatus(422)->assertJsonValidationErrors('status');
+        $this->putJson("/api/v1/superadmin/maintenance/restore-requests/{$missing}", ['status' => 'DONE'])->assertStatus(422)->assertJsonValidationErrors('note');
+        $this->putJson("/api/v1/superadmin/maintenance/restore-requests/{$missing}", ['status' => 'IN_PROGRESS'])->assertNotFound();
+        $this->assertIsArray($this->getJson('/api/v1/superadmin/maintenance')->assertOk()->json('restore_requests'));
+
         // Un administrador de empresa no entra a la consola.
         $this->as($tenantAdmin);
+        $this->putJson("/api/v1/superadmin/maintenance/restore-requests/{$missing}", ['status' => 'IN_PROGRESS'])->assertForbidden();
         $this->getJson('/api/v1/superadmin/maintenance')->assertForbidden();
         $this->postJson('/api/v1/superadmin/maintenance/clear-cache')->assertForbidden();
     }

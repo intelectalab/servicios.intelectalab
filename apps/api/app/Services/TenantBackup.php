@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
@@ -28,7 +29,9 @@ use ZipArchive;
  *  - datos/<tabla>.xlsx (o .csv si la tabla es muy grande o tiene textos que no caben en una
  *    celda de Excel, para no recortar nada).
  *  - archivos/: los adjuntos subidos (Documentos, evidencias…) y el logo de la marca.
+ *  - manifiesto.json: cada archivo de la copia con su tamaño y su huella SHA-256.
  *  - LEEME.txt.
+ * El ZIP completo también tiene su huella (tenant_backups.sha256), que se ve en el historial.
  * No incluye contraseñas, códigos de invitación, secretos del Credential Vault ni datos técnicos
  * internos (claves de reintento, cola de eventos).
  */
@@ -107,8 +110,12 @@ class TenantBackup
      * Genera la copia pedida. Se llama con `app.tenant_id` ya fijado en la empresa de la copia.
      * Si otra ejecución ya la tomó, no hace nada.
      */
+    /** Archivos que van entrando a la copia, con su huella (para manifiesto.json). */
+    private static array $manifest = [];
+
     public static function run(string $backupId): void
     {
+        self::$manifest = [];
         $claimed = DB::select(
             "UPDATE tenant_backups SET status = 'RUNNING', started_at = now() WHERE id = ? AND status = 'QUEUED' RETURNING id, tenant_id, requested_by",
             [$backupId]
@@ -144,7 +151,7 @@ class TenantBackup
             foreach (self::extraSheets() as $name => [$headers, $rows]) {
                 $file = "$work/$name.xlsx";
                 self::writeXlsx($file, $name, $headers, $rows, []);
-                $zip->addFile($file, "datos/$name.xlsx");
+                self::put($zip, $file, "datos/$name.xlsx");
                 $index[] = [$name, count($rows), 'Excel'];
                 $rowsTotal += count($rows);
             }
@@ -164,8 +171,14 @@ class TenantBackup
                 ['Archivos adjuntos', (string) $filesCount],
                 ['Archivos que no se pudieron leer', (string) $missing],
             ]);
-            $zip->addFile("$work/indice.xlsx", 'indice.xlsx');
-            $zip->addFromString('LEEME.txt', self::readme($tenant->name ?? '', $generated, $missing));
+            self::put($zip, "$work/indice.xlsx", 'indice.xlsx');
+            self::putString($zip, 'LEEME.txt', self::readme($tenant->name ?? '', $generated, $missing));
+            $zip->addFromString('manifiesto.json', json_encode([
+                'empresa' => $tenant->code ?? '',
+                'generada' => $generated,
+                'algoritmo' => 'SHA-256',
+                'archivos' => self::$manifest,
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
             if (! $zip->close()) {
                 throw new \RuntimeException('No se pudo cerrar el archivo de la copia.');
@@ -175,6 +188,7 @@ class TenantBackup
             DB::table('tenant_backups')->where('id', $backupId)->update([
                 'status' => 'READY',
                 'file_path' => $relative,
+                'sha256' => hash_file('sha256', $zipPath) ?: null,
                 'size_bytes' => filesize($zipPath) ?: 0,
                 'tables_count' => count(array_filter($index, fn ($r) => $r[1] > 0)),
                 'rows_count' => $rowsTotal,
@@ -313,12 +327,12 @@ class TenantBackup
             @unlink($csv);
             $numeric = array_values(array_filter($names, fn ($n) => in_array($types[$n], ['integer', 'bigint', 'smallint', 'numeric', 'real', 'double precision'], true)));
             self::writeXlsx("$work/$table.xlsx", $table, $names, $data, $numeric);
-            $zip->addFile("$work/$table.xlsx", "datos/$table.xlsx");
+            self::put($zip, "$work/$table.xlsx", "datos/$table.xlsx");
 
             return [$count, 'Excel'];
         }
 
-        $zip->addFile($csv, "datos/$table.csv");
+        self::put($zip, $csv, "datos/$table.csv");
 
         return [$count, 'CSV'];
     }
@@ -377,7 +391,7 @@ class TenantBackup
 
         $logo = DB::table('company_branding')->value(DB::raw("encode(logo, 'base64')"));
         if ($logo) {
-            $zip->addFromString('archivos/marca/logo.png', base64_decode($logo));
+            self::putString($zip, 'archivos/marca/logo.png', base64_decode($logo));
             $copied++;
         }
 
@@ -400,7 +414,7 @@ class TenantBackup
                 if (is_resource($stream)) {
                     fclose($stream);
                 }
-                $zip->addFile($tmp, "archivos/adjuntos/$name");
+                self::put($zip, $tmp, "archivos/adjuntos/$name");
                 $copied++;
             } catch (Throwable) {
                 $missing++;
@@ -471,7 +485,7 @@ class TenantBackup
 
     private static function styleHeader(Worksheet $sheet, int $cols, int $rows, array $headers, array $data): void
     {
-        $last = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(max(1, $cols));
+        $last = Coordinate::stringFromColumnIndex(max(1, $cols));
         $style = $sheet->getStyle("A1:{$last}1");
         $style->getFont()->setBold(true)->getColor()->setARGB('FFFFFFFF');
         $style->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FF1B8FC9');
@@ -486,6 +500,19 @@ class TenantBackup
         }
     }
 
+    /** Agrega un archivo al ZIP y anota su huella en el manifiesto. */
+    private static function put(ZipArchive $zip, string $file, string $name): void
+    {
+        $zip->addFile($file, $name);
+        self::$manifest[] = ['archivo' => $name, 'bytes' => filesize($file) ?: 0, 'sha256' => hash_file('sha256', $file) ?: ''];
+    }
+
+    private static function putString(ZipArchive $zip, string $name, string $content): void
+    {
+        $zip->addFromString($name, $content);
+        self::$manifest[] = ['archivo' => $name, 'bytes' => strlen($content), 'sha256' => hash('sha256', $content)];
+    }
+
     private static function readme(string $tenant, string $generated, int $missing): string
     {
         $lines = [
@@ -497,6 +524,11 @@ class TenantBackup
             '- datos/: un archivo por tabla. Se abren con Excel. Las tablas muy grandes o con textos',
             '  muy largos van en CSV (UTF-8) para no recortar ningún dato.',
             '- archivos/: los archivos subidos al sistema y el logo de la empresa.',
+            '- manifiesto.json: cada archivo con su tamaño y su huella SHA-256. Si una huella no coincide,',
+            '  ese archivo se modificó después de generarse la copia.',
+            '',
+            'La huella del ZIP completo se ve en el historial de copias del sistema. Para comprobarla:',
+            '  Windows: certutil -hashfile archivo.zip SHA256    Mac o Linux: shasum -a 256 archivo.zip',
             '',
             'No incluye contraseñas, códigos de invitación ni los secretos del Credential Vault.',
             'Guarda este archivo en un lugar seguro: contiene todos los datos de tu empresa.',

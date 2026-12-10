@@ -208,6 +208,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/tenant/backups', [\App\Http\Controllers\TenantBackupController::class, 'store'])->middleware('throttle:5,10,tenant-backup');
             Route::get('/tenant/backups/{backup}/download', [\App\Http\Controllers\TenantBackupController::class, 'download'])
                 ->whereUuid('backup')->middleware('throttle:20,10,tenant-backup-download');
+            Route::post('/tenant/restore-requests', [\App\Http\Controllers\TenantBackupController::class, 'storeRestore'])->middleware('throttle:5,60,tenant-restore');
         });
 
         // Buscador global de la cabecera
@@ -1349,6 +1350,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/assistant', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformAssistantController::class, 'index']);
         Route::post('/assistant/ask', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformAssistantController::class, 'ask'])->middleware('throttle:30,1,platform-assistant');
         Route::put('/maintenance/settings', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformMaintenanceController::class, 'updateSettings']);
+        Route::put('/maintenance/restore-requests/{restore}', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformMaintenanceController::class, 'updateRestore'])
+            ->whereUuid('restore')->middleware('throttle:30,1,platform-restore');
         Route::post('/maintenance/clear-cache', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformMaintenanceController::class, 'clearCache'])->middleware('throttle:5,1,platform-cache');
 
         // Configuración global de la plataforma (soporte, canales, etc.)

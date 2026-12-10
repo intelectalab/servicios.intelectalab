@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Mail\RestoreRequestMail;
+use App\Models\User;
 use App\Modules\Documents\Support\DocumentStore;
 use App\Services\TenantBackup;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -107,6 +110,19 @@ class TenantBackupTest extends TestCase
         }
         $this->assertNotEmpty(array_filter($entries, fn ($e) => str_starts_with($e, 'archivos/adjuntos/') && str_ends_with($e, 'Contrato_firmado.pdf')));
 
+        // Manifiesto: cada archivo de la copia con su huella, y el ZIP con la suya en el historial.
+        $this->assertContains('manifiesto.json', $entries);
+        $zip = new ZipArchive;
+        $zip->open($zipPath);
+        $manifest = json_decode((string) $zip->getFromName('manifiesto.json'), true);
+        $this->assertSame('SHA-256', $manifest['algoritmo']);
+        $this->assertEqualsCanonicalizing(array_values(array_diff($entries, ['manifiesto.json'])), array_column($manifest['archivos'], 'archivo'));
+        foreach ($manifest['archivos'] as $item) {
+            $this->assertSame(hash('sha256', (string) $zip->getFromName($item['archivo'])), $item['sha256'], $item['archivo']);
+        }
+        $zip->close();
+        $this->assertSame(hash_file('sha256', $zipPath), $row->sha256);
+
         $organizations = $this->sheet($zipPath, 'datos/organizations.xlsx');
         $names = array_column(array_slice($organizations, 1), array_search('legal_name', $organizations[0], true));
         $this->assertSame(['Minera Los Andes SAC'], $names);
@@ -180,6 +196,58 @@ class TenantBackupTest extends TestCase
         $this->as($admin);
         $this->getJson('/api/v1/tenant/maintenance')->assertOk()->assertJsonPath('pending', true);
         $this->postJson('/api/v1/tenant/backups', ['password' => 'Actual123'])->assertStatus(409);
+    }
+
+    public function test_a_restore_is_requested_to_support_and_never_done_by_the_company(): void
+    {
+        Mail::fake();
+        $this->makeTenant();
+        $other = $this->tenantId;
+        $this->makeTenant();
+        $admin = $this->makeUser('Administración', ['tenant.manage', 'tenant.backup']);
+        $peer = $this->makeUser('Otro administrador', ['tenant.manage', 'tenant.backup']);
+        $manager = $this->makeUser('Configura, sin copias', ['tenant.manage']);
+        $super = new User;
+        $super->forceFill(['email' => 'sa-'.Str::random(8).'@erp-saas.test', 'password_hash' => bcrypt('password123'), 'name' => 'Soporte', 'status' => 'ACTIVE', 'is_super_admin' => true])->save();
+
+        $this->as($manager);
+        $this->postJson('/api/v1/tenant/restore-requests', [])->assertForbidden();
+
+        $this->as($admin);
+        $valid = ['target_at' => now('America/Lima')->subDay()->format('Y-m-d H:i'), 'scope' => 'Las cotizaciones borradas ayer', 'reason' => 'Se eliminaron por error varias cotizaciones del mes.', 'password' => 'Actual123'];
+        $this->postJson('/api/v1/tenant/restore-requests', ['target_at' => now()->addDay()->format('Y-m-d H:i'), 'scope' => 'x', 'reason' => 'corto', 'password' => ''])
+            ->assertStatus(422)->assertJsonValidationErrors(['target_at', 'scope', 'reason', 'password']);
+        $this->postJson('/api/v1/tenant/restore-requests', [...$valid, 'target_at' => now()->subDays(40)->format('Y-m-d H:i')])->assertStatus(422)->assertJsonValidationErrors('target_at');
+        $this->postJson('/api/v1/tenant/restore-requests', [...$valid, 'password' => 'otra'])->assertStatus(422)->assertJsonValidationErrors('password');
+        $this->assertSame(0, DB::table('tenant_restore_requests')->count());
+
+        $id = $this->postJson('/api/v1/tenant/restore-requests', $valid)->assertCreated()->json('id');
+        $row = DB::table('tenant_restore_requests')->where('id', $id)->first();
+        $this->assertSame(['OPEN', 'Administración', $admin->email], [$row->status, $row->requested_by_name, $row->requested_by_email]);
+        $this->getJson('/api/v1/tenant/maintenance')->assertOk()->assertJsonPath('restore_open', true)
+            ->assertJsonPath('restore_requests.0.scope', 'Las cotizaciones borradas ayer');
+
+        // Uno abierto a la vez; aviso al otro administrador, correo a soporte y constancia en auditoría.
+        $this->postJson('/api/v1/tenant/restore-requests', $valid)->assertStatus(409);
+        $this->assertSame(1, DB::table('notifications')->where('user_id', $peer->id)->where('event', 'restore.requested')->count());
+        Mail::assertSent(RestoreRequestMail::class, fn ($mail) => $mail->hasTo($super->email) && $mail->rows['Qué recuperar'] === 'Las cotizaciones borradas ayer');
+        $this->assertEqualsCanonicalizing(['restore.denied', 'restore.requested'],
+            DB::table('audit_logs')->where('tenant_id', $this->tenantId)->where('action', 'like', 'restore.%')->pluck('action')->all());
+
+        // La empresa no cambia ni borra su pedido (lo atiende soporte), y otra empresa no lo ve.
+        $this->assertDatabaseRejects(fn () => DB::table('tenant_restore_requests')->where('id', $id)->update(['status' => 'DONE']));
+        $this->assertDatabaseRejects(fn () => DB::table('tenant_restore_requests')->where('id', $id)->delete());
+        DB::statement("SET app.tenant_id = '{$other}'");
+        $this->assertSame(0, DB::table('tenant_restore_requests')->count());
+
+        // La consola solo puede cambiar el estado y su respuesta, nunca lo que escribió la empresa.
+        $can = fn (string $column) => (bool) DB::selectOne("SELECT has_column_privilege('erp_platform', 'tenant_restore_requests', ?, 'UPDATE') AS ok", [$column])->ok;
+        $this->assertTrue($can('status'));
+        $this->assertTrue($can('platform_note'));
+        $this->assertFalse($can('scope'));
+        $this->assertFalse($can('reason'));
+        $this->assertFalse($can('target_at'));
+        $this->assertFalse((bool) DB::selectOne("SELECT has_function_privilege('erp_app', 'platform_restore_requests(integer)', 'EXECUTE') AS ok")->ok);
     }
 
     public function test_the_history_cannot_be_erased_or_moved_to_another_company(): void

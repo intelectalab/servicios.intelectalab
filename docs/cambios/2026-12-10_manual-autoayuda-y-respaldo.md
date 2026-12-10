@@ -262,3 +262,56 @@ Es un menú nuevo (`/superadmin/maintenance`). Sus rutas en la API son `GET /v1/
 ## 10. Corrección del 10/12 (noche): la lista de módulos chocaba con las preguntas frecuentes
 
 Con muchos módulos (administrador) y un tema corto, la lista de la izquierda quedaba pegada a «Preguntas frecuentes del sistema», porque solo la tarjeta del tema dejaba margen abajo. La columna de la lista lleva ahora su propio margen en pantallas anchas (`lg:mb-[18px]`): siempre quedan 18 px. Comprobado en el navegador acortando el tema: 0 px antes, 18 px después.
+
+## 11. Pedir una restauración y huellas de las copias (idea tomada de gestioncarnica)
+
+**Qué se pidió.** La usuaria preguntó si tiene sentido que cada empresa tenga respaldos y exportaciones solo de sus datos, y comparamos con la pantalla de gestioncarnica (leyendo su código, sin entrar al sistema). Conclusión: sí, la idea es la misma. De lo que gestioncarnica tiene y el ERP no, eligió traer **«Pedir una restauración»** y el **manifiesto con huellas**. La aprobación por una segunda persona y el código de la app quedaron fuera.
+
+**Pedir una restauración (empresa):**
+- Reemplaza el botón «Restaurar» deshabilitado de Configuración → Respaldo y mantenimiento. Pide:
+  - a qué fecha y hora volver (hasta 30 días atrás, nunca futura);
+  - qué recuperar (3 a 300 caracteres);
+  - qué pasó (10 a 1000 caracteres);
+  - la contraseña.
+- Lo pide quien tiene `tenant.backup`. Hay un pedido abierto a la vez por empresa (409) y se admiten 5 envíos por hora.
+- Funciona con la suscripción en solo lectura.
+- Avisos:
+  - a los demás administradores, en la campana;
+  - a cada superadministrador activo, por correo (`RestoreRequestMail`, plantilla `mail.details`).
+- Queda en auditoría: `restore.requested`, y `restore.denied` si la contraseña es incorrecta.
+- La pantalla muestra la tabla «Pedidos de restauración» (estado y respuesta de soporte), con exportación al pie.
+
+**Atender (consola, Respaldo y mantenimiento):**
+- Tabla «Pedidos de restauración», con los abiertos primero, un aviso si hay pedidos sin cerrar y exportación al pie.
+- «Atender» pasa el pedido a En curso, Restaurado o Rechazado. La respuesta es obligatoria al cerrarlo, le llega por correo a quien lo pidió y queda en la auditoría de plataforma (`platform.restore_request_updated`).
+- La restauración misma se hace por el acceso al servidor; la consola solo lleva el estado.
+
+**Base (migración `2026_12_11_000200_restore_requests_and_backup_hash`):**
+- `tenant_restore_requests`, con RLS por empresa.
+- `erp_app` puede SELECT e INSERT; no puede cambiar ni borrar.
+- `erp_platform` tiene su propia política y solo puede actualizar `status`, `platform_note`, `handled_by`, `handled_at` y `updated_at`.
+- Un disparador impide cambiar lo que escribió la empresa y reabrir un pedido cerrado.
+- `platform_restore_requests()` (SECURITY DEFINER) da la lista con el nombre de la empresa.
+
+**Huellas:**
+- Cada copia guarda la huella SHA-256 del ZIP (`tenant_backups.sha256`). Se ve en el historial, se copia al pulsarla y sale en la exportación.
+- Dentro del ZIP, `manifiesto.json` trae cada archivo con su tamaño y su huella.
+- El `LEEME.txt` explica cómo comprobarla en Windows y en Mac o Linux.
+
+**Manual:** se actualizaron los temas «Respaldo y mantenimiento» de la empresa y de la consola.
+
+**Cómo se probó:**
+- `TenantBackupTest`:
+  - el manifiesto coincide con cada archivo del ZIP y la huella del ZIP coincide con el archivo;
+  - pedido nuevo: quién puede pedirlo, validaciones, contraseña, uno abierto a la vez, aviso, correo a soporte y auditoría;
+  - la empresa no lo cambia ni lo borra y otra empresa no lo ve;
+  - permisos por columna de la consola.
+- `PlatformMaintenanceTest`: validaciones, pedido inexistente y que solo entra la consola.
+- **Pasada real en la base local** con una fila confirmada, borrada al terminar: la consola la ve, cambia el estado y la respuesta, y se le rechaza cambiar lo pedido, reabrir y borrar.
+- **Navegador, en local, con la cuenta E2E:**
+  - lista de pedidos;
+  - botón bloqueado con un pedido abierto;
+  - formulario con la fecha propuesta y su rango, y los errores bajo cada campo.
+- **No se envió un pedido completo desde el navegador**, para no mandar correos reales a los superadmins (el correo local sale por SMTP).
+
+**Pendiente:** el procedimiento escrito para restaurar **una sola empresa** desde un respaldo del servidor. El LEEME de los respaldos explica cómo restaurar el servidor completo. Para una sola empresa hay que restaurar el respaldo en una base aparte y copiar solo sus filas.

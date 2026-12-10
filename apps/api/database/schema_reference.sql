@@ -867,6 +867,28 @@ CREATE FUNCTION public.check_tenant_backup_update() RETURNS trigger
 ALTER FUNCTION public.check_tenant_backup_update() OWNER TO erp_user;
 
 --
+-- Name: check_tenant_restore_request_update(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.check_tenant_restore_request_update() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    BEGIN
+        IF NEW.tenant_id <> OLD.tenant_id OR NEW.requested_by IS DISTINCT FROM OLD.requested_by
+           OR NEW.requested_by_name <> OLD.requested_by_name OR NEW.requested_by_email <> OLD.requested_by_email
+           OR NEW.target_at <> OLD.target_at OR NEW.scope <> OLD.scope OR NEW.reason <> OLD.reason OR NEW.created_at <> OLD.created_at THEN
+            RAISE EXCEPTION 'No se puede cambiar lo que pidió la empresa.';
+        END IF;
+        IF OLD.status IN ('DONE', 'REJECTED') AND NEW.status <> OLD.status THEN
+            RAISE EXCEPTION 'Un pedido cerrado no cambia de estado.';
+        END IF;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.check_tenant_restore_request_update() OWNER TO erp_user;
+
+--
 -- Name: check_tenant_user_not_portal(); Type: FUNCTION; Schema: public; Owner: erp_user
 --
 
@@ -1326,6 +1348,25 @@ CREATE FUNCTION public.platform_dashboard(p_soon_days integer DEFAULT 7) RETURNS
 
 
 ALTER FUNCTION public.platform_dashboard(p_soon_days integer) OWNER TO erp_user;
+
+--
+-- Name: platform_restore_requests(integer); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.platform_restore_requests(p_limit integer DEFAULT 200) RETURNS TABLE(id uuid, tenant_id uuid, tenant_code character varying, tenant_name character varying, requested_by_name character varying, requested_by_email character varying, target_at timestamp with time zone, scope character varying, reason character varying, status character varying, platform_note character varying, handled_by character varying, handled_at timestamp with time zone, created_at timestamp with time zone)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+        SELECT r.id, r.tenant_id, t.code, t.name, r.requested_by_name, r.requested_by_email, r.target_at, r.scope,
+               r.reason, r.status, r.platform_note, r.handled_by, r.handled_at, r.created_at
+        FROM tenant_restore_requests r
+        JOIN tenants t ON t.id = r.tenant_id
+        ORDER BY (r.status IN ('OPEN', 'IN_PROGRESS')) DESC, r.created_at DESC
+        LIMIT least(greatest(coalesce(p_limit, 200), 1), 1000)
+    $$;
+
+
+ALTER FUNCTION public.platform_restore_requests(p_limit integer) OWNER TO erp_user;
 
 --
 -- Name: platform_session_user(); Type: FUNCTION; Schema: public; Owner: erp_user
@@ -7234,6 +7275,7 @@ CREATE TABLE public.tenant_backups (
     last_downloaded_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    sha256 character(64),
     CONSTRAINT tenant_backups_ready_check CHECK ((((status)::text <> 'READY'::text) OR ((file_path IS NOT NULL) AND (expires_at IS NOT NULL)))),
     CONSTRAINT tenant_backups_status_check CHECK (((status)::text = ANY ((ARRAY['QUEUED'::character varying, 'RUNNING'::character varying, 'READY'::character varying, 'FAILED'::character varying, 'EXPIRED'::character varying])::text[])))
 );
@@ -7266,6 +7308,32 @@ ALTER TABLE public.tenant_modules OWNER TO erp_user;
 
 COMMENT ON TABLE public.tenant_modules IS 'Activación/desactivación no destructiva de módulos por tenant; CRM usa module_code=CRM.';
 
+
+--
+-- Name: tenant_restore_requests; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.tenant_restore_requests (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    requested_by uuid,
+    requested_by_name character varying(150) NOT NULL,
+    requested_by_email character varying(255) NOT NULL,
+    target_at timestamp with time zone NOT NULL,
+    scope character varying(300) NOT NULL,
+    reason character varying(1000) NOT NULL,
+    status character varying(12) DEFAULT 'OPEN'::character varying NOT NULL,
+    platform_note character varying(1000),
+    handled_by character varying(150),
+    handled_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT tenant_restore_requests_status_check CHECK (((status)::text = ANY ((ARRAY['OPEN'::character varying, 'IN_PROGRESS'::character varying, 'DONE'::character varying, 'REJECTED'::character varying])::text[]))),
+    CONSTRAINT tenant_restore_requests_target_check CHECK ((target_at <= created_at))
+);
+
+
+ALTER TABLE public.tenant_restore_requests OWNER TO erp_user;
 
 --
 -- Name: tenant_settings; Type: TABLE; Schema: public; Owner: erp_user
@@ -10529,6 +10597,14 @@ ALTER TABLE ONLY public.tenant_modules
 
 
 --
+-- Name: tenant_restore_requests tenant_restore_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.tenant_restore_requests
+    ADD CONSTRAINT tenant_restore_requests_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: tenant_settings tenant_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -12418,6 +12494,20 @@ CREATE INDEX tenant_backups_tenant_idx ON public.tenant_backups USING btree (ten
 
 
 --
+-- Name: tenant_restore_requests_open_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX tenant_restore_requests_open_idx ON public.tenant_restore_requests USING btree (created_at DESC) WHERE ((status)::text = ANY ((ARRAY['OPEN'::character varying, 'IN_PROGRESS'::character varying])::text[]));
+
+
+--
+-- Name: tenant_restore_requests_tenant_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX tenant_restore_requests_tenant_idx ON public.tenant_restore_requests USING btree (tenant_id, created_at DESC);
+
+
+--
 -- Name: tenant_subscription_payments_tenant; Type: INDEX; Schema: public; Owner: erp_user
 --
 
@@ -13696,6 +13786,20 @@ CREATE TRIGGER trg_tenant_backups_updated_at BEFORE UPDATE ON public.tenant_back
 --
 
 CREATE TRIGGER trg_tenant_modules_updated_at BEFORE UPDATE ON public.tenant_modules FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: tenant_restore_requests trg_tenant_restore_request_update; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_tenant_restore_request_update BEFORE UPDATE ON public.tenant_restore_requests FOR EACH ROW EXECUTE FUNCTION public.check_tenant_restore_request_update();
+
+
+--
+-- Name: tenant_restore_requests trg_tenant_restore_requests_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_tenant_restore_requests_updated_at BEFORE UPDATE ON public.tenant_restore_requests FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 
 --
@@ -19111,6 +19215,22 @@ ALTER TABLE ONLY public.tenant_modules
 
 
 --
+-- Name: tenant_restore_requests tenant_restore_requests_requested_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.tenant_restore_requests
+    ADD CONSTRAINT tenant_restore_requests_requested_by_fkey FOREIGN KEY (requested_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: tenant_restore_requests tenant_restore_requests_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.tenant_restore_requests
+    ADD CONSTRAINT tenant_restore_requests_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
 -- Name: tenant_settings tenant_settings_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -20341,6 +20461,13 @@ ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.persons ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: tenant_restore_requests platform_support; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY platform_support ON public.tenant_restore_requests TO erp_platform USING (true) WITH CHECK (true);
+
 
 --
 -- Name: portal_notices; Type: ROW SECURITY; Schema: public; Owner: erp_user
@@ -21980,6 +22107,13 @@ CREATE POLICY tenant_isolation ON public.tenant_modules USING ((tenant_id = publ
 
 
 --
+-- Name: tenant_restore_requests tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.tenant_restore_requests USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
 -- Name: tenant_settings tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
 --
 
@@ -22110,6 +22244,12 @@ CREATE POLICY tenant_isolation ON public.workflow_runs USING ((tenant_id = publi
 --
 
 ALTER TABLE public.tenant_modules ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: tenant_restore_requests; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.tenant_restore_requests ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: tenant_settings; Type: ROW SECURITY; Schema: public; Owner: erp_user
@@ -22293,6 +22433,14 @@ GRANT ALL ON FUNCTION public.plan_limit_for(p_tenant uuid, p_key text) TO erp_ap
 
 REVOKE ALL ON FUNCTION public.platform_dashboard(p_soon_days integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.platform_dashboard(p_soon_days integer) TO erp_platform;
+
+
+--
+-- Name: FUNCTION platform_restore_requests(p_limit integer); Type: ACL; Schema: public; Owner: erp_user
+--
+
+REVOKE ALL ON FUNCTION public.platform_restore_requests(p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.platform_restore_requests(p_limit integer) TO erp_platform;
 
 
 --
@@ -23879,6 +24027,49 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.tenant_modules TO erp_app;
 
 
 --
+-- Name: TABLE tenant_restore_requests; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT ON TABLE public.tenant_restore_requests TO erp_app;
+GRANT SELECT ON TABLE public.tenant_restore_requests TO erp_platform;
+
+
+--
+-- Name: COLUMN tenant_restore_requests.status; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT UPDATE(status) ON TABLE public.tenant_restore_requests TO erp_platform;
+
+
+--
+-- Name: COLUMN tenant_restore_requests.platform_note; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT UPDATE(platform_note) ON TABLE public.tenant_restore_requests TO erp_platform;
+
+
+--
+-- Name: COLUMN tenant_restore_requests.handled_by; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT UPDATE(handled_by) ON TABLE public.tenant_restore_requests TO erp_platform;
+
+
+--
+-- Name: COLUMN tenant_restore_requests.handled_at; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT UPDATE(handled_at) ON TABLE public.tenant_restore_requests TO erp_platform;
+
+
+--
+-- Name: COLUMN tenant_restore_requests.updated_at; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT UPDATE(updated_at) ON TABLE public.tenant_restore_requests TO erp_platform;
+
+
+--
 -- Name: TABLE tenant_settings; Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -24146,6 +24337,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 110	2026_12_01_000500_landing_cases	97
 111	2026_12_10_000100_tenant_backups	98
 112	2026_12_11_000100_assistant	99
+113	2026_12_11_000200_restore_requests_and_backup_hash	100
 \.
 
 
@@ -24416,7 +24608,7 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AG
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 112, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 113, true);
 
 
 --

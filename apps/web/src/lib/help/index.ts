@@ -23,7 +23,8 @@ const BACKUP_TOPIC: HelpTopic = {
   actions: [
     { label: "Copia completa a este equipo", text: "Prepara un ZIP con todos los datos de tu empresa (un Excel por tabla) y los archivos subidos. Pide tu contraseña, avisa a los demás administradores y queda en la auditoría. Sin el permiso de copias, el botón sale con candado." },
     { label: "Descargar", text: "Baja a tu equipo una copia lista del historial. Cada copia queda disponible unas horas (lo indica la pantalla) y luego se borra del servidor." },
-    { label: "Restaurar", text: "No se hace desde aquí: la restauración de datos la hace el equipo de soporte. Solicítala por sus canales de atención." },
+    { label: "Pedir una restauración", text: "Tu empresa no restaura por su cuenta: indicas a qué fecha y hora volver (hasta 30 días atrás), qué recuperar y qué pasó, con tu contraseña. Soporte lo hace con el respaldo del servidor y te responde por correo; el estado se ve en «Pedidos de restauración». Hay un pedido abierto a la vez." },
+    { label: "Huella", text: "Código SHA-256 de cada copia en el historial. Pulsándolo se copia: compáralo con el del archivo descargado para comprobar que no se alteró. Dentro del ZIP, manifiesto.json trae la huella de cada archivo." },
     { label: "Exportar datos rápidos", text: "Cuatro tarjetas que descargan en Excel el reporte completo de Cotizaciones, Cuentas por cobrar, Órdenes de trabajo y Proyectos. Cada una pide el permiso de su módulo y el de exportar reportes." },
     { label: "Actualizar lista", text: "Vuelve a leer el historial de copias (mientras una copia se prepara, la pantalla lo hace sola cada pocos segundos)." },
   ],
@@ -33,11 +34,14 @@ const BACKUP_TOPIC: HelpTopic = {
     "Pulsa «Copia completa a este equipo», escribe tu contraseña y pulsa «Generar copia».",
     "Cuando llegue el aviso de que está lista, pulsa «Descargar» en el historial y guarda el ZIP en un lugar seguro.",
     "Para una descarga puntual, pulsa la tarjeta del reporte que necesitas en «Exportar datos rápidos».",
+    "Si se borró o dañó algo, pulsa «Pedir una restauración», indica la fecha y hora a la que volver, qué recuperar y qué pasó, y envía el pedido.",
   ],
   faqs: [
     { q: "¿Qué trae la copia y qué no?", a: "Trae todas las tablas de tu empresa en Excel (o en CSV si una tabla es muy grande), la lista de usuarios con sus roles, los archivos subidos y el logo. No trae contraseñas, códigos de invitación ni los secretos del Credential Vault." },
     { q: "¿Por qué el botón está deshabilitado?", a: "Hay una copia preparándose, tu empresa ya generó su copia del día (se puede pedir otra al día siguiente; las fallidas no cuentan) o tu rol no tiene el permiso de copias completas." },
     { q: "¿Puedo sacar la copia si la suscripción venció?", a: "Sí. Aunque el sistema esté en solo lectura, el administrador puede llevarse los datos de su empresa." },
+    { q: "¿Qué pasa con lo que registré después de la fecha que pedí?", a: "Al restaurar, los datos de tu empresa vuelven a cómo estaban en ese momento: lo registrado después se pierde. Descarga antes una copia completa si la necesitas; soporte te lo confirma antes de restaurar." },
+    { q: "¿Cómo compruebo la huella?", a: "En Windows: certutil -hashfile archivo.zip SHA256. En Mac o Linux: shasum -a 256 archivo.zip. Debe coincidir con la del historial." },
   ],
   keywords: ["backup", "respaldo", "copia de seguridad", "descargar datos", "exportar todo", "zip"],
 };
@@ -111,6 +115,7 @@ const CONSOLE_MAINTENANCE_TOPIC: HelpTopic = {
   actions: [
     { label: "Estado del servidor", text: "Tamaño de la base y número de tablas, versiones de PostgreSQL, PHP y Laravel, versión publicada, disco libre, tareas en cola o fallidas y la última vez que corrieron las tareas programadas." },
     { label: "Respaldos del servidor", text: "Lista de los respaldos que deja el script del servidor (base completa, configuración y archivos). Desde la web no se descargan ni se restauran: traen los datos de todas las empresas y la configuración; se restauran por el acceso al servidor siguiendo su procedimiento." },
+    { label: "Pedidos de restauración", text: "Lo que piden las empresas desde su Configuración: a qué fecha y hora volver, qué recuperar y qué pasó. «Atender» lo pasa a En curso, Restaurado o Rechazado con una respuesta (obligatoria al cerrarlo), que le llega por correo a quien lo pidió." },
     { label: "Copias de las empresas", text: "Qué empresa pidió una copia, quién, cuándo, su tamaño, estado y descargas. Nunca su contenido." },
     { label: "Ajustes de las copias", text: "Cada cuántos días se recuerda a las empresas descargar una copia y cuántas horas queda disponible cada copia." },
     { label: "Limpiar caché", text: "Borra la caché de configuración, rutas, vistas y eventos. No cierra códigos de verificación pendientes ni reinicia los contadores de intentos de ingreso. Queda en la auditoría de plataforma." },
@@ -120,9 +125,10 @@ const CONSOLE_MAINTENANCE_TOPIC: HelpTopic = {
     "Mira las tareas programadas: si no corrieron en los últimos minutos, las copias de las empresas no se generan ni se borran.",
     "Si cambiaste la configuración del servidor y no ves el efecto, pulsa «Limpiar caché».",
     "Ajusta el recordatorio y la vigencia de las copias y pulsa «Guardar».",
+    "Si hay pedidos de restauración sin cerrar, pulsa «Atender», pásalo a En curso, restaura por el acceso al servidor y ciérralo con la respuesta.",
   ],
   faqs: [
-    { q: "¿Por qué no hay restauración desde la consola?", a: "Restaurar reemplaza los datos de todas las empresas a la vez. Es una operación del servidor, con su propio respaldo previo, y se hace por el acceso al servidor siguiendo el procedimiento documentado." },
+    { q: "¿Por qué no hay restauración desde la consola?", a: "Un respaldo del servidor trae a todas las empresas. Restaurar una sola es una operación del servidor, con su propio respaldo previo, y se hace por el acceso al servidor siguiendo el procedimiento documentado; aquí solo se lleva el estado del pedido." },
   ],
   keywords: ["servidor", "backup", "caché", "estado", "versión", "disco"],
 };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Brush, Database, HardDrive, RefreshCw, RotateCcw, Server } from "lucide-react";
+import { Brush, Database, HardDrive, LifeBuoy, RefreshCw, RotateCcw, Server } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { dateTime } from "@/lib/crm";
 import { exportCsv, exportXlsx, type ExportColumn } from "@/lib/export-table";
@@ -26,6 +26,41 @@ type TenantBackupRow = {
   last_downloaded_at: string | null;
 };
 
+type RestoreRow = {
+  id: string;
+  tenant_code: string;
+  tenant_name: string;
+  requested_by_name: string;
+  requested_by_email: string;
+  target_at: string;
+  scope: string;
+  reason: string;
+  status: "OPEN" | "IN_PROGRESS" | "DONE" | "REJECTED";
+  platform_note: string | null;
+  handled_by: string | null;
+  handled_at: string | null;
+  created_at: string;
+};
+
+const RESTORE_STATES: Record<RestoreRow["status"], [string, Tone]> = {
+  OPEN: ["Nuevo", "info"],
+  IN_PROGRESS: ["En curso", "warning"],
+  DONE: ["Restaurado", "success"],
+  REJECTED: ["Rechazado", "danger"],
+};
+
+const RESTORE_EXPORT: ExportColumn<RestoreRow>[] = [
+  { label: "Pedido el", value: (row) => dateTime(row.created_at), width: 22, kind: "center" },
+  { label: "Empresa", value: (row) => `${row.tenant_name} (${row.tenant_code})`, width: 34 },
+  { label: "Pedido por", value: (row) => `${row.requested_by_name} · ${row.requested_by_email}`, width: 40 },
+  { label: "Volver al", value: (row) => dateTime(row.target_at), width: 22, kind: "center" },
+  { label: "Qué recuperar", value: (row) => row.scope, width: 40 },
+  { label: "Qué pasó", value: (row) => row.reason, width: 50 },
+  { label: "Estado", value: (row) => RESTORE_STATES[row.status][0], width: 14, kind: "center" },
+  { label: "Respuesta", value: (row) => row.platform_note ?? "", width: 50 },
+  { label: "Atendido", value: (row) => (row.handled_at ? `${dateTime(row.handled_at)} · ${row.handled_by ?? ""}` : ""), width: 34 },
+];
+
 type Data = {
   server: {
     database_size: number;
@@ -43,6 +78,7 @@ type Data = {
   /** null mientras el script de respaldo del servidor no haya dejado su archivo de estado. */
   server_backups: { generated_at: string | null; keep: number | null; items: ServerBackup[] } | null;
   tenant_backups: TenantBackupRow[];
+  restore_requests: RestoreRow[];
   settings: { backup_reminder_days: number; backup_retention_hours: number };
 };
 
@@ -88,6 +124,9 @@ export function PlatformMaintenanceView() {
   const [saving, setSaving] = useState(false);
   const [confirmCache, setConfirmCache] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [attending, setAttending] = useState<RestoreRow | null>(null);
+  const [answer, setAnswer] = useState({ status: "IN_PROGRESS" as RestoreRow["status"], note: "" });
+  const [answerError, setAnswerError] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -137,6 +176,42 @@ export function PlatformMaintenanceView() {
     }
   }
 
+  function attend(row: RestoreRow) {
+    setAnswer({ status: row.status === "OPEN" ? "IN_PROGRESS" : "DONE", note: row.platform_note ?? "" });
+    setAnswerError("");
+    setAttending(row);
+  }
+
+  async function saveAnswer(event: FormEvent) {
+    event.preventDefault();
+    if (!attending) return;
+    setSaving(true);
+    try {
+      const result = await apiFetch<{ message: string }>(`/v1/superadmin/maintenance/restore-requests/${attending.id}`, {
+        method: "PUT",
+        body: JSON.stringify(answer),
+      });
+      toast(result.message);
+      setAttending(null);
+      await load();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 422) setAnswerError(err.errors?.note?.[0] ?? err.errors?.status?.[0] ?? err.message);
+      else {
+        toast(err instanceof ApiError ? err.message : "No se pudo actualizar el pedido.", "danger");
+        setAttending(null);
+        await load();
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function exportRestores(format: "xlsx" | "csv") {
+    if (!data) return;
+    if (format === "xlsx") void exportXlsx("pedidos-de-restauracion", "Pedidos de restauración", RESTORE_EXPORT, data.restore_requests);
+    else exportCsv("pedidos-de-restauracion", RESTORE_EXPORT, data.restore_requests);
+  }
+
   function exportTenant(format: "xlsx" | "csv") {
     if (!data) return;
     if (format === "xlsx") void exportXlsx("copias-empresas", "Copias de datos de las empresas", TENANT_EXPORT, data.tenant_backups);
@@ -160,6 +235,39 @@ export function PlatformMaintenanceView() {
     { label: "Base de datos", num: true, render: (row) => <span className="tabular-nums">{bytes(row.database_bytes)}</span> },
     { label: "Total", num: true, render: (row) => <span className="tabular-nums">{bytes(row.size_bytes)}</span> },
     { label: "Versión", render: (row) => <code className="text-[12px]">{row.commit || "—"}</code> },
+  ];
+
+  const openRestores = data.restore_requests.filter((row) => row.status === "OPEN" || row.status === "IN_PROGRESS").length;
+  const restoreCols: Column<RestoreRow>[] = [
+    { label: "Pedido el", render: (row) => <span className="whitespace-nowrap">{dateTime(row.created_at)}</span> },
+    {
+      label: "Empresa",
+      render: (row) => (
+        <div className="min-w-[150px]">
+          <strong className="font-semibold">{row.tenant_name}</strong>
+          <small className="app-muted block text-xs">{row.tenant_code} · {row.requested_by_name}</small>
+        </div>
+      ),
+    },
+    { label: "Volver al", render: (row) => <span className="whitespace-nowrap font-medium">{dateTime(row.target_at)}</span> },
+    {
+      label: "Qué recuperar",
+      render: (row) => (
+        <div className="min-w-[200px] max-w-[360px]">
+          <span className="block">{row.scope}</span>
+          <small className="app-muted block text-xs">{row.reason}</small>
+        </div>
+      ),
+    },
+    { label: "Estado", render: (row) => <Badge tone={RESTORE_STATES[row.status][1]}>{RESTORE_STATES[row.status][0]}</Badge> },
+    {
+      label: "Acción",
+      render: (row) => row.status === "OPEN" || row.status === "IN_PROGRESS" ? (
+        <Btn variant="secondary" size="sm" onClick={() => attend(row)}>Atender</Btn>
+      ) : (
+        <span className="app-muted text-xs" title={row.platform_note ?? undefined}>{row.handled_by ?? "—"}</span>
+      ),
+    },
   ];
 
   const tenantCols: Column<TenantBackupRow>[] = [
@@ -268,6 +376,22 @@ export function PlatformMaintenanceView() {
         {serverBackups.length > 0 && <DataTable cols={serverCols} rows={serverBackups} rowKey={(row) => row.name} />}
       </Card>
 
+      <Card title={<span className="inline-flex items-center gap-2"><LifeBuoy size={16} aria-hidden="true" />Pedidos de restauración ({data.restore_requests.length})</span>} flush>
+        <div className="px-5 pt-3">
+          {openRestores > 0 && <Notice tone="warn">{openRestores === 1 ? "Hay 1 pedido sin cerrar." : `Hay ${openRestores} pedidos sin cerrar.`} A quien lo pidió le llega cada respuesta por correo.</Notice>}
+          <p className="app-muted mb-3 text-[12px]">
+            Las empresas no restauran por su cuenta: lo piden desde su Configuración. Se restaura por el acceso al servidor con el respaldo más cercano a la fecha pedida,
+            solo los datos de esa empresa, siguiendo el LEEME de los respaldos.
+          </p>
+        </div>
+        <DataTable cols={restoreCols} rows={data.restore_requests} rowKey={(row) => row.id} empty="Ninguna empresa ha pedido una restauración." />
+        {data.restore_requests.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-[color:var(--app-border)] px-5 py-3">
+            <ExportButtons total={data.restore_requests.length} busy={false} onExport={exportRestores} />
+          </div>
+        )}
+      </Card>
+
       <Card title={`Copias de las empresas (${data.tenant_backups.length})`} flush>
         <p className="app-muted px-5 pt-3 text-[12px]">Las piden los administradores de cada empresa desde su Configuración. La consola ve quién y cuándo, nunca el contenido.</p>
         <DataTable cols={tenantCols} rows={data.tenant_backups} rowKey={(row) => row.id} empty="Ninguna empresa ha pedido una copia de sus datos." />
@@ -291,6 +415,43 @@ export function PlatformMaintenanceView() {
           </div>
         </form>
       </Card>
+
+      {attending && (
+        <Modal
+          title={`Pedido de restauración · ${attending.tenant_name}`}
+          size="md"
+          onClose={() => !saving && setAttending(null)}
+          footer={
+            <>
+              <Btn variant="secondary" disabled={saving} onClick={() => setAttending(null)}>Cancelar</Btn>
+              <Btn type="submit" form="restore-answer" disabled={saving}>{saving ? "Guardando…" : "Guardar y avisar"}</Btn>
+            </>
+          }
+        >
+          <form id="restore-answer" onSubmit={saveAnswer} className="grid gap-3">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+              <Info label="Volver al">{dateTime(attending.target_at)}</Info>
+              <Info label="Pedido el">{dateTime(attending.created_at)}</Info>
+              <Info label="Pedido por">{attending.requested_by_name}</Info>
+              <Info label="Correo">{attending.requested_by_email}</Info>
+            </dl>
+            <div className="rounded-lg border border-[color:var(--app-border)] p-3 text-[13px]">
+              <p className="font-semibold">{attending.scope}</p>
+              <p className="app-muted mt-1 whitespace-pre-line">{attending.reason}</p>
+            </div>
+            <Field label="Estado">
+              <select className={INPUT} value={answer.status} onChange={(event) => setAnswer({ ...answer, status: event.target.value as RestoreRow["status"] })}>
+                <option value="IN_PROGRESS">En curso</option>
+                <option value="DONE">Restaurado</option>
+                <option value="REJECTED">Rechazado</option>
+              </select>
+            </Field>
+            <Field label="Respuesta para la empresa" error={answerError} hint={answer.status === "IN_PROGRESS" ? "Opcional mientras está en curso." : "Obligatoria al cerrarlo: qué se restauró o por qué no."}>
+              <textarea className={`${INPUT} min-h-20`} maxLength={1000} value={answer.note} onChange={(event) => setAnswer({ ...answer, note: event.target.value })} />
+            </Field>
+          </form>
+        </Modal>
+      )}
 
       {confirmCache && (
         <Modal
