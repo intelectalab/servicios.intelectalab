@@ -204,6 +204,24 @@ const REPORTS: Record<ReportKey, { icon: ReactNode; cols: Col[] }> = {
   },
 };
 
+/**
+ * Exportación directa de un reporte completo a Excel, con las mismas columnas y formato que la
+ * pantalla Reportes (la usan las tarjetas de "Exportar datos rápidos" en Configuración). Queda en
+ * auditoría como cualquier exportación de reportes.
+ */
+export async function quickExportReport(report: ReportKey, label: string): Promise<number> {
+  const def = REPORTS[report];
+  const rows = await fetchAllPages<ReportRow>(`/v1/reports/${report}`, new URLSearchParams());
+  await recordExport("reports", "xlsx", rows.length, false, `report=${report}`);
+  const columns: ExportColumn<ReportRow>[] = def.cols.map((col) => ({
+    label: col.label, width: col.width, kind: col.kind, value: col.value,
+    currency: col.kind === "money" ? cur : undefined,
+    tone: col.states && col.field ? (row) => excelTone(stateOf(col.states ?? [], str(row[col.field ?? ""]))[1]) : undefined,
+  }));
+  await exportXlsx(`reporte-${report}`, label, columns, rows);
+  return rows.length;
+}
+
 /** Barras horizontales (tramos de antigüedad, estados): etiqueta, barra y cifra. */
 function HBars({ rows, format }: { rows: { label: string; value: number; tone: Tone }[]; format: "money" | "count" }) {
   const max = Math.max(1, ...rows.map((row) => row.value));

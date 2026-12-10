@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Building2, CreditCard, Eye, Globe, Home, LayoutDashboard, Plus, Receipt, Settings, ShieldCheck, Newspaper, BookOpen, CalendarCheck2, Quote, UserCog } from "lucide-react";
+import { Building2, CreditCard, Eye, Globe, Home, LayoutDashboard, Plus, Receipt, Settings, ShieldCheck, Newspaper, BookOpen, CalendarCheck2, Quote, UserCog, HardDriveDownload } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { PROFILE_NAME_EVENT, clearSession } from "@/lib/auth";
 import Header, { type UserProfile } from "@/components/layout/Header";
+import { HelpDrawer } from "@/components/help/HelpDrawer";
+import { CONSOLE_MANUAL } from "@/lib/help";
 import Sidebar, { type BuiltMenuItem } from "@/components/layout/Sidebar";
 
 const INICIO = "Inicio";
@@ -15,6 +17,7 @@ const LANDING = "Landing";
 const PLATAFORMA = "Plataforma";
 const PLATFORM_NAME = "Plataforma SaaS";
 const PROFILE_HREF = "/superadmin/profile";
+const HELP_HREF = "/superadmin/help";
 
 // La consola de plataforma usa la misma barra lateral y cabecera que el ERP.
 // Aquí no hay módulos por plan ni permisos por rol (el acceso lo decide
@@ -36,6 +39,7 @@ const ADMIN_MENU_ITEMS: BuiltMenuItem[] = [
 
   { href: "/superadmin/users", label: "Usuarios SuperAdmin", icon: UserCog, superModule: PLATAFORMA, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/settings", label: "Configuración", icon: Settings, superModule: PLATAFORMA, module: "PLATAFORMA", requiredPermission: "platform" },
+  { href: "/superadmin/maintenance", label: "Respaldo y mantenimiento", icon: HardDriveDownload, superModule: PLATAFORMA, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/audit", label: "Auditoría de plataforma", icon: Eye, superModule: PLATAFORMA, module: "PLATAFORMA", requiredPermission: "platform" },
 ];
 
@@ -49,9 +53,12 @@ const GROUP_ICONS = {
 const SEARCH_SCREENS = [
   ...ADMIN_MENU_ITEMS.map((item) => ({ label: item.label, href: item.href, group: item.superModule })),
   { label: "Mi perfil", href: PROFILE_HREF, group: "Cuenta" },
+  { label: "Manual y autoayuda", href: HELP_HREF, group: "Cuenta" },
 ];
 
 const SIDEBAR_STATE_KEY = "erp-superadmin-sidebar-open";
+// En la consola el manual trae todas las pantallas: no hay planes ni roles.
+const CONSOLE_ACCESS = { modules: null, permissions: null };
 
 export default function SuperAdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -60,6 +67,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
   const sidebarPreferenceLoaded = useRef(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
 
   useEffect(() => {
@@ -122,8 +130,9 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
 
   const currentItem = [...ADMIN_MENU_ITEMS].sort((a, b) => b.href.length - a.href.length).find((item) => pathname?.startsWith(item.href));
   const onProfile = Boolean(pathname?.startsWith(PROFILE_HREF));
-  const currentSection = currentItem?.label ?? (onProfile ? "Mi perfil" : "Administración Global");
-  const currentGroup = currentItem?.superModule ?? (onProfile ? "Cuenta" : undefined);
+  const onHelp = Boolean(pathname?.startsWith(HELP_HREF));
+  const currentSection = currentItem?.label ?? (onProfile ? "Mi perfil" : onHelp ? "Manual y autoayuda" : "Administración Global");
+  const currentGroup = currentItem?.superModule ?? (onProfile || onHelp ? "Cuenta" : undefined);
 
   const sidebar = (compact: boolean) => (
     <Sidebar
@@ -137,6 +146,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
       user={currentUser}
       tenantName={PLATFORM_NAME}
       profileHref={PROFILE_HREF}
+      helpHref={HELP_HREF}
     />
   );
 
@@ -174,7 +184,18 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
           tenantName={PLATFORM_NAME}
           screens={SEARCH_SCREENS}
           profileHref={PROFILE_HREF}
+          onHelp={() => setHelpOpen(true)}
         />
+        {helpOpen && (
+          <HelpDrawer
+            manual={CONSOLE_MANUAL}
+            access={CONSOLE_ACCESS}
+            brand="platform"
+            pathname={pathname ?? "/superadmin"}
+            helpHref={HELP_HREF}
+            onClose={() => setHelpOpen(false)}
+          />
+        )}
 
         <main className="min-h-0 flex-1 overflow-y-auto p-6 md:p-10">{children}</main>
       </div>

@@ -1,0 +1,188 @@
+# Manual y autoayuda, y Respaldo y mantenimiento (empresa y consola)
+
+Fecha: 2026-12-10.
+
+## 1. Qué se pidió
+
+Llevar al sistema dos módulos que tiene `gestor.eggp.edu.pe/panel`, adaptados a un SaaS con muchas empresas:
+
+1. **Manual y autoayuda:** centro de ayuda con buscador, perfiles, áreas destacadas, módulos con sus pantallas, preguntas frecuentes, manual en PDF y ayuda contextual en cada pantalla.
+2. **Respaldo y mantenimiento:** copia de los datos, aviso de la última copia descargada, exportaciones rápidas, historial y limpieza de caché.
+
+El sistema de referencia solo se miró. No se guardó, generó ni subió nada en él. El inventario completo de lo que muestra quedó en las notas de la sesión.
+
+**Decisiones de la usuaria** (aceptó las recomendaciones 1 a 4):
+
+1. La ayuda contextual se abre con un botón «?» en la barra superior.
+2. En la empresa, «Restaurar» está a la vista pero deshabilitado: la restauración la hace soporte.
+3. «Limpiar caché» solo en la consola. Limpiar la caché afecta a todas las empresas.
+4. La copia completa está en todos los planes, con un permiso nuevo, `tenant.backup`, que solo tiene el Administrador.
+5. **No autorizado:** programar en el VPS un respaldo diario del servidor. No se tocó el VPS.
+
+### En qué se diferencia del sistema de referencia
+
+- **La copia es de una sola empresa:** sus tablas en Excel y sus archivos, en un ZIP. Nunca la base completa, que trae a todas las empresas.
+- **La empresa no restaura ni limpia la caché.** El respaldo del servidor (`backup.sh`) solo se ve en la consola, y desde la web no se descarga ni se restaura.
+- **No se copió el asistente flotante (Alt+K)** del sistema de referencia.
+
+## 2. Qué se cambió
+
+### 2.1. Copia completa de los datos de una empresa (API)
+
+- **Tabla `tenant_backups`** (migración `2026_12_10_000100_tenant_backups.php`):
+  - Guarda una fila por copia, con su estado: en cola, preparando, lista, fallida o vencida.
+  - Guarda también quién la pidió, el tamaño, las filas y los archivos, cuándo vence y las descargas.
+  - Tiene RLS por empresa.
+  - `erp_app` puede leer, crear y actualizar, pero no borrar.
+  - Un disparador impide cambiar la empresa, el autor o la fecha de una copia, y reabrir una copia vencida o fallida.
+- **Permiso `tenant.backup`** («Copia completa de los datos»):
+  - Lo recibe el rol Administrador de cada empresa.
+  - Está en los permisos base del plan, es decir, en todos los planes.
+- **`App\Services\TenantBackup`** arma la copia así:
+  - Recorre las tablas con RLS, con el `app.tenant_id` de la empresa: la base solo le da sus filas. Escribe un Excel por tabla, con el encabezado de color.
+  - Si la tabla es muy grande (más de 200.000 celdas) o tiene textos de más de 32.000 caracteres, escribe un CSV en UTF-8 para no recortar nada.
+  - Agrega:
+    - la hoja de la empresa;
+    - la de usuarios con sus roles, sin contraseñas;
+    - el logo;
+    - los archivos subidos (adjuntos), con el número de los que no se pudieron leer;
+    - `indice.xlsx`;
+    - `LEEME.txt`.
+  - **No copia:** contraseñas, códigos de invitación del portal, secretos del Credential Vault ni enlaces de seguimiento de correos. Tampoco las tablas internas (claves de reintento, cola de eventos, el propio historial de copias).
+  - Al terminar, avisa al que la pidió y escribe en la auditoría. Si falla, avisa con el motivo.
+  - Cada copia queda disponible 48 horas por defecto (se ajusta en la consola) y después se borra del disco.
+- **Rutas:**
+  - `GET /v1/tenant/maintenance`, con el permiso `tenant.manage`: estadísticas, última descarga e historial.
+  - `POST /v1/tenant/backups`, con el permiso `tenant.backup`:
+    - pide la contraseña;
+    - permite una copia por día por empresa, sin contar las fallidas;
+    - no deja pedir otra si hay una en preparación;
+    - avisa a los que tienen el permiso y escribe en la auditoría;
+    - también funciona con la suscripción en solo lectura, para que la empresa pueda llevarse sus datos.
+  - `GET /v1/tenant/backups/{id}/download`: la copia se sirve solo si está lista y vigente. Cuenta la descarga y la anota en la auditoría.
+- **Generación:**
+  - Empieza al terminar la respuesta, con `defer()`.
+  - Además, la tarea `tenant-backups:maintain` corre cada minuto en el programador. Recoge las copias que quedaron en cola, cierra las interrumpidas (más de 1 hora preparándose) y borra las vencidas.
+- **Respaldo del servidor (`infrastructure/deploy/backup.sh`):**
+  - El tar de archivos subidos ya no incluye las copias de las empresas (`tenant-backups`).
+  - Al final, el script escribe `storage/app/backup-status.json` con la lista de respaldos. La consola lo lee, sin abrir los respaldos.
+
+### 2.2. Configuración → «Respaldo y mantenimiento» (empresa)
+
+Es una pestaña nueva junto a General y Marca de la empresa. El aviso «copia lista» la abre directo, con `/settings?tab=backup`.
+
+- **Cabecera:**
+  - fecha de la última copia descargada (cuándo y quién);
+  - registros, tablas y archivos de la empresa.
+- **Botones:**
+  - **«Copia completa a este equipo»:** pide la contraseña. Sin el permiso sale con candado. Se deshabilita mientras se prepara una copia o si ya se hizo la del día, con el motivo al pasar el cursor.
+  - **«Descargar la última copia».**
+  - **«Restaurar»:** deshabilitado, con «la hace el equipo de soporte».
+- **Aviso:**
+  - Sin copias: «Todavía no se ha descargado ninguna copia completa…».
+  - Si pasaron 7 días (ajustable en la consola): «conviene descargar una nueva».
+  - Sin el permiso: el motivo.
+- **«Exportar datos rápidos»:**
+  - Cuatro tarjetas, Cotizaciones, Cuentas por cobrar, Órdenes de trabajo y Proyectos, que bajan el reporte completo en Excel. Tienen el mismo formato y la misma auditoría que la pantalla Reportes (`quickExportReport` en `ReportsView.tsx`).
+  - Cada tarjeta pide el permiso de su módulo y el de exportar reportes. Sin ellos, sale con candado.
+  - Al lado, el enlace a «Módulo de reportes».
+- **«Historial de copias»:**
+  - Columnas: fecha, quién, estado, contenido, tamaño, vencimiento, descargas y «Descargar».
+  - Con «Actualizar lista» y la exportación al pie.
+  - Mientras se prepara una copia, la pantalla se actualiza sola cada 5 segundos.
+
+### 2.3. Consola → Plataforma → «Respaldo y mantenimiento»
+
+Es un menú nuevo (`/superadmin/maintenance`). Sus rutas en la API son `GET /v1/superadmin/maintenance`, `PUT …/settings` y `POST …/clear-cache`.
+
+- **Indicadores:**
+  - base de datos (tamaño y tablas);
+  - disco libre;
+  - último respaldo del servidor, con aviso si tiene más de un día o si no hay;
+  - tareas programadas, con aviso si no corren hace más de 15 minutos.
+- **Estado del servidor:** versiones de PostgreSQL, PHP y Laravel, versión publicada, tareas en cola y fallidas, y disco usado.
+- **Respaldos del servidor:**
+  - Lista de solo lectura, tomada del archivo que deja `backup.sh`.
+  - «Restaurar» está deshabilitado: se hace por ssh, siguiendo el LEEME de los respaldos.
+- **Copias de las empresas:**
+  - Quién pidió cada copia, cuándo, estado, tamaño y descargas. Se exporta al pie.
+  - La consola nunca recibe el contenido ni la ruta del archivo: lo lee con la función `platform_tenant_backups()`, que no devuelve la ruta.
+- **Ajustes:**
+  - cada cuántos días se recuerda descargar una copia (de 1 a 90);
+  - cuántas horas dura cada copia (de 1 a 168).
+  - Quedan en la auditoría de plataforma.
+- **«Limpiar caché»:**
+  - Pide confirmación.
+  - Borra la caché de configuración, rutas, vistas y eventos, y vuelve a leer los ajustes de la plataforma.
+  - No vacía la caché entera: no borra los códigos de verificación pendientes ni los contadores de intentos de ingreso.
+  - Queda en la auditoría de plataforma.
+
+### 2.4. Manual y autoayuda (empresa y consola)
+
+- **Textos (`apps/web/src/lib/help/`):**
+  - Se escribieron a partir de las pantallas reales de IntelectaERP. Del sistema de referencia solo se tomó la estructura.
+  - Cada pantalla tiene cuatro bloques: qué haces, acciones y botones, pasos y dudas frecuentes.
+  - El manual de la empresa tiene 13 módulos y 80 pantallas, más 14 preguntas generales. El de la consola tiene 4 módulos y 18 pantallas, más 10 preguntas.
+  - Cada pantalla lleva el módulo del plan y el permiso del menú. Se comprobó que las 77 que están en el menú coinciden.
+- **Página «Manual y autoayuda» (`/help`; en la consola, `/superadmin/help`):**
+  - Se abre desde el pie del menú, junto a Mi perfil.
+  - Buscador por acción, pantalla o concepto (sin importar las tildes).
+  - Chips de perfil: «Lo que puedo usar» (lo que la cuenta abre, elegido al entrar), Todos y los 7 roles base.
+  - Áreas destacadas.
+  - La lista de módulos a la izquierda y, a la derecha, la ficha con las pantallas como pestañas, «Aplica a» y «Ir a este módulo». Ese botón sale con candado y su motivo si la pantalla está fuera del plan, apagada o sin permiso.
+  - Preguntas frecuentes del sistema.
+- **«Descargar manual PDF completo»:**
+  - Se arma en el navegador con jsPDF: portada con el logo, el color y el nombre de la empresa; índice; un capítulo por módulo; y pie con número de página.
+  - Trae solo los módulos del plan de la empresa. Los apagados van con una nota.
+  - La consola lo baja con la marca del sistema.
+- **Botón «?» en la barra superior:**
+  - Abre el panel «Autoayuda contextual» con la ayuda de la pantalla abierta.
+  - Elige el tema por la ruta, con la más larga que coincide. En las pestañas, como Configuración → Respaldo, la pantalla anuncia su tema.
+  - Tiene la pestaña «Explorar todos los módulos», las otras pantallas del módulo, «Ver manual completo» (abre el tema en `/help#tema`) y «Descargar manual PDF».
+  - En el teléfono el botón se oculta, para no tapar el título, y la ayuda queda en el menú.
+
+## 3. Cómo se probó
+
+- **API:**
+  - `TenantBackupTest` tiene 4 pruebas:
+    - La copia trae solo la empresa propia. Se revisó también dentro del texto de los Excel: sin datos de la otra empresa y sin `password_hash`.
+    - Avisos, auditoría, descarga, límite diario, vencimiento y limpieza.
+    - Permisos: con `tenant.manage` pero sin `tenant.backup`, el botón sale bloqueado y la API responde 403. Ventas recibe 403. Con una copia pendiente, la API responde 409.
+    - El historial no se borra ni cambia de empresa. Una copia interrumpida se cierra y una en cola se retoma.
+  - `PlatformMaintenanceTest` tiene 2 pruebas:
+    - El estado del servidor y de los respaldos. La función de la consola no devuelve la ruta, y `erp_app` no puede ejecutarla.
+    - La validación y auditoría de los ajustes, «Limpiar caché», y 403 para un administrador de empresa.
+  - **La suite completa pasa:** 421 pruebas, 9023 comprobaciones.
+  - `backup.sh` pasa `bash -n`, y en una corrida simulada con carpetas de prueba escribió un JSON válido.
+- **Web:** `tsc` sin errores y `eslint` limpio en los archivos tocados.
+- **Navegador, como Administrador de Tenant AB (`revision@`):**
+  - Con una contraseña incorrecta: «La contraseña no es correcta.» Con la correcta: la copia quedó lista en 11 s (2,2 MB, 191 entradas en el ZIP).
+  - Se capturó la descarga sin guardarla: `copia-tenant-a-2026-12-10_1200.zip`, que empieza con `PK`. La cabecera pasó a «Última copia descargada: hoy, por Revisión».
+  - Después, el botón quedó con «Tu empresa ya generó su copia de hoy…».
+  - La tarjeta Cotizaciones bajó `reporte-ventas_2026-12-10.xlsx`.
+  - El «?» abrió la ayuda de «Respaldo y mantenimiento». «Ver manual completo» llevó a `/help#respaldo-y-mantenimiento` con ese tema abierto.
+  - Filtros: Todos 13/80, Técnico 9/26. La búsqueda «anular comprobante» deja 3 módulos, y una búsqueda sin resultados muestra su aviso.
+  - El PDF del manual tiene 60 páginas. Se revisaron la portada y una página de CRM.
+  - Pantallas revisadas a 1366 × 768 y a 375 px, sin desborde horizontal, y en modo oscuro.
+- **Navegador, en la consola (`sa-revision@`):**
+  - La pantalla de mantenimiento muestra datos reales, incluida la copia de Tenant AB.
+  - Se guardaron los ajustes y se volvieron a dejar en 7 días y 48 horas.
+  - «Limpiar caché» respondió en menos de 1 s.
+  - El «?» en «Aprovisionar tenant» abre su propia ayuda, no la de la ficha de la empresa.
+  - La pantalla se revisó en modo claro y oscuro.
+  - **Error encontrado y arreglado:** sin el archivo de estado del servidor, la pantalla se caía. Ahora muestra el aviso «No hay respaldos del servidor registrados».
+  - Para leer el código de ingreso, `MAIL_MAILER` pasó a `log` unos minutos. Se dejó otra vez en `smtp`, y el `.env` es idéntico al respaldo tomado antes del cambio.
+  - Las dos sesiones se cerraron.
+
+## 4. Al desplegar
+
+- **Migración** `2026_12_10_000100_tenant_backups.php`, como `erp_user` con `DB_MIGRATE_PASSWORD`. Es aditiva: crea una tabla, una función y el permiso, y se lo da a los roles Administrador.
+- **Comprobar antes del despliegue que el PHP 8.4 del VPS tiene la extensión `zip`** (`php8.4 -m | grep zip`). Sin ella la copia falla con su aviso. No se revisó, porque no se entró al VPS.
+- **El programador de tareas** (`schedule:run` cada minuto) debe estar activo. La consola muestra si no corre. Con php-fpm la copia se genera después de responder; en local, `php artisan serve` atiende una petición a la vez y la respuesta espera a la copia.
+- **`schema_reference.sql`:** no se regeneró. El volcado local sale con otro formato (dueños y fines de línea) y cambiaría miles de líneas ajenas. Regenerarlo como se hace al subir migraciones.
+
+## 5. Pendientes y decisiones
+
+- **El respaldo del servidor solo corre antes de cada despliegue** (`backup.sh` lo llama `deploy.sh`). No hay respaldo diario. Programarlo en el VPS no está autorizado: queda para cuando ella lo consulte con su equipo. Mientras tanto, la consola avisa cuando el último tiene más de un día.
+- La restauración de una empresa la hace soporte, a mano, desde el respaldo del servidor. No hay un botón: restaurar toca a todas las empresas a la vez.
+- El manual es texto fijo en la web. Si cambia una pantalla, hay que actualizar su tema en `lib/help/content/`.

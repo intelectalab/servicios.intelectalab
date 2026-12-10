@@ -5,6 +5,7 @@ import { Copy, ExternalLink, FileDown, ImageUp, Lock, Trash2 } from "lucide-reac
 import { apiFetch } from "@/lib/api";
 import { useAccess } from "@/lib/access-context";
 import { CompanySettingsCards } from "@/components/dashboard/settings/CompanySettingsCards";
+import { BackupSettings } from "@/components/dashboard/settings/BackupSettings";
 import { fieldErrors, firstError } from "@/lib/crm";
 import { DEFAULT_PRIMARY, contrast, hexToRgb, readableOnWhite, rgbToHex, setBranding, textOn, tint, type Branding } from "@/lib/branding";
 import { downloadDocumentPdf } from "@/lib/document-pdf";
@@ -136,7 +137,7 @@ function DocumentPreview({ branding, form }: { branding: Branding; form: Form })
 /** Configuración → Marca de la empresa: logo, colores y datos del pie de sus documentos. */
 // Pestañas de Configuración; la elegida se recuerda en el navegador.
 const TAB_KEY = "erp.settings.tab";
-const TABS: [string, string, null][] = [["GENERAL", "General", null], ["BRAND", "Marca de la empresa", null]];
+const TABS: [string, string, null][] = [["GENERAL", "General", null], ["BRAND", "Marca de la empresa", null], ["BACKUP", "Respaldo y mantenimiento", null]];
 
 // Si el navegador no deja guardar, la pestaña vale solo mientras dure la visita.
 let currentTab = "GENERAL";
@@ -144,14 +145,29 @@ let currentTab = "GENERAL";
 function savedTab(): string {
   try {
     const value = window.localStorage.getItem(TAB_KEY);
-    if (value) currentTab = value === "BRAND" ? "BRAND" : "GENERAL";
+    if (value) currentTab = value === "BRAND" || value === "BACKUP" ? value : "GENERAL";
   } catch { /* sin almacenamiento */ }
   return currentTab;
 }
 
 const tabListeners = new Set<() => void>();
 
+// Un aviso con enlace "/settings?tab=backup" (copia lista) abre directo esa pestaña.
+function tabFromLink() {
+  if (typeof window === "undefined") return;
+  const wanted = new URLSearchParams(window.location.search).get("tab");
+  if (wanted === "backup" || wanted === "brand" || wanted === "general") {
+    currentTab = wanted.toUpperCase();
+    try { window.localStorage.setItem(TAB_KEY, currentTab); } catch { /* solo esta visita */ }
+    window.history.replaceState(null, "", window.location.pathname);
+  }
+}
+
 export default function BrandingSettings() {
+  useEffect(() => {
+    tabFromLink();
+    tabListeners.forEach((listener) => listener());
+  }, []);
   const tab = useSyncExternalStore(
     (listener) => { tabListeners.add(listener); return () => { tabListeners.delete(listener); }; },
     savedTab,
@@ -329,6 +345,18 @@ export default function BrandingSettings() {
   }
 
   const tabs = <Tabs tabs={TABS} value={tab} onChange={changeTab} />;
+
+  // Respaldo y mantenimiento: copia completa de los datos y exportaciones rápidas.
+  if (tab === "BACKUP") {
+    return (
+      <Screen>
+        <PageHead title="Configuración" />
+        {tabs}
+        <BackupSettings toast={toast} />
+        {toasts}
+      </Screen>
+    );
+  }
 
   // General: identidad y región, comercial y dónde se configura lo demás.
   if (tab === "GENERAL") {

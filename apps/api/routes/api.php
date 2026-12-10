@@ -202,6 +202,14 @@ Route::prefix('v1')->group(function () {
             Route::put('/branding/login-page', [\App\Http\Controllers\BrandingController::class, 'updateLoginPage']);
         });
 
+        // Configuración → Respaldo y mantenimiento: la pestaña con tenant.manage; las copias, con tenant.backup.
+        Route::middleware('permission:tenant.manage')->get('/tenant/maintenance', [\App\Http\Controllers\TenantBackupController::class, 'show']);
+        Route::middleware('permission:tenant.backup')->group(function () {
+            Route::post('/tenant/backups', [\App\Http\Controllers\TenantBackupController::class, 'store'])->middleware('throttle:5,10,tenant-backup');
+            Route::get('/tenant/backups/{backup}/download', [\App\Http\Controllers\TenantBackupController::class, 'download'])
+                ->whereUuid('backup')->middleware('throttle:20,10,tenant-backup-download');
+        });
+
         // Buscador global de la cabecera
         Route::middleware('permission:core.view')->get('/search', [SearchController::class, 'index']);
 
@@ -1323,6 +1331,11 @@ Route::prefix('v1')->group(function () {
 
         // Suscripciones de todas las empresas
         Route::get('/subscriptions', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformAuditController::class, 'subscriptions']);
+
+        // Respaldo y mantenimiento: estado del servidor, respaldos, copias de las empresas y caché.
+        Route::get('/maintenance', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformMaintenanceController::class, 'show']);
+        Route::put('/maintenance/settings', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformMaintenanceController::class, 'updateSettings']);
+        Route::post('/maintenance/clear-cache', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformMaintenanceController::class, 'clearCache'])->middleware('throttle:5,1,platform-cache');
 
         // Configuración global de la plataforma (soporte, canales, etc.)
         Route::get('/settings', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformSettingsController::class, 'show']);

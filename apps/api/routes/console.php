@@ -48,3 +48,7 @@ Illuminate\Support\Facades\Schedule::command('inventory:reorder')->dailyAt('07:3
 
 // SLA de tickets (HU-JOB-SLA): cada minuto avisa una sola vez los que entran en riesgo y los que vencen.
 Illuminate\Support\Facades\Schedule::command('sla:watch')->everyMinute()->withoutOverlapping(10);
+
+// Copias de datos de las empresas (Configuración → Respaldo y mantenimiento): genera las que quedaron
+// en cola, marca como fallidas las que se cortaron y borra el archivo de las vencidas.
+Illuminate\Support\Facades\Schedule::command('tenant-backups:maintain')->everyMinute()->withoutOverlapping(60);

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, Lock, X, ChevronRight, Layers, Clock3, UserRound, Building2 } from "lucide-react";
+import { LogOut, Lock, X, ChevronRight, Layers, Clock3, UserRound, Building2, BookOpen } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import { poppins } from "@/lib/fonts";
@@ -56,6 +56,8 @@ type SidebarProps = {
   tenantCustomized?: boolean;
   /** Ruta de "Mi perfil" (la consola de plataforma usa la suya). */
   profileHref?: string;
+  /** Ruta de "Manual y autoayuda" (la consola de plataforma usa la suya). */
+  helpHref?: string;
   /** Planes de la página pública, para "Ver planes" de un módulo fuera del plan. */
   plansUrl?: string;
 };
@@ -155,6 +157,7 @@ export default function Sidebar({
   tenantLogo,
   tenantCustomized = false,
   profileHref = "/profile",
+  helpHref = "/help",
   plansUrl = "/#plans",
 }: SidebarProps) {
   const pathname = usePathname();
@@ -545,6 +548,29 @@ export default function Sidebar({
             Cuenta
           </div>
         )}
+        <Link
+          href={helpHref}
+          onClick={onNavigate}
+          aria-label={compact ? "Manual y autoayuda" : undefined}
+          aria-current={isActive(helpHref) ? "page" : undefined}
+          className={`group relative flex w-full items-center text-[13.5px] font-medium transition-colors hover:text-white ${
+            compact ? "h-10 justify-center rounded-lg" : "gap-3 px-[22px] py-2"
+          } ${
+            isActive(helpHref)
+              ? "bg-[var(--side-active)] text-white"
+              : "text-white/85 hover:bg-[rgb(255_255_255/0.07)]"
+          }`}
+        >
+          {isActive(helpHref) && !compact && <span className="absolute inset-y-0 left-0 w-1 bg-[#fff]" />}
+          <BookOpen size={18} className="shrink-0 opacity-90" />
+          {!compact && "Manual y autoayuda"}
+          {compact && (
+            <span className="invisible pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-x-2 -translate-y-1/2 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium opacity-0 shadow-lg transition-all duration-150 group-hover:visible group-hover:translate-x-0 group-hover:opacity-100" style={{ backgroundColor: "var(--app-tooltip)", color: "var(--app-tooltip-text)" }}>
+              <span className="absolute right-full top-1/2 -translate-y-1/2 border-[5px] border-transparent" style={{ borderRightColor: "var(--app-tooltip)" }} />
+              Manual y autoayuda
+            </span>
+          )}
+        </Link>
         <Link
           href={profileHref}
           onClick={onNavigate}

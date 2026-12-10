@@ -19,6 +19,9 @@ export type Access = {
   scopes?: Record<string, Scope>;
   /** Mientras carga /me/access aún no se sabe qué puede hacer el usuario. */
   loading: boolean;
+  /** Módulos activos de la empresa y los apagados por el administrador (el manual marca el resto con candado). */
+  modules?: string[];
+  modulesOff?: string[];
 };
 
 const AccessContext = createContext<Access>({ permissions: [], loading: true });

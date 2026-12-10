@@ -19,6 +19,8 @@ import { logoutPath } from "@/lib/login-company";
 import { AccessProvider, type Scope } from "@/lib/access-context";
 import { brandVars, loadBranding, subscribeToBranding, type Branding } from "@/lib/branding";
 import Header, { type UserProfile } from "@/components/layout/Header";
+import { HelpDrawer } from "@/components/help/HelpDrawer";
+import { TENANT_MANUAL } from "@/lib/help";
 import Sidebar, { type BuiltMenuItem, type MenuItem } from "@/components/layout/Sidebar";
 import { Card, LinkBtn, LoadError, Screen } from "@/components/ui/proto";
 import { shortDate } from "@/lib/commercial";
@@ -180,6 +182,7 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
   const [modules, setModules] = useState<string[]>([]);
   // Módulos del plan que la empresa apagó: candado "Apagado" en vez de "Plan".
   const [modulesOff, setModulesOff] = useState<string[]>([]);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [tenantName, setTenantName] = useState<string | undefined>(undefined);
   // Configuración avisa cuando cambia el nombre comercial: se ve al instante.
   useEffect(() => onTenantName(setTenantName), []);
@@ -348,10 +351,11 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
     ),
     { label: "Mi perfil", href: "/profile", group: "Cuenta" },
     { label: "Notificaciones", href: "/notifications", group: "Cuenta" },
+    { label: "Manual y autoayuda", href: "/help", group: "Cuenta" },
   ];
 
   const currentItem = MENU_ITEMS.find((item) => !item.soon && pathname?.startsWith(item.href));
-  const currentSection = currentItem?.label ?? (pathname?.startsWith("/profile") ? "Mi perfil" : pathname?.startsWith("/notifications") ? "Notificaciones" : "Inicio");
+  const currentSection = currentItem?.label ?? (pathname?.startsWith("/profile") ? "Mi perfil" : pathname?.startsWith("/notifications") ? "Notificaciones" : pathname?.startsWith("/help") ? "Manual y autoayuda" : "Inicio");
   const pageTitle = tenantName ? `${currentSection} · ${tenantName}` : `${currentSection} · IntelectaERP`;
 
   useEffect(() => {
@@ -419,7 +423,7 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
         <Header
           open={sidebarOpen || mobileOpen}
           currentSection={currentSection}
-          currentGroup={currentItem?.superModule ?? (pathname?.startsWith("/profile") || pathname?.startsWith("/notifications") ? "Cuenta" : undefined)}
+          currentGroup={currentItem?.superModule ?? (pathname?.startsWith("/profile") || pathname?.startsWith("/notifications") || pathname?.startsWith("/help") ? "Cuenta" : undefined)}
           onToggle={() => {
             setSidebarOpen((value) => !value);
             setMobileOpen((value) => !value);
@@ -430,7 +434,18 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
           screens={searchScreens}
           canSearchRecords={permissions.includes("core.view")}
           notifications
+          onHelp={() => setHelpOpen(true)}
         />
+        {helpOpen && (
+          <HelpDrawer
+            manual={TENANT_MANUAL}
+            access={{ modules, modulesOff, permissions }}
+            brand="tenant"
+            pathname={pathname ?? "/"}
+            helpHref="/help"
+            onClose={() => setHelpOpen(false)}
+          />
+        )}
 
         {/* Solo lectura: para todos, sin cerrar; quien administra puede ir a renovar. */}
         {subscriptionState === "read_only" && (
@@ -528,7 +543,7 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
         )}
 
         <main className="min-h-0 flex-1 overflow-y-auto p-6 md:p-10">
-          <AccessProvider value={{ permissions, scopes, loading: permissionsLoading }}>
+          <AccessProvider value={{ permissions, scopes, loading: permissionsLoading, modules, modulesOff }}>
             {fieldOffline ? children : accessFailed ? (
               <Screen>
                 <Card>

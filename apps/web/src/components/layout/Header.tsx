@@ -12,6 +12,7 @@ import {
   Home,
   Moon,
   Sun,
+  CircleHelp,
 } from "lucide-react";
 import { poppins } from "@/lib/fonts";
 import GlobalSearch, { type SearchScreen } from "@/components/layout/GlobalSearch";
@@ -42,6 +43,8 @@ type HeaderProps = {
   profileHref?: string;
   /** Campana de notificaciones: solo en el sistema de la empresa (la consola de plataforma no tiene). */
   notifications?: boolean;
+  /** Botón "?": abre la ayuda de la pantalla abierta. */
+  onHelp?: () => void;
 };
 
 // Botón de ícono de la barra: color de la marca, igual en tema claro y oscuro.
@@ -69,6 +72,7 @@ export default function Header({
   canSearchRecords = false,
   profileHref = "/profile",
   notifications = false,
+  onHelp,
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
@@ -146,6 +150,12 @@ export default function Header({
           <Moon size={19} className="theme-moon-icon" />
           <Sun size={19} className="theme-sun-icon" />
         </button>
+
+        {onHelp && (
+          <button type="button" onClick={onHelp} aria-label="Ayuda de esta pantalla" title="Ayuda de esta pantalla" className={`${ICON_BUTTON} max-sm:hidden`}>
+            <CircleHelp size={19} />
+          </button>
+        )}
 
         {notifications && <NotificationBell className={ICON_BUTTON} />}
 

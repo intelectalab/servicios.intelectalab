@@ -38,7 +38,8 @@ echo "  configuración  ${#config[@]} archivos"
 
 # 3. Archivos subidos por los usuarios.
 if [ -d "$APP_DIR/apps/api/storage/app" ]; then
-  tar -czf "$DEST/archivos_subidos.tar.gz" -C "$APP_DIR/apps/api/storage" app
+  # Sin las copias de datos que piden las empresas (se regeneran y vencen a las 48 h).
+  tar -czf "$DEST/archivos_subidos.tar.gz" --exclude='app/private/tenant-backups' -C "$APP_DIR/apps/api/storage" app
   echo "  archivos       $(du -h "$DEST/archivos_subidos.tar.gz" | cut -f1)"
 fi
 
@@ -49,5 +50,31 @@ git -C "$APP_DIR" rev-parse HEAD > "$DEST/commit.txt" 2>/dev/null || true
 mapfile -t old < <(find "$DEST_ROOT" -mindepth 1 -maxdepth 1 -type d -name '20[0-9][0-9][0-9][0-9][0-9][0-9]_*' | sort | head -n -"$KEEP")
 for d in "${old[@]}"; do rm -rf -- "$d"; done
 [ "${#old[@]}" -gt 0 ] && echo "  borrados ${#old[@]} respaldos antiguos (se conservan $KEEP)"
+
+# 6. Estado para la consola (Plataforma → Respaldo y mantenimiento): solo nombres, fechas y tamaños.
+#    Lo lee la aplicación; si falla, el respaldo igual queda hecho.
+STATUS="$APP_DIR/apps/api/storage/app/backup-status.json"
+if [ -d "$(dirname "$STATUS")" ]; then
+  {
+    printf '{"generated_at":"%s","keep":%s,"items":[' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$KEEP"
+    first=1
+    while IFS= read -r d; do
+      name="$(basename "$d")"
+      stamp="${name%%_*}_$(echo "$name" | cut -d_ -f2)"
+      label="${name#*_*_}"
+      created="$(date -u -d "$(echo "$stamp" | sed -E 's/^([0-9]{4})([0-9]{2})([0-9]{2})_([0-9]{2})([0-9]{2})([0-9]{2})$/\1-\2-\3 \4:\5:\6/')" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "")"
+      size="$(du -sb "$d" | cut -f1)"
+      dbsize="$(stat -c %s "$d"/base_*.dump 2>/dev/null | head -n1)"
+      commit="$(head -c 40 "$d/commit.txt" 2>/dev/null || true)"
+      [ $first -eq 1 ] || printf ','
+      first=0
+      printf '{"name":"%s","label":"%s","created_at":"%s","size_bytes":%s,"database_bytes":%s,"commit":"%s"}' \
+        "$name" "$label" "$created" "${size:-0}" "${dbsize:-0}" "$commit"
+    done < <(find "$DEST_ROOT" -mindepth 1 -maxdepth 1 -type d -name '20[0-9][0-9][0-9][0-9][0-9][0-9]_*' | sort)
+    printf ']}\n'
+  } > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
+  chown --reference="$(dirname "$STATUS")" "$STATUS" 2>/dev/null || true
+  chmod 640 "$STATUS" 2>/dev/null || true
+fi
 
 echo "✓ Respaldo listo ($(du -sh "$DEST" | cut -f1))"
