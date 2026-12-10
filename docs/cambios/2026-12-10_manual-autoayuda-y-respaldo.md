@@ -186,3 +186,18 @@ Es un menú nuevo (`/superadmin/maintenance`). Sus rutas en la API son `GET /v1/
 - **El respaldo del servidor solo corre antes de cada despliegue** (`backup.sh` lo llama `deploy.sh`). No hay respaldo diario. Programarlo en el VPS no está autorizado: queda para cuando ella lo consulte con su equipo. Mientras tanto, la consola avisa cuando el último tiene más de un día.
 - La restauración de una empresa la hace soporte, a mano, desde el respaldo del servidor. No hay un botón: restaurar toca a todas las empresas a la vez.
 - El manual es texto fijo en la web. Si cambia una pantalla, hay que actualizar su tema en `lib/help/content/`.
+
+## 6. Despliegue (2026-12-10)
+
+- **Desplegado `53fc352` en producción**, con permiso de la usuaria. El log está en `/root/backups/deploy_20261210_manual_respaldo.log` y el respaldo previo en `/root/backups/erp/20261210_183241_antes_deploy_63e8006`.
+- **Antes del despliegue:**
+  - PHP 8.4 tiene `zip` en la línea de órdenes y en php-fpm (`20-zip.ini`).
+  - El programador de tareas (`/etc/cron.d/servicios-erp`) corre cada minuto.
+  - El sitio respondía: web 200 y API 401.
+- **Migración `2026_12_10_000100_tenant_backups`:** corrida en el lote 21.
+- **Después del despliegue:**
+  - `tenant-backups:maintain` aparece en `schedule:list`.
+  - `/help`, `/settings`, `/superadmin/maintenance` y `/superadmin/help` responden; sin sesión llevan al login.
+  - Las rutas nuevas de la API piden sesión (401).
+  - Los procesos pm2 de los otros proyectos, sin reinicios nuevos.
+- **Archivo de estado para la consola:** el despliegue respalda antes de bajar el código nuevo, así que ese respaldo lo hizo el `backup.sh` anterior, que no deja el archivo de estado. Por eso se corrió una vez el nuevo con `BACKUP_KEEP=20`, para no borrar ningún respaldo viejo: `/root/backups/erp/20261210_183547_estado_consola` (4,3 MB). En el archivo de estado se dejó `keep` en 14, el valor normal. Desde el próximo despliegue el archivo se actualiza solo.
