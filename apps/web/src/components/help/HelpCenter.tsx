@@ -177,7 +177,8 @@ export function HelpCenter({ manual: fullManual, access, brand }: { manual: Help
       </div>
 
       <div className="grid gap-[18px] lg:grid-cols-[minmax(250px,320px)_minmax(0,1fr)]">
-        <div className="min-w-0">
+        {/* Margen propio: si la lista es más alta que el tema, no queda pegada a las preguntas frecuentes. */}
+        <div className="min-w-0 lg:mb-[18px]">
           <p className="app-muted mb-2.5 text-[10.5px] font-semibold uppercase tracking-[.08em]">
             Módulos del sistema ({visible.length}) · {topicCount(visible)} pantallas
           </p>

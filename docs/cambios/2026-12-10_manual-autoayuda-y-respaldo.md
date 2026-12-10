@@ -258,3 +258,7 @@ Es un menú nuevo (`/superadmin/maintenance`). Sus rutas en la API son `GET /v1/
     - el PDF baja de 60 a 21 páginas;
     - `#roles-y-permisos` abre el primer tema propio.
   - Sesión cerrada al terminar.
+
+## 10. Corrección del 10/12 (noche): la lista de módulos chocaba con las preguntas frecuentes
+
+Con muchos módulos (administrador) y un tema corto, la lista de la izquierda quedaba pegada a «Preguntas frecuentes del sistema», porque solo la tarjeta del tema dejaba margen abajo. La columna de la lista lleva ahora su propio margen en pantallas anchas (`lg:mb-[18px]`): siempre quedan 18 px. Comprobado en el navegador acortando el tema: 0 px antes, 18 px después.
