@@ -223,3 +223,14 @@ Es un menú nuevo (`/superadmin/maintenance`). Sus rutas en la API son `GET /v1/
     - Symfony 7.4.26;
     - `spomky-labs/pki-framework` y `web-token/jwt-library`, que usan los avisos al celular.
   - Ahora `composer audit` no encuentra avisos, y pasan las 421 pruebas.
+
+## 8. Despliegue de la actualización de dependencias (2026-12-10)
+
+- **Desplegado `4f216d8`**, con permiso de la usuaria. Respaldo previo en `/root/backups/erp/20261210_192714_antes_deploy_0bb19c3` y log en `/root/backups/deploy_20261210_dependencias.log`.
+- **Comprobado en el servidor:**
+  - `artisan --version` muestra Laravel 12.77.0.
+  - `composer audit` no encuentra avisos.
+  - Web 200 y API 401.
+  - Las 14 tareas programadas siguen en la lista.
+  - Sin errores nuevos en el log.
+  - Los procesos pm2 de los otros proyectos, sin reinicios.
