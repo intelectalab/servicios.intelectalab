@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight, ChevronRight, FileDown, LifeBuoy, X } from "lucide-react";
 import { poppins } from "@/lib/fonts";
 import { announcedHelpTopic } from "@/lib/help/current";
-import { findTopic, topicForPath, topicState, type HelpAccess, type HelpManual } from "@/lib/help";
+import { findTopic, manualFor, topicForPath, topicState, type HelpAccess, type HelpManual } from "@/lib/help";
 import { downloadManual } from "./HelpCenter";
 import { GoToModule, HelpTopicBody, RoleChips, SectionIcon, StateChip } from "./HelpTopicBody";
 
@@ -14,8 +14,9 @@ import { GoToModule, HelpTopicBody, RoleChips, SectionIcon, StateChip } from "./
  * en "Explorar todos los módulos"), el enlace al manual completo y la descarga del PDF.
  */
 export function HelpDrawer({
-  manual, access, brand, pathname, helpHref, onClose,
+  manual: fullManual, access, brand, pathname, helpHref, onClose,
 }: { manual: HelpManual; access: HelpAccess; brand: "tenant" | "platform"; pathname: string; helpHref: string; onClose: () => void }) {
+  const manual = useMemo(() => manualFor(fullManual, access), [fullManual, access]);
   const here = useMemo(() => topicForPath(manual.sections, pathname, announcedHelpTopic()), [manual.sections, pathname]);
   const [tab, setTab] = useState<"here" | "all">(here ? "here" : "all");
   const [picked, setPicked] = useState<string | null>(null);

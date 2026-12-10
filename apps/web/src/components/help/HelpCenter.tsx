@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { BookOpen, ChevronRight, FileDown, Search, X } from "lucide-react";
 import {
-  HELP_ROLE_LABELS, ROLE_FILTER_ALL, ROLE_FILTER_MINE, filterSections, findTopic, topicCount, topicState,
+  HELP_ROLE_LABELS, ROLE_FILTER_ALL, ROLE_FILTER_MINE, filterSections, findTopic, manualFor, seesWholeManual, topicCount, topicState,
   type HelpAccess, type HelpManual, type HelpRole, type RoleFilter,
 } from "@/lib/help";
 import { downloadHelpPdf } from "@/lib/help/pdf";
@@ -27,7 +27,8 @@ export function pdfSections(manual: HelpManual, access: HelpAccess) {
     .filter((section) => section.topics.length > 0);
 }
 
-export async function downloadManual(manual: HelpManual, access: HelpAccess, brand: "tenant" | "platform") {
+export async function downloadManual(fullManual: HelpManual, access: HelpAccess, brand: "tenant" | "platform") {
+  const manual = manualFor(fullManual, access);
   const notes: Record<string, string> = {};
   for (const section of manual.sections) {
     for (const topic of section.topics) {
@@ -38,8 +39,10 @@ export async function downloadManual(manual: HelpManual, access: HelpAccess, bra
 }
 
 /** Manual y autoayuda: buscador, perfiles, destacadas, módulos con sus temas y preguntas frecuentes. */
-export function HelpCenter({ manual, access, brand }: { manual: HelpManual; access: HelpAccess; brand: "tenant" | "platform" }) {
+export function HelpCenter({ manual: fullManual, access, brand }: { manual: HelpManual; access: HelpAccess; brand: "tenant" | "platform" }) {
   const { toast, toasts } = useToasts();
+  const manual = useMemo(() => manualFor(fullManual, access), [fullManual, access]);
+  const whole = seesWholeManual(access);
   const [query, setQuery] = useState("");
   const [role, setRole] = useState<RoleFilter>(brand === "tenant" ? ROLE_FILTER_MINE : ROLE_FILTER_ALL);
   const [sectionId, setSectionId] = useState(manual.sections[0]?.id ?? "");
@@ -87,7 +90,8 @@ export function HelpCenter({ manual, access, brand }: { manual: HelpManual; acce
     }
   }
 
-  const chips: [RoleFilter, string][] = [
+  // Sin el manual entero no hay perfiles que elegir: solo se ve lo que la persona puede usar.
+  const chips: [RoleFilter, string][] = !whole ? [] : [
     ...(brand === "tenant" ? [[ROLE_FILTER_MINE, "Lo que puedo usar"] as [RoleFilter, string]] : []),
     [ROLE_FILTER_ALL, "Todos"],
     ...(brand === "tenant" ? ROLES.map((item) => [item, HELP_ROLE_LABELS[item]] as [RoleFilter, string]) : []),

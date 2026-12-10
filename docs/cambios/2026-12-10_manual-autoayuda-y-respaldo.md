@@ -234,3 +234,27 @@ Es un menú nuevo (`/superadmin/maintenance`). Sus rutas en la API son `GET /v1/
   - Las 14 tareas programadas siguen en la lista.
   - Sin errores nuevos en el log.
   - Los procesos pm2 de los otros proyectos, sin reinicios.
+
+## 9. El manual según el rol (pedido de la usuaria)
+
+- **Antes:** cualquier persona de la empresa podía cambiar el filtro de perfil y leer los temas de los otros roles, con el botón «Ir al módulo» bloqueado.
+- **Ahora:**
+  - **Quien no tiene `users.manage`** (técnico, ventas, finanzas…) recibe un manual recortado a las pantallas que puede abrir, según sus permisos y el plan:
+    - no tiene filtros de perfil;
+    - los resúmenes de cada módulo se rehacen con sus pantallas;
+    - las tarjetas destacadas y el panel contextual («Explorar todos los módulos») también se recortan;
+    - el PDF también; un tema ajeno pedido por la dirección (`/help#roles-y-permisos`) no se abre.
+  - **El administrador** (con `users.manage`) conserva el manual entero con los filtros por perfil, y sigue viendo lo que no está en su plan.
+  - **La consola** no cambia.
+- **Dónde:** `manualFor()` y `seesWholeManual()` en `lib/help/index.ts`, aplicados en `HelpCenter`, `HelpDrawer` y `downloadManual`. Mientras cargan los permisos, la lista está vacía, así que nadie ve el manual entero por adelantado.
+- **Probado:**
+  - Con los permisos reales de `tenant-a`:
+    - el Administrador ve 80 de 80 temas;
+    - Técnico, 24;
+    - Ventas, 20.
+  - En el navegador, como `tecnico@erp-saas.test`:
+    - 9 módulos y 24 pantallas, sin filtros de perfil;
+    - el panel contextual muestra solo las suyas;
+    - el PDF baja de 60 a 21 páginas;
+    - `#roles-y-permisos` abre el primer tema propio.
+  - Sesión cerrada al terminar.

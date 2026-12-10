@@ -160,6 +160,34 @@ export function topicState(topic: HelpTopic, access: HelpAccess): TopicState {
   return "open";
 }
 
+/**
+ * Quién ve el manual entero (con los filtros de cada perfil): la consola y quien administra los
+ * usuarios y roles de su empresa, para capacitar a su gente. Los demás ven solo lo que pueden usar.
+ */
+export const WHOLE_MANUAL_PERMISSION = "users.manage";
+
+export function seesWholeManual(access: HelpAccess): boolean {
+  return access.permissions === null || access.permissions.includes(WHOLE_MANUAL_PERMISSION);
+}
+
+function listTitles(topics: HelpTopic[]): string {
+  const names = topics.map((topic) => topic.title);
+  return `${names.length > 1 ? `${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}` : names[0]}.`;
+}
+
+/** El manual que le toca a la persona: entero, o solo los temas de las pantallas que puede abrir. */
+export function manualFor(manual: HelpManual, access: HelpAccess): HelpManual {
+  if (seesWholeManual(access)) return manual;
+  const sections = manual.sections
+    .map((section) => {
+      const topics = section.topics.filter((topic) => topicState(topic, access) === "open");
+      // El resumen original nombra todas las pantallas del módulo: se rehace con las que quedan.
+      return topics.length === section.topics.length ? section : { ...section, topics, summary: listTitles(topics) };
+    })
+    .filter((section) => section.topics.length > 0);
+  return { ...manual, sections, featured: manual.featured.filter((item) => findTopic(sections, item.topicId)) };
+}
+
 export const ROLE_FILTER_ALL = "ALL";
 export const ROLE_FILTER_MINE = "MINE";
 export type RoleFilter = typeof ROLE_FILTER_ALL | typeof ROLE_FILTER_MINE | HelpRole;
