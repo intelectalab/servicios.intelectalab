@@ -30,6 +30,7 @@ import { Card, LinkBtn, LoadError, Screen } from "@/components/ui/proto";
 import { shortDate } from "@/lib/commercial";
 import { RENEWAL_WARNING_DAYS, daysUntil, expiryText } from "@/lib/subscription";
 import { onTenantName } from "@/lib/tenant-name";
+import { FieldModeContext, fieldFullScreenHint, forgetFieldFullScreen, isTechnician, launchedFromInstalledApp, rememberFieldFullScreen } from "@/lib/field-mode";
 
 // Menú con los grupos y el orden del prototipo.
 //  - Ítems con "href": pantallas ya construidas. "module" es el código del catálogo
@@ -144,9 +145,6 @@ const SIDEBAR_STATE_KEY = "erp-sidebar-open";
 // Pantalla a la que se llega al iniciar sesión (la misma de proxy.ts): el panel, que no pide permiso.
 const HOME = { href: "/dashboard", permission: "" };
 
-/** Quien ejecuta órdenes de trabajo sin planificarlas ni asignarlas: al entrar va a la App del técnico. */
-const isTechnician = (permissions: string[], modules: string[]) =>
-  modules.includes("ORDENES_TRABAJO") && permissions.includes("work_orders.manage") && !permissions.includes("work_orders.approve");
 
 type AccessSubscription = {
   id: string;
@@ -202,6 +200,12 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
   const [subscription, setSubscription] = useState<AccessSubscription | null>(null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [planLimits, setPlanLimits] = useState<PlanLimitWarning[]>([]);
+  // App de campo a pantalla completa: lo último que se supo en este teléfono (undefined = aún sin leer).
+  const [fieldHint, setFieldHint] = useState<boolean | null | undefined>(undefined);
+  useEffect(() => {
+    const frameId = window.requestAnimationFrame(() => setFieldHint(fieldFullScreenHint()));
+    return () => window.cancelAnimationFrame(frameId);
+  }, []);
   const [limitsDismissed, setLimitsDismissed] = useState(false);
   // Modo supervisor (la consola viendo la empresa en solo lectura).
   const [supervision, setSupervision] = useState<SupervisionInfo | null>(null);
@@ -252,7 +256,12 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
           setAccessLoaded(true);
           // Al entrar al sistema, quien solo ejecuta órdenes de trabajo va a su app; si después
           // abre el panel desde el menú, se queda en él (el armazón ya está montado).
-          if (window.location.pathname === HOME.href && isTechnician(access.permissions, access.modules)) router.replace("/campo");
+          const technician = isTechnician(access.permissions, access.modules);
+          rememberFieldFullScreen(technician);
+          if (window.location.pathname === HOME.href && technician) router.replace("/campo");
+          // La app instalada empieza en /campo: quien supervisa (aprueba órdenes) entra a su panel, y
+          // «App del técnico» con «Ver como» sigue en Operaciones.
+          else if (!technician && window.location.pathname.startsWith("/campo") && launchedFromInstalledApp()) router.replace(HOME.href);
         }
       } catch (err) {
         console.error("Error al cargar datos de sesión", err);
@@ -319,6 +328,7 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
       // Si falla la llamada, igual limpiamos la sesión localmente.
     } finally {
       clearSession();
+      forgetFieldFullScreen();
       router.push(logoutPath(loginSlug));
     }
   }
@@ -387,6 +397,31 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
   const showGrace = subscriptionState === "grace" && !bannerDismissed && permissions.includes("tenant.manage");
   const reachedLimits = planLimits.filter((row) => row.level === "reached");
   const nearLimits = planLimits.filter((row) => row.level === "near");
+
+  // Al técnico, «App del técnico» se abre como app del teléfono: sin menú ni barra del ERP (su app
+  // tiene barra propia, tema, «Ir al sistema» y Salir). Mientras llega la sesión se usa lo último que
+  // se supo en este teléfono, para no mostrar el ERP un instante ni montar la app dos veces.
+  const onFieldApp = pathname === "/campo" || Boolean(pathname?.startsWith("/campo/"));
+  const fieldView = !onFieldApp ? "shell"
+    : accessLoaded ? (isTechnician(permissions, modules) ? "full" : "shell")
+    : fieldOffline || permissionsLoading ? (fieldHint === undefined ? "wait" : fieldHint ? "full" : "shell")
+    : "shell";
+
+  if (fieldView === "wait") return <div className="app-page min-h-dvh" aria-busy="true" />;
+  if (fieldView === "full") {
+    return (
+      <FieldModeContext.Provider value={{ fullScreen: true, userName: currentUser?.name, tenantName, tenantLogo: brand?.logo, onLogout: handleLogout, loggingOut }}>
+        <AccessProvider value={{ permissions, scopes, loading: permissionsLoading, modules, modulesOff }}>
+          {subscriptionState === "read_only" && (
+            <div className="border-b border-[color:var(--p-danger-line)] bg-[var(--p-danger-soft)] px-4 py-2 text-xs text-[color:var(--p-danger-strong-text)]" data-banner="read-only">
+              La suscripción de tu empresa venció: puedes ver tus visitas, pero no registrar cambios. Pide al administrador que la renueve.
+            </div>
+          )}
+          {children}
+        </AccessProvider>
+      </FieldModeContext.Provider>
+    );
+  }
 
   return (
     <div className="app-page flex h-screen min-h-0 overflow-hidden">

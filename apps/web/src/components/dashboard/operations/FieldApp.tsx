@@ -14,6 +14,8 @@ import {
 import { Badge, Btn, Card, Chip, Field, Filters, FormGrid, INPUT, LoadError, Modal, PageHead, Screen, useToasts } from "@/components/ui/proto";
 import { PickSelect } from "@/components/ui/pick-select";
 import { FieldMap } from "@/components/dashboard/operations/FieldMap";
+import { FieldAppFrame } from "@/components/dashboard/operations/FieldAppFrame";
+import { useFieldMode } from "@/lib/field-mode";
 import { ReasonModal } from "@/components/dashboard/crm/CrmModals";
 import { TimeEntryFormModal } from "@/components/dashboard/operations/ProjectModals";
 import { EvidencePreviewModal, type EvidencePhotoItem } from "@/components/dashboard/operations/WorkOrderModals";
@@ -71,6 +73,8 @@ function RouteMap({ orders, statusOf }: { orders: FieldOrder[]; statusOf: (order
 
 export default function FieldApp() {
   const { toast, toasts } = useToasts();
+  // Al técnico se le abre como app del teléfono (sin el ERP alrededor); quien supervisa ve «Ver como».
+  const { fullScreen } = useFieldMode();
   const [technicianId, setTechnicianId] = useState("");
   const [route, setRoute] = useState<FieldRoute | null>(null);
   const [error, setError] = useState("");
@@ -228,6 +232,15 @@ export default function FieldApp() {
     if (!timeOptions) apiFetch<TimeEntryOptions>("/v1/time-entries/options").then(setTimeOptions).catch(() => setTimeOptions({ projects: [], work_orders: [] }));
   }
 
+  if (error && !route && fullScreen) {
+    return (
+      <FieldAppFrame now={now} offline={offline} busy={busy} pending={null} queued={queue.length} onToggleNetwork={toggleNetwork}>
+        <div className="p-3"><Card><LoadError text={error} onRetry={() => load(technicianId)} /></Card></div>
+        {toasts}
+      </FieldAppFrame>
+    );
+  }
+
   if (error && !route) {
     return (
       <Screen>
@@ -244,6 +257,125 @@ export default function FieldApp() {
   const orders = (route?.orders ?? []).filter((order) => statusOf(order) !== "COMPLETED");
   const technicians = route?.technicians ?? [];
   const viewingOther = Boolean(route && route.technician.id !== route.viewer_id);
+
+  const appBody = (
+    <>
+      {queue.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-[color:var(--p-notice-line)] bg-[var(--p-notice-bg)] px-3.5 py-2.5 text-[13px] text-[color:var(--p-notice-text)]">
+          <RefreshCw size={17} aria-hidden="true" />
+          <span><strong className="font-semibold">{queue.length}</strong> cambio(s) guardados en el teléfono</span>
+          {offline ? (
+            <small className="w-full text-xs">Se enviarán al recuperar la señal</small>
+          ) : (
+            <span className="ml-auto"><Btn size="sm" onClick={sync} disabled={busy}>Sincronizar</Btn></span>
+          )}
+        </div>
+      )}
+
+      <FieldMap
+        offline={offline}
+        points={orders.flatMap((order, index) => (order.latitude !== null && order.longitude !== null
+          ? [{ id: order.id, number: index + 1, latitude: order.latitude, longitude: order.longitude, title: order.title, active: statusOf(order) === "IN_PROGRESS" }]
+          : []))}
+        fallback={<RouteMap orders={orders} statusOf={statusOf} />}
+      />
+
+      <div className="grid gap-2.5 px-3 pb-4 pt-2.5">
+        {!route ? (
+          <div className="h-28 animate-pulse rounded-[14px] bg-[var(--app-surface)]" aria-busy="true" />
+        ) : orders.length ? (
+          orders.map((order, index) => (
+            <VisitCard
+              key={order.id}
+              order={order}
+              number={index + 1}
+              pending={pendingFor(order)}
+              offline={offline}
+              busy={busy}
+              toast={toast}
+              mobileWarehouse={route.mobile_warehouse ?? null}
+              stockItems={route.stock_items ?? []}
+              onAct={(kind, extra) => perform(order, kind, extra)}
+              onDropOp={async (opId) => {
+                await dropOp(opId);
+                await refreshQueue(viewerId);
+              }}
+              onBlock={() => setBlocking(order)}
+              onHours={() => openLogging(order)}
+            />
+          ))
+        ) : (
+          <p className="app-muted px-4 py-5 text-center">Sin visitas pendientes. ¡Buen trabajo!</p>
+        )}
+      </div>
+    </>
+  );
+  const syncList = log.length ? (
+    <ul className="grid gap-2">
+      {log.slice(0, 8).map((entry, index) => (
+        <li key={`${entry.at}-${index}`} className="text-[13px]">
+          <Chip tone={entry.ok ? "success" : "danger"}>{entry.ok ? "OK" : "Rechazado"}</Chip> <span>{entry.label}</span>
+          <small className="app-muted block text-xs">{entry.message} · {dateTime(entry.at)}</small>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p className="app-muted text-[12.5px]">Aún no hay sincronizaciones.</p>
+  );
+  const howItWorks = (
+    <ol className="list-decimal space-y-1 pl-5 text-[12.5px]">
+      <li>Si el teléfono pierde la señal, la app pasa sola a «Sin conexión». También puedes activarlo con «Trabajar sin conexión».</li>
+      <li>Inicia una visita, marca ítems del checklist o adjunta fotos: se guardan en el teléfono.</li>
+      <li>Vuelve a conectar y pulsa Sincronizar: cada cambio se envía en orden.</li>
+      <li>Si algo cambió mientras tanto (por ejemplo, la orden fue cancelada), ese cambio se rechaza y se informa, sin perder los demás.</li>
+    </ol>
+  );
+  const modals = (
+    <>
+      {blocking && (
+        <ReasonModal
+          title="Marcar como bloqueada"
+          text="Indica qué impide continuar (por ejemplo, el cliente no habilitó el acceso)."
+          label="Motivo del bloqueo"
+          confirmLabel="Bloquear"
+          busy={busy}
+          onClose={() => setBlocking(null)}
+          onConfirm={async (reason) => {
+            if (await perform(blocking, "block", { reason })) setBlocking(null);
+          }}
+        />
+      )}
+      {logging && (
+        <TimeEntryFormModal
+          options={timeOptions}
+          workOrderId={logging.id}
+          toast={toast}
+          onClose={() => setLogging(null)}
+          onSaved={() => setLogging(null)}
+        />
+      )}
+      {toasts}
+    </>
+  );
+
+  if (fullScreen) {
+    return (
+      <FieldAppFrame name={route?.technician.name ?? undefined} now={now} offline={offline} busy={busy} pending={route ? orders.length : null} queued={queue.length} onToggleNetwork={toggleNetwork}>
+        {appBody}
+        {log.length > 0 && (
+          <section className="px-3 pb-3" aria-label="Últimas sincronizaciones">
+            <h2 className="app-muted px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-[.06em]">Últimas sincronizaciones</h2>
+            <div className="app-surface rounded-[14px] p-3 shadow-[0_1px_3px_rgba(8,25,55,.08)]">{syncList}</div>
+          </section>
+        )}
+        <details className="app-muted mx-3 mb-5 rounded-[14px] px-1 text-[12.5px]">
+          <summary className="cursor-pointer py-2 font-medium">Cómo funciona el modo sin conexión</summary>
+          {howItWorks}
+        </details>
+        {modals}
+      </FieldAppFrame>
+    );
+  }
 
   return (
     <Screen>
@@ -289,54 +421,7 @@ export default function FieldApp() {
             </button>
           </div>
 
-          {queue.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-[color:var(--p-notice-line)] bg-[var(--p-notice-bg)] px-3.5 py-2.5 text-[13px] text-[color:var(--p-notice-text)]">
-              <RefreshCw size={17} aria-hidden="true" />
-              <span><strong className="font-semibold">{queue.length}</strong> cambio(s) guardados en el teléfono</span>
-              {offline ? (
-                <small className="w-full text-xs">Se enviarán al recuperar la señal</small>
-              ) : (
-                <span className="ml-auto"><Btn size="sm" onClick={sync} disabled={busy}>Sincronizar</Btn></span>
-              )}
-            </div>
-          )}
-
-          <FieldMap
-            offline={offline}
-            points={orders.flatMap((order, index) => (order.latitude !== null && order.longitude !== null
-              ? [{ id: order.id, number: index + 1, latitude: order.latitude, longitude: order.longitude, title: order.title, active: statusOf(order) === "IN_PROGRESS" }]
-              : []))}
-            fallback={<RouteMap orders={orders} statusOf={statusOf} />}
-          />
-
-          <div className="grid gap-2.5 px-3 pb-4 pt-2.5">
-            {!route ? (
-              <div className="h-28 animate-pulse rounded-[14px] bg-[var(--app-surface)]" aria-busy="true" />
-            ) : orders.length ? (
-              orders.map((order, index) => (
-                <VisitCard
-                  key={order.id}
-                  order={order}
-                  number={index + 1}
-                  pending={pendingFor(order)}
-                  offline={offline}
-                  busy={busy}
-                  toast={toast}
-                  mobileWarehouse={route.mobile_warehouse ?? null}
-                  stockItems={route.stock_items ?? []}
-                  onAct={(kind, extra) => perform(order, kind, extra)}
-                  onDropOp={async (opId) => {
-                    await dropOp(opId);
-                    await refreshQueue(viewerId);
-                  }}
-                  onBlock={() => setBlocking(order)}
-                  onHours={() => openLogging(order)}
-                />
-              ))
-            ) : (
-              <p className="app-muted px-4 py-5 text-center">Sin visitas pendientes. ¡Buen trabajo!</p>
-            )}
-          </div>
+          {appBody}
         </div>
 
         <div className="grid min-w-0 gap-0">
@@ -344,26 +429,10 @@ export default function FieldApp() {
             <p className="app-muted mb-3 text-[12.5px]">Estás viendo la app de {route?.technician.name}.</p>
           )}
           <Card title="Cómo funciona el modo sin conexión">
-            <ol className="list-decimal space-y-1 pl-5 text-[12.5px]">
-              <li>Si el teléfono pierde la señal, la app pasa sola a «Sin conexión». También puedes activarlo con «Trabajar sin conexión».</li>
-              <li>Inicia una visita, marca ítems del checklist o adjunta fotos: se guardan en el teléfono.</li>
-              <li>Vuelve a conectar y pulsa Sincronizar: cada cambio se envía en orden.</li>
-              <li>Si algo cambió mientras tanto (por ejemplo, la orden fue cancelada), ese cambio se rechaza y se informa, sin perder los demás.</li>
-            </ol>
+            {howItWorks}
           </Card>
           <Card title="Últimas sincronizaciones">
-            {log.length ? (
-              <ul className="grid gap-2">
-                {log.slice(0, 8).map((entry, index) => (
-                  <li key={`${entry.at}-${index}`} className="text-[13px]">
-                    <Chip tone={entry.ok ? "success" : "danger"}>{entry.ok ? "OK" : "Rechazado"}</Chip> <span>{entry.label}</span>
-                    <small className="app-muted block text-xs">{entry.message} · {dateTime(entry.at)}</small>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="app-muted text-[12.5px]">Aún no hay sincronizaciones.</p>
-            )}
+            {syncList}
           </Card>
           <Card title="Ruta sugerida">
             {orders.length ? (
@@ -384,29 +453,7 @@ export default function FieldApp() {
         </div>
       </div>
 
-      {blocking && (
-        <ReasonModal
-          title="Marcar como bloqueada"
-          text="Indica qué impide continuar (por ejemplo, el cliente no habilitó el acceso)."
-          label="Motivo del bloqueo"
-          confirmLabel="Bloquear"
-          busy={busy}
-          onClose={() => setBlocking(null)}
-          onConfirm={async (reason) => {
-            if (await perform(blocking, "block", { reason })) setBlocking(null);
-          }}
-        />
-      )}
-      {logging && (
-        <TimeEntryFormModal
-          options={timeOptions}
-          workOrderId={logging.id}
-          toast={toast}
-          onClose={() => setLogging(null)}
-          onSaved={() => setLogging(null)}
-        />
-      )}
-      {toasts}
+      {modals}
     </Screen>
   );
 }
