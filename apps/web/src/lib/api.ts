@@ -1,4 +1,5 @@
 import { APP_HEADERS, clearSession, getSessionKey } from "./auth";
+import { logoutPath } from "./login-company";
 
 export class ApiError extends Error {
   status: number;
@@ -170,8 +171,7 @@ async function send<T>(path: string, options: RequestInit, method: string): Prom
     if (res.status === 401 && typeof window !== "undefined") {
       clearSession();
       // Recarga completa a propósito: sin sesión no debe quedar nada de la anterior en memoria.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = "/login";
+      window.location.href = logoutPath();
     }
     // La empresa dejó de estar activa (suspendida, en mantenimiento, cerrada…):
     // se saca al usuario de la consola hacia la pantalla de bloqueo.

@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { Eye, EyeOff, Loader2, Users, Check } from "lucide-react";
 import AuthShell, { item, authLabel, authInput, authInputIcon, authButton, authGhostButton, BRAND } from "./AuthShell";
 import { startSession } from "@/lib/auth";
-import { useLoginBrand, withCompany, type LoginBrand } from "@/lib/login-brand";
+import { rememberLoginCompany, useLoginBrand, withCompany, type LoginBrand } from "@/lib/login-brand";
 
 type LoginResponse = {
   token?: string;
@@ -65,6 +65,8 @@ export default function LoginForm({
     if (!data.token) throw new Error("No se pudo iniciar sesión.");
 
     startSession(data.user?.is_super_admin ? "platform" : data.user?.portal ? "portal" : "tenant", remember);
+    // Entró por el enlace de su empresa: al salir vuelve ahí (la consola de la plataforma, no).
+    rememberLoginCompany(data.user?.is_super_admin ? null : company);
     // Cada cuenta a su consola: plataforma, portal de clientes o el sistema de la empresa.
     if (data.user?.is_super_admin) {
       router.push("/superadmin/dashboard");

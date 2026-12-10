@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { PROFILE_NAME_EVENT, clearSession } from "@/lib/auth";
+import { logoutPath } from "@/lib/login-company";
 import { AccessProvider, type Scope } from "@/lib/access-context";
 import { brandVars, loadBranding, subscribeToBranding, type Branding } from "@/lib/branding";
 import Header, { type UserProfile } from "@/components/layout/Header";
@@ -292,13 +293,15 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
 
   async function handleLogout() {
     setLoggingOut(true);
+    // Si entró por el enlace de su empresa, vuelve a él (el vigente lo dice la API al cerrar la sesión).
+    let loginSlug: string | null | undefined;
     try {
-      await apiFetch("/v1/logout", { method: "POST" });
+      loginSlug = (await apiFetch<{ login_slug?: string | null }>("/v1/logout", { method: "POST" }))?.login_slug ?? null;
     } catch {
       // Si falla la llamada, igual limpiamos la sesión localmente.
     } finally {
       clearSession();
-      router.push("/login");
+      router.push(logoutPath(loginSlug));
     }
   }
 

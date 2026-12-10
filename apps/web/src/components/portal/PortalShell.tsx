@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
+import { logoutPath } from "@/lib/login-company";
 import { poppins } from "@/lib/fonts";
 import { brandVars, loadBranding, readableOnWhite, type Branding } from "@/lib/branding";
 import { PORTAL_NAV, type PortalMe, type PortalSection } from "@/lib/portal";
@@ -192,16 +193,18 @@ export default function PortalShell({ children }: { children: ReactNode }) {
 
   async function logout() {
     setLeaving(true);
+    let loginSlug: string | null | undefined;
     try {
       // Este celular deja de recibir avisos de esta cuenta y se borra lo guardado para usar sin señal.
       await disablePush().catch(() => undefined);
       clearPortalOffline();
-      await apiFetch("/v1/logout", { method: "POST" });
+      loginSlug = (await apiFetch<{ login_slug?: string | null }>("/v1/logout", { method: "POST" }))?.login_slug ?? null;
     } catch {
       // Aunque falle, la sesión se cierra en este navegador.
     } finally {
       clearSession();
-      router.replace("/login");
+      // Si entró por el enlace de su empresa, vuelve a él.
+      router.replace(logoutPath(loginSlug));
     }
   }
 

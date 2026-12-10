@@ -131,7 +131,8 @@ export default function AuthShell({
         {pending ? <span /> : brand ? (
           <div>
             <h1 className="max-w-[18ch] text-[24px] font-bold leading-[1.12] tracking-[-0.02em] lg:text-[clamp(28px,3.2vw,40px)]">{brand.name}</h1>
-            <p className="mt-3.5 hidden max-w-[46ch] whitespace-pre-line text-[14.5px] leading-relaxed text-white/90 lg:block">
+            {/* La bienvenida de la empresa se ve también en el teléfono (el texto general del SaaS, no). */}
+            <p className="mt-2 line-clamp-3 max-w-[46ch] whitespace-pre-line text-[13px] leading-relaxed text-white/90 lg:mt-3.5 lg:line-clamp-none lg:text-[14.5px]">
               {brand.welcome || "Ingresa con tu usuario para continuar."}
             </p>
           </div>

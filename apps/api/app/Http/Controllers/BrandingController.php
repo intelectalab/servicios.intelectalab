@@ -140,7 +140,7 @@ class BrandingController extends Controller
         $slug = LoginSlug::validate($data['login_slug'], $tenantId);
         $welcome = $this->text($data['login_welcome'] ?? null);
 
-        DB::transaction(function () use ($request, $tenantId, $slug, $welcome) {
+        $previous = DB::transaction(function () use ($request, $tenantId, $slug, $welcome) {
             $before = ['login_slug' => LoginSlug::of($tenantId), 'login_welcome' => DB::table('company_branding')->where('tenant_id', $tenantId)->value('login_welcome')];
             DB::table('tenants')->where('id', $tenantId)->update(['login_slug' => $slug, 'updated_at' => now()]);
             if (DB::table('company_branding')->where('tenant_id', $tenantId)->exists()) {
@@ -152,8 +152,11 @@ class BrandingController extends Controller
                 tenantId: $tenantId, userId: $request->user()->id, action: 'branding.login_page', entityType: 'CompanyBranding', entityId: $tenantId,
                 beforeData: $before, afterData: ['login_slug' => $slug, 'login_welcome' => $welcome],
             );
-            LoginSlug::forget($before['login_slug'], $slug);
+
+            return $before['login_slug'];
         });
+        // Después de confirmar: si se olvidara antes, una visita en ese instante volvería a guardar la marca anterior.
+        LoginSlug::forget($previous, $slug);
 
         return response()->json(Branding::of($tenantId));
     }

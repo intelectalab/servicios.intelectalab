@@ -93,6 +93,63 @@ class TenantLoginPageTest extends TestCase
         $this->getJson("/api/v1/public/login-brand/{$new}")->assertOk()->assertJsonPath('primary_color', '#15803D');
     }
 
+    public function test_a_saved_welcome_is_shown_at_once_on_the_public_brand(): void
+    {
+        Cache::flush();
+        $this->makeTenant(['SERVICIOS']);
+        $slug = $this->slug('bienvenida');
+        DB::table('tenants')->where('id', $this->tenantId)->update(['login_slug' => $slug]);
+        $this->as($this->makeUser('Administración', ['tenant.manage']));
+
+        // La consulta pública ya quedó guardada en caché sin bienvenida (empresa sin marca todavía).
+        $this->getJson("/api/v1/public/login-brand/{$slug}")->assertOk()->assertJsonPath('welcome', null);
+
+        // Guardar con el mismo enlace y la bienvenida nueva: la consulta pública la entrega enseguida.
+        $this->putJson('/api/v1/branding/login-page', ['login_slug' => $slug, 'login_welcome' => 'Hola'])
+            ->assertOk()->assertJsonPath('login_welcome', 'Hola');
+        $this->getJson("/api/v1/public/login-brand/{$slug}")->assertOk()->assertJsonPath('welcome', 'Hola');
+
+        // Y al cambiarla otra vez, la nueva; vaciarla la quita.
+        $this->putJson('/api/v1/branding/login-page', ['login_slug' => $slug, 'login_welcome' => 'Bienvenidos al equipo'])->assertOk();
+        $this->getJson("/api/v1/public/login-brand/{$slug}")->assertOk()->assertJsonPath('welcome', 'Bienvenidos al equipo');
+        $this->putJson('/api/v1/branding/login-page', ['login_slug' => $slug, 'login_welcome' => '   '])->assertOk()->assertJsonPath('login_welcome', null);
+        $this->getJson("/api/v1/public/login-brand/{$slug}")->assertOk()->assertJsonPath('welcome', null);
+    }
+
+    public function test_logout_returns_the_current_link_of_the_session_company(): void
+    {
+        $this->makeTenant(['SERVICIOS']);
+        $slug = $this->slug('salir');
+        DB::table('tenants')->where('id', $this->tenantId)->update(['login_slug' => $slug]);
+        $user = $this->makeUser('Ventas', ['core.view']);
+
+        // El enlace sale de la configuración de su empresa; lo que mande el navegador no cuenta.
+        $token = $user->createToken('api-token')->plainTextToken;
+        $this->withToken($token)->postJson('/api/v1/logout', ['login_slug' => 'otra-empresa'])
+            ->assertOk()->assertJsonPath('login_slug', $slug);
+        $this->assertSame(0, $user->tokens()->count());
+
+        // Empresa sin enlace propio: null (al ingreso general).
+        $this->app['auth']->forgetGuards();
+        DB::table('tenants')->where('id', $this->tenantId)->update(['login_slug' => null]);
+        $token = $user->createToken('api-token')->plainTextToken;
+        $this->withToken($token)->postJson('/api/v1/logout')->assertOk()->assertJsonPath('login_slug', null);
+
+        // Empresa no activa: su enlace mostraría el ingreso general, así que tampoco.
+        $this->app['auth']->forgetGuards();
+        DB::table('tenants')->where('id', $this->tenantId)->update(['login_slug' => $slug]);
+        $this->asPlatformFixture(fn () => DB::table('tenants')->where('id', $this->tenantId)->update(['status' => 'SUSPENDED']));
+        $token = $user->createToken('api-token')->plainTextToken;
+        $this->withToken($token)->postJson('/api/v1/logout')->assertOk()->assertJsonPath('login_slug', null);
+    }
+
+    public function test_logout_of_the_platform_account_has_no_company_link(): void
+    {
+        $admin = $this->superAdmin();
+        $token = $admin->createToken('api-token')->plainTextToken;
+        $this->withToken($token)->postJson('/api/v1/logout')->assertOk()->assertJsonPath('login_slug', null);
+    }
+
     public function test_the_platform_changes_the_link_from_the_console(): void
     {
         Cache::flush();

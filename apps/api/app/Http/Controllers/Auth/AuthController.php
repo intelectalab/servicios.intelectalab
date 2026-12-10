@@ -659,10 +659,31 @@ class AuthController extends Controller
     {
         // Esta ruta no pasa por tenant.context: cerrar sesión tiene que funcionar
         // aunque la empresa esté suspendida o cerrada.
-        $this->audit($request->user(), 'auth.logout');
+        $user = $request->user();
+        $this->audit($user, 'auth.logout');
+        $loginSlug = $this->loginSlugFor($user);
 
-        $request->user()->currentAccessToken()->delete();
+        $user->currentAccessToken()->delete();
 
-        return response()->json(['message' => 'Sesión cerrada correctamente.'])->withCookie(SessionCookie::forget());
+        return response()->json(['message' => 'Sesión cerrada correctamente.', 'login_slug' => $loginSlug])->withCookie(SessionCookie::forget());
+    }
+
+    /**
+     * Enlace de ingreso propio (/e/{nombre-corto}) de la empresa de la sesión, para volver ahí al
+     * salir. Sale de la configuración de esa empresa (nunca de lo que mande el navegador); null si
+     * es la cuenta de la plataforma, si la empresa no tiene enlace o si no está activa (su enlace
+     * mostraría el ingreso general).
+     */
+    private function loginSlugFor(User $user): ?string
+    {
+        if ($user->is_super_admin) {
+            return null;
+        }
+        $tenantId = DB::selectOne('SELECT resolve_active_tenant_for_user(?) AS tenant_id', [$user->id])?->tenant_id
+            ?? DB::selectOne('SELECT resolve_portal_tenant_for_user(?) AS tenant_id', [$user->id])?->tenant_id;
+
+        return $tenantId
+            ? DB::table('tenants')->where('id', $tenantId)->where('status', 'ACTIVE')->value('login_slug')
+            : null;
     }
 }
