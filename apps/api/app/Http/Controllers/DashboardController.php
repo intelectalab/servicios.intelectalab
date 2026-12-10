@@ -62,10 +62,7 @@ class DashboardController extends Controller
 
     public function show(Request $request)
     {
-        $this->tenantId = (string) $request->attributes->get('tenant_id');
-        $this->userId = (string) $request->user()->id;
-        $this->codes = $request->user()->permissionCodes();
-        $this->rate = (float) (ExchangeRate::current('USD')?->sell ?? 0);
+        $this->init($request);
 
         return response()->json([
             'hero' => $this->hero($request),
@@ -76,6 +73,30 @@ class DashboardController extends Controller
             'health' => $this->health(),
             'recent' => $this->recent(),
         ]);
+    }
+
+    /** Lo que requiere atención de la persona, como en el panel (lo reutiliza el asistente). */
+    public function attentionFor(Request $request): array
+    {
+        $this->init($request);
+
+        return array_values(array_filter($this->attention(), fn ($item) => $item && $item['count'] > 0));
+    }
+
+    /** Facturado por mes en soles, notas de crédito restadas (lo reutiliza el asistente). */
+    public function billedMonths(Request $request, int $months): array
+    {
+        $this->init($request);
+
+        return $this->billedByMonth($months);
+    }
+
+    private function init(Request $request): void
+    {
+        $this->tenantId = (string) $request->attributes->get('tenant_id');
+        $this->userId = (string) $request->user()->id;
+        $this->codes = $request->user()->permissionCodes();
+        $this->rate = (float) (ExchangeRate::current('USD')?->sell ?? 0);
     }
 
     // ------------------------------------------------------------------ Bloques

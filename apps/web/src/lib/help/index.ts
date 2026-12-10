@@ -65,6 +65,43 @@ const HELP_TOPIC: HelpTopic = {
   keywords: ["ayuda", "manual", "guía", "tutorial", "cómo se usa"],
 };
 
+const ASSISTANT_TOPIC: HelpTopic = {
+  id: "asistente",
+  title: "Asistente (Alt+K)",
+  permission: "",
+  roles: ["ADMIN", "MANAGER", "SALES", "OPERATIONS", "TECHNICIAN", "FINANCE", "SUPPORT"],
+  what: "Le preguntas con tus palabras por tus pendientes, por un documento por su código o cómo hacer algo, y te responde con los datos que tu cuenta puede ver.",
+  actions: [
+    { label: "Botón redondo (abajo a la derecha) o Alt+K", text: "Abre y cierra el asistente en cualquier pantalla; Esc también lo cierra." },
+    { label: "Preguntas de ejemplo", text: "Las que salen al abrirlo dependen de lo que tu rol puede usar." },
+    { label: "Respuestas", text: "Cada fila lleva a su registro y «Ver en el módulo» abre la lista completa. Si preguntas algo que tu rol no ve, responde con un candado y sin cifras." },
+    { label: "¿Cómo hago...?", text: "Busca en este manual (solo los temas de tu rol) y te muestra los pasos, «Ir a este módulo» y «Ver en el manual»." },
+    { label: "¿Te sirvió?", text: "Marca si la respuesta te ayudó; sirve para mejorarlo." },
+    { label: "Enseñar palabras (birrete)", text: "Solo quien administra la empresa: le enseña palabras propias («guía» = «orden de trabajo») y ve lo que no entendió, sin números ni códigos." },
+  ],
+  steps: [
+    "Pulsa el botón redondo de abajo a la derecha o Alt+K.",
+    "Escribe tu pregunta, por ejemplo «¿Qué vence esta semana?», «¿Cómo va la OT-2026-0004?» o «¿Cuánto me debe Minera Prueba?», o elige una de ejemplo.",
+    "Pulsa una fila de la respuesta para abrir el registro.",
+    "Si no te entiende, prueba con otras palabras; quien administra puede enseñarle las de tu empresa.",
+  ],
+  faqs: [
+    { q: "¿Usa inteligencia artificial?", a: "No. Reconoce palabras clave y códigos, y responde con las mismas consultas que las pantallas del sistema, con tus permisos y tu alcance. Tus datos no salen del sistema." },
+    { q: "¿Se guardan mis preguntas?", a: "La conversación queda solo en tu navegador mientras la pestaña esté abierta. El sistema registra qué consulta se respondió y, si no entendió la pregunta, su texto sin números, por 90 días, para mejorarlo." },
+  ],
+  keywords: ["asistente", "chat", "preguntar", "alt k", "bot", "sinónimos", "enseñar palabras"],
+};
+
+const CONSOLE_ASSISTANT_TOPIC: HelpTopic = {
+  ...ASSISTANT_TOPIC,
+  id: "consola-asistente",
+  roles: ["ADMIN"],
+  what: "Le preguntas por la plataforma: pendientes, pruebas y suscripciones por vencer, ingresos, empresas nuevas, salud, demos, reclamos, copias de las empresas o los datos de una empresa.",
+  actions: ASSISTANT_TOPIC.actions.filter((action) => !action.label.startsWith("Enseñar")),
+  steps: ["Pulsa el botón redondo de abajo a la derecha o Alt+K.", "Escribe tu pregunta, por ejemplo «¿Qué hay pendiente?» o «¿Hay reclamos por responder?».", "Pulsa una fila para abrir la pantalla."],
+  faqs: [{ q: "¿Ve los datos de las empresas?", a: "No. Usa el usuario de base de la consola: solo datos de control (empresa, plan, fechas, estados), nunca los registros de una empresa." }],
+};
+
 const CONSOLE_MAINTENANCE_TOPIC: HelpTopic = {
   id: "consola-mantenimiento",
   title: "Respaldo y mantenimiento",
@@ -113,10 +150,12 @@ function withTopic(sections: HelpSection[], sectionId: string, topic: HelpTopic,
 let tenantSections: HelpSection[] = [...COMERCIAL_SECTIONS, ...OPERACIONES_SECTIONS, ...FINANZAS_SECTIONS, ...COMPRAS_SECTIONS, ...ADMIN_SECTIONS];
 tenantSections = withTopic(tenantSections, "administracion", BACKUP_TOPIC, "configuracion");
 tenantSections = withTopic(tenantSections, "cuenta", HELP_TOPIC);
+tenantSections = withTopic(tenantSections, "cuenta", ASSISTANT_TOPIC);
 
 let consoleSections: HelpSection[] = [...CONSOLE_SECTIONS];
 consoleSections = withTopic(consoleSections, "consola-plataforma", CONSOLE_MAINTENANCE_TOPIC);
 consoleSections = withTopic(consoleSections, "consola-plataforma", CONSOLE_HELP_TOPIC);
+consoleSections = withTopic(consoleSections, "consola-plataforma", CONSOLE_ASSISTANT_TOPIC);
 
 export const TENANT_MANUAL: HelpManual = {
   sections: tenantSections,
@@ -215,6 +254,38 @@ export function filterSections(sections: HelpSection[], access: HelpAccess, role
       return words.every((word) => text.includes(word));
     }),
   })).filter((section) => section.topics.length > 0);
+}
+
+const SEARCH_STOPWORDS = new Set([
+  "como", "cual", "cuales", "donde", "para", "por", "que", "una", "uno", "unos", "unas", "los", "las", "del", "con", "sin", "hago",
+  "puedo", "debo", "quiero", "necesito", "tengo", "esta", "este", "esto", "hay", "mis", "sus", "pasos", "sistema", "manera", "forma",
+]);
+
+/**
+ * Temas del manual que mejor responden una pregunta escrita con palabras propias (para el asistente):
+ * cada palabra suma más si está en el título, luego en los sinónimos, luego en el resto del tema.
+ */
+export function searchTopics(sections: HelpSection[], question: string, limit = 3): { section: HelpSection; topic: HelpTopic }[] {
+  const words = normalize(question).replace(/[^a-z0-9 ]+/g, " ").split(/\s+/)
+    .filter((word) => word.length > 2 && !SEARCH_STOPWORDS.has(word))
+    .map((word) => (word.length > 4 ? word.slice(0, -1) : word));
+  if (!words.length) return [];
+  const scored: { section: HelpSection; topic: HelpTopic; score: number }[] = [];
+  for (const section of sections) {
+    for (const topic of section.topics) {
+      const title = normalize(topic.title);
+      const keys = normalize((topic.keywords ?? []).join(" "));
+      const rest = topicText(topic);
+      let score = 0;
+      for (const word of words) {
+        if (title.includes(word)) score += 3;
+        else if (keys.includes(word)) score += 2;
+        else if (rest.includes(word)) score += 1;
+      }
+      if (score >= 2) scored.push({ section, topic, score });
+    }
+  }
+  return scored.sort((a, b) => b.score - a.score).slice(0, limit).map(({ section, topic }) => ({ section, topic }));
 }
 
 export function findTopic(sections: HelpSection[], topicId: string): { section: HelpSection; topic: HelpTopic } | null {

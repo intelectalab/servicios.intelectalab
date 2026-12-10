@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -20,6 +20,7 @@ import { AccessProvider, type Scope } from "@/lib/access-context";
 import { brandVars, loadBranding, subscribeToBranding, type Branding } from "@/lib/branding";
 import Header, { type UserProfile } from "@/components/layout/Header";
 import { HelpDrawer } from "@/components/help/HelpDrawer";
+import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { TENANT_MANUAL } from "@/lib/help";
 import Sidebar, { type BuiltMenuItem, type MenuItem } from "@/components/layout/Sidebar";
 import { Card, LinkBtn, LoadError, Screen } from "@/components/ui/proto";
@@ -342,6 +343,7 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
     : null;
 
   // El rol real llega con /me/access; mientras tanto se muestra uno genérico.
+  const assistantAccess = useMemo(() => ({ modules, modulesOff, permissions }), [modules, modulesOff, permissions]);
   const sessionUser = currentUser ? { ...currentUser, role: roleName ?? currentUser.role } : null;
 
   // Pantallas a las que el usuario puede entrar, para el buscador global.
@@ -444,6 +446,15 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
             pathname={pathname ?? "/"}
             helpHref="/help"
             onClose={() => setHelpOpen(false)}
+          />
+        )}
+        {currentUser && !permissionsLoading && (
+          <AssistantPanel
+            endpoint="/v1/assistant"
+            manual={TENANT_MANUAL}
+            access={assistantAccess}
+            helpHref="/help"
+            storageKey={`assistant:${currentUser.email}`}
           />
         )}
 

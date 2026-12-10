@@ -26,6 +26,9 @@ class EnsureSubscriptionWritable
         'api/v1/tenant/plan/request',
         // Copia completa de los datos: la empresa puede llevárselos aunque no renueve.
         'api/v1/tenant/backups',
+        // El asistente solo consulta: se puede preguntar aunque la suscripción haya vencido.
+        'api/v1/assistant/ask',
+        'api/v1/assistant/questions/*',
         'api/v1/portal/me/*',
     ];
 

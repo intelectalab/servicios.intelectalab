@@ -213,6 +213,16 @@ Route::prefix('v1')->group(function () {
         // Buscador global de la cabecera
         Route::middleware('permission:core.view')->get('/search', [SearchController::class, 'index']);
 
+        // Asistente (Alt+K): cada consulta exige su permiso y módulo; enseñarle palabras, tenant.manage.
+        Route::get('/assistant', [\App\Http\Controllers\AssistantController::class, 'index']);
+        Route::post('/assistant/ask', [\App\Http\Controllers\AssistantController::class, 'ask'])->middleware('throttle:30,1,assistant');
+        Route::post('/assistant/questions/{question}/feedback', [\App\Http\Controllers\AssistantController::class, 'feedback'])->whereUuid('question')->middleware('throttle:60,1,assistant-feedback');
+        Route::middleware('permission:tenant.manage')->group(function () {
+            Route::get('/assistant/teaching', [\App\Http\Controllers\AssistantController::class, 'teaching']);
+            Route::post('/assistant/aliases', [\App\Http\Controllers\AssistantController::class, 'storeAlias'])->middleware('throttle:30,1,assistant-alias');
+            Route::delete('/assistant/aliases/{alias}', [\App\Http\Controllers\AssistantController::class, 'destroyAlias'])->whereUuid('alias');
+        });
+
         // Clientes
         Route::middleware('permission:core.view')->group(function () {
             Route::get('/customers', [CustomerController::class, 'index']);
@@ -1334,6 +1344,10 @@ Route::prefix('v1')->group(function () {
 
         // Respaldo y mantenimiento: estado del servidor, respaldos, copias de las empresas y caché.
         Route::get('/maintenance', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformMaintenanceController::class, 'show']);
+
+        // Asistente de la consola (Alt+K): solo datos de control de la plataforma.
+        Route::get('/assistant', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformAssistantController::class, 'index']);
+        Route::post('/assistant/ask', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformAssistantController::class, 'ask'])->middleware('throttle:30,1,platform-assistant');
         Route::put('/maintenance/settings', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformMaintenanceController::class, 'updateSettings']);
         Route::post('/maintenance/clear-cache', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformMaintenanceController::class, 'clearCache'])->middleware('throttle:5,1,platform-cache');
 

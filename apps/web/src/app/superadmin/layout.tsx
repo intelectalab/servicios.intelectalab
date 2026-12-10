@@ -7,6 +7,7 @@ import { apiFetch } from "@/lib/api";
 import { PROFILE_NAME_EVENT, clearSession } from "@/lib/auth";
 import Header, { type UserProfile } from "@/components/layout/Header";
 import { HelpDrawer } from "@/components/help/HelpDrawer";
+import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { CONSOLE_MANUAL } from "@/lib/help";
 import Sidebar, { type BuiltMenuItem } from "@/components/layout/Sidebar";
 
@@ -195,6 +196,9 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
             helpHref={HELP_HREF}
             onClose={() => setHelpOpen(false)}
           />
+        )}
+        {currentUser && (
+          <AssistantPanel endpoint="/v1/superadmin/assistant" manual={CONSOLE_MANUAL} access={CONSOLE_ACCESS} helpHref={HELP_HREF} storageKey={`assistant-console:${currentUser.email}`} />
         )}
 
         <main className="min-h-0 flex-1 overflow-y-auto p-6 md:p-10">{children}</main>

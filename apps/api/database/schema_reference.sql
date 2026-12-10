@@ -2389,6 +2389,45 @@ CREATE TABLE public.agenda_events (
 ALTER TABLE public.agenda_events OWNER TO erp_user;
 
 --
+-- Name: assistant_aliases; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.assistant_aliases (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    term character varying(60) NOT NULL,
+    meaning character varying(80) NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT assistant_aliases_meaning_check CHECK (((length(btrim((meaning)::text)) >= 2) AND (length(btrim((meaning)::text)) <= 80))),
+    CONSTRAINT assistant_aliases_term_check CHECK (((length(btrim((term)::text)) >= 2) AND (length(btrim((term)::text)) <= 60)))
+);
+
+
+ALTER TABLE public.assistant_aliases OWNER TO erp_user;
+
+--
+-- Name: assistant_questions; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.assistant_questions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    user_id uuid,
+    intent character varying(60),
+    outcome character varying(10) NOT NULL,
+    question character varying(200),
+    helpful boolean,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT assistant_questions_outcome_check CHECK (((outcome)::text = ANY ((ARRAY['ANSWERED'::character varying, 'DENIED'::character varying, 'UNKNOWN'::character varying])::text[]))),
+    CONSTRAINT assistant_questions_text_check CHECK ((((outcome)::text = 'UNKNOWN'::text) OR (question IS NULL)))
+);
+
+
+ALTER TABLE public.assistant_questions OWNER TO erp_user;
+
+--
 -- Name: ast_assets; Type: TABLE; Schema: public; Owner: erp_user
 --
 
@@ -7794,6 +7833,22 @@ ALTER TABLE ONLY public.agenda_events
 
 
 --
+-- Name: assistant_aliases assistant_aliases_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.assistant_aliases
+    ADD CONSTRAINT assistant_aliases_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: assistant_questions assistant_questions_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.assistant_questions
+    ADD CONSTRAINT assistant_questions_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: ast_assets ast_assets_code_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -10802,6 +10857,20 @@ ALTER TABLE ONLY public.workflow_runs
 
 
 --
+-- Name: assistant_aliases_term_uq; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE UNIQUE INDEX assistant_aliases_term_uq ON public.assistant_aliases USING btree (tenant_id, lower((term)::text));
+
+
+--
+-- Name: assistant_questions_tenant_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX assistant_questions_tenant_idx ON public.assistant_questions USING btree (tenant_id, created_at DESC);
+
+
+--
 -- Name: ast_assets_custodian_idx; Type: INDEX; Schema: public; Owner: erp_user
 --
 
@@ -12685,6 +12754,13 @@ CREATE TRIGGER trg_acc_periods_updated_at BEFORE UPDATE ON public.acc_periods FO
 
 
 --
+-- Name: assistant_aliases trg_assistant_aliases_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_assistant_aliases_updated_at BEFORE UPDATE ON public.assistant_aliases FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
 -- Name: ast_assets trg_ast_asset_update; Type: TRIGGER; Schema: public; Owner: erp_user
 --
 
@@ -13888,6 +13964,38 @@ ALTER TABLE ONLY public.agenda_events
 
 ALTER TABLE ONLY public.agenda_events
     ADD CONSTRAINT agenda_events_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: assistant_aliases assistant_aliases_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.assistant_aliases
+    ADD CONSTRAINT assistant_aliases_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: assistant_aliases assistant_aliases_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.assistant_aliases
+    ADD CONSTRAINT assistant_aliases_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: assistant_questions assistant_questions_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.assistant_questions
+    ADD CONSTRAINT assistant_questions_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: assistant_questions assistant_questions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.assistant_questions
+    ADD CONSTRAINT assistant_questions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -19581,6 +19689,18 @@ ALTER TABLE public.advances ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.agenda_events ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: assistant_aliases; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.assistant_aliases ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: assistant_questions; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.assistant_questions ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: ast_assets; Type: ROW SECURITY; Schema: public; Owner: erp_user
 --
 
@@ -20641,6 +20761,20 @@ CREATE POLICY tenant_isolation ON public.advances USING ((tenant_id = public.app
 --
 
 CREATE POLICY tenant_isolation ON public.agenda_events USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: assistant_aliases tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.assistant_aliases USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: assistant_questions tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.assistant_questions USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
 
 
 --
@@ -22309,6 +22443,27 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.advances TO erp_app;
 --
 
 GRANT SELECT,INSERT,UPDATE ON TABLE public.agenda_events TO erp_app;
+
+
+--
+-- Name: TABLE assistant_aliases; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.assistant_aliases TO erp_app;
+
+
+--
+-- Name: TABLE assistant_questions; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,DELETE ON TABLE public.assistant_questions TO erp_app;
+
+
+--
+-- Name: COLUMN assistant_questions.helpful; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT UPDATE(helpful) ON TABLE public.assistant_questions TO erp_app;
 
 
 --
@@ -23990,6 +24145,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 109	2026_12_01_000400_demo_requests	96
 110	2026_12_01_000500_landing_cases	97
 111	2026_12_10_000100_tenant_backups	98
+112	2026_12_11_000100_assistant	99
 \.
 
 
@@ -24260,7 +24416,7 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AG
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 111, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 112, true);
 
 
 --
