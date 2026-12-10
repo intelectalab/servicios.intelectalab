@@ -213,3 +213,13 @@ Es un menú nuevo (`/superadmin/maintenance`). Sus rutas en la API son `GET /v1/
   - Se armó una base temporal igual que el CI: el archivo nuevo, cargado sin disparadores, más `.github/ci-fixture.sql`. Ahí pasan las 421 pruebas.
   - Con el archivo anterior fallan las pruebas de Blog, Libro de Reclamaciones, Demos y Lotes de pago.
 - **Para que no vuelva a pasar:** regenerar `schema_reference.sql` en el mismo commit de cada migración nueva.
+- **La causa que detenía el CI era otra:** con la referencia ya al día, el CI siguió fallando. Los pasos del trabajo (visibles sin permisos de administrador) mostraron que fallaba el paso «Análisis de dependencias» (`composer audit`), antes de llegar a las pruebas.
+  - Entre el 20/11 y el 07/12 se publicaron 53 avisos de seguridad sobre 9 dependencias de la API. Uno es crítico (`predis`) y varios de `laravel/framework` son altos. Producción tenía las mismas versiones.
+  - Se actualizaron dentro de sus versiones actuales, sin cambio mayor. Solo cambió `composer.lock`:
+    - Laravel 12.72 → 12.77;
+    - predis 3.6 → 3.8;
+    - guzzle 7.15 → 7.18;
+    - carbon 3.13 → 3.15;
+    - Symfony 7.4.26;
+    - `spomky-labs/pki-framework` y `web-token/jwt-library`, que usan los avisos al celular.
+  - Ahora `composer audit` no encuentra avisos, y pasan las 421 pruebas.
