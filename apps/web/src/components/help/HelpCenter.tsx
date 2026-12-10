@@ -12,7 +12,8 @@ import { GoToModule, HelpTopicBody, RoleChips, SectionIcon, StateChip, TopicTabs
 
 const FEATURED_TONES = {
   amber: "border-[#c2770e]/30 bg-[#c2770e]/[0.08] [&_svg]:text-[#c2770e]",
-  blue: "border-[#1B8FC9]/30 bg-[#1B8FC9]/[0.08] [&_svg]:text-[#1B8FC9]",
+  // Con el color de la empresa (no el azul fijo: la marca de la empresa reemplaza ese azul por su color sólido).
+  blue: "border-[color:var(--p-brand-line)] bg-[var(--p-brand-soft)] [&_svg]:text-[color:var(--p-brand-text)]",
   green: "border-[#15803d]/30 bg-[#15803d]/[0.08] [&_svg]:text-[#15803d]",
   violet: "border-[#6d4fd8]/30 bg-[#6d4fd8]/[0.08] [&_svg]:text-[#6d4fd8]",
 } as const;

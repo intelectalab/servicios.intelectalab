@@ -53,14 +53,14 @@ const STATES: Record<Backup["status"], [string, Tone]> = {
 };
 
 const QUICK: { report: ReportKey; title: string; sub: string; permission: string; icon: ReactNode; tone: string }[] = [
-  { report: "ventas", title: "Cotizaciones", sub: "Ventas · Excel", permission: "quotations.view", icon: <ClipboardList size={17} />, tone: "bg-[#1B8FC9]" },
+  { report: "ventas", title: "Cotizaciones", sub: "Ventas · Excel", permission: "quotations.view", icon: <ClipboardList size={17} />, tone: "bg-[var(--p-accent,#1B8FC9)]" },
   { report: "cobranza", title: "Cuentas por cobrar", sub: "Cobranza · Excel", permission: "receivables.view", icon: <Coins size={17} />, tone: "bg-[#15803d]" },
   { report: "operaciones", title: "Órdenes de trabajo", sub: "Operaciones · Excel", permission: "work_orders.view", icon: <Wrench size={17} />, tone: "bg-[#c2770e]" },
   { report: "rentabilidad", title: "Proyectos", sub: "Rentabilidad · Excel", permission: "projects.view", icon: <FolderKanban size={17} />, tone: "bg-[#6d4fd8]" },
 ];
 
 const QUICK_TONES: Record<ReportKey, string> = {
-  ventas: "border-[#1B8FC9]/30 bg-[#1B8FC9]/[0.07]",
+  ventas: "border-[color:var(--p-brand-line)] bg-[var(--p-brand-soft)]",
   cobranza: "border-[#15803d]/30 bg-[#15803d]/[0.07]",
   operaciones: "border-[#c2770e]/30 bg-[#c2770e]/[0.07]",
   rentabilidad: "border-[#6d4fd8]/30 bg-[#6d4fd8]/[0.07]",
