@@ -99,3 +99,8 @@ Un asistente como el del gestor de proyectos (botón redondo abajo a la derecha,
 ## 5. Para conectar una IA más adelante
 
 Ver «Si más adelante se conecta una IA» en `docs/propuesta-asistente.md`: qué datos salen del servidor, aviso a los clientes, límite de costo por plan y proveedor. La IA solo debería elegir la consulta. No debería redactar con las cifras, salvo que se decida lo contrario.
+
+## 6. Corrección tras la primera prueba en producción
+
+- **El panel se veía transparente:** usaba una variable de color que no existe (`--app-bg`). Ahora usa la del fondo de página (`--app-page`), sólida en modo claro y oscuro y con el tono de la empresa.
+- **«Ver mis órdenes» parecía no hacer nada:** el panel quedaba abierto encima de la pantalla y, si ya se estaba en ella, no cambiaba nada visible. Ahora el panel se cierra al abrir cualquier enlace de una respuesta o del manual. La conversación se conserva al volver a abrirlo.

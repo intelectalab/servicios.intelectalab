@@ -35,8 +35,6 @@ const TONES: Record<Exclude<ItemTone, null>, string> = {
   danger: "border-[color:var(--p-danger-line)] bg-[var(--p-danger-soft)] text-[color:var(--p-danger-text)]",
 };
 
-const isPhone = () => typeof window !== "undefined" && window.matchMedia?.("(max-width: 639px)").matches;
-
 /**
  * Asistente (botón flotante y Alt+K): preguntas con palabras propias. Los datos los responde la API
  * con los permisos y el alcance de la persona; los "¿cómo hago...?", el manual (ya recortado por rol).
@@ -130,9 +128,10 @@ export function AssistantPanel({
     } catch { /* la marca es opcional */ }
   }
 
+  // Al abrir un enlace el panel se cierra, para que se vea la pantalla (y se note aunque ya se esté en ella).
   function navigate(href: string) {
+    setOpen(false);
     router.push(href);
-    if (isPhone()) setOpen(false);
   }
 
   function submit(event: FormEvent) {
@@ -157,7 +156,7 @@ export function AssistantPanel({
         <section
           role="complementary"
           aria-label="Asistente"
-          className={`${poppins.className} app-text fixed inset-0 z-[250] flex flex-col bg-[var(--app-bg)] text-sm sm:inset-auto sm:bottom-4 sm:right-4 sm:h-[min(640px,calc(100dvh-5rem))] sm:w-[420px] sm:rounded-2xl sm:border sm:border-[color:var(--app-border)] sm:shadow-[0_20px_50px_rgba(8,25,55,.28)] print:hidden`}
+          className={`${poppins.className} app-text fixed inset-0 z-[250] flex flex-col bg-[var(--app-page)] text-sm sm:inset-auto sm:bottom-4 sm:right-4 sm:h-[min(640px,calc(100dvh-5rem))] sm:w-[420px] sm:rounded-2xl sm:border sm:border-[color:var(--app-border)] sm:shadow-[0_20px_50px_rgba(8,25,55,.28)] print:hidden`}
         >
           <header className="app-surface flex items-center gap-2 border-b border-[color:var(--app-border)] px-3 py-2.5 sm:rounded-t-2xl">
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--p-brand-soft)] text-[color:var(--p-brand-text)]">
@@ -211,7 +210,7 @@ export function AssistantPanel({
                   }
                   return (
                     <BotAnswer key={message.id} message={message} manual={manual} access={access} helpHref={helpHref}
-                      onNavigate={navigate} onPick={ask} onFeedback={(helpful) => sendFeedback(message, helpful)} />
+                      onNavigate={navigate} onClose={() => setOpen(false)} onPick={ask} onFeedback={(helpful) => sendFeedback(message, helpful)} />
                   );
                 })}
                 {thinking && (
@@ -265,13 +264,14 @@ function Suggestions({ list, onPick }: { list: string[]; onPick: (question: stri
 }
 
 function BotAnswer({
-  message, manual, access, helpHref, onNavigate, onPick, onFeedback,
+  message, manual, access, helpHref, onNavigate, onClose, onPick, onFeedback,
 }: {
   message: Extract<Message, { from: "bot" }>;
   manual: HelpManual;
   access: HelpAccess;
   helpHref: string;
   onNavigate: (href: string) => void;
+  onClose: () => void;
   onPick: (question: string) => void;
   onFeedback: (helpful: boolean) => void;
 }) {
@@ -306,8 +306,8 @@ function BotAnswer({
                     </ol>
                   )}
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <GoToModule topic={topic} state={topicState(topic, access)} onNavigate={() => undefined} />
-                    <Link href={`${helpHref}#${topic.id}`} className="inline-flex items-center gap-1 text-[12px] font-medium text-[color:var(--p-brand-text)] hover:underline">
+                    <GoToModule topic={topic} state={topicState(topic, access)} onNavigate={onClose} />
+                    <Link href={`${helpHref}#${topic.id}`} onClick={onClose} className="inline-flex items-center gap-1 text-[12px] font-medium text-[color:var(--p-brand-text)] hover:underline">
                       Ver en el manual <ArrowUpRight size={13} />
                     </Link>
                   </div>
@@ -319,7 +319,7 @@ function BotAnswer({
           <div className="app-surface rounded-xl border border-[color:var(--app-border)] p-3">
             <p className="text-[13px]">No entendí la pregunta. Prueba con otras palabras o con una de estas:</p>
             <Suggestions list={response.suggestions ?? []} onPick={onPick} />
-            <Link href={helpHref} className="mt-2 inline-flex items-center gap-1 text-[12px] font-medium text-[color:var(--p-brand-text)] hover:underline">
+            <Link href={helpHref} onClick={onClose} className="mt-2 inline-flex items-center gap-1 text-[12px] font-medium text-[color:var(--p-brand-text)] hover:underline">
               Buscar en el manual <ArrowUpRight size={13} />
             </Link>
           </div>
