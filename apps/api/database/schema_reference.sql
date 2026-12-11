@@ -5065,6 +5065,31 @@ CREATE TABLE public.landing_cases (
 ALTER TABLE public.landing_cases OWNER TO erp_user;
 
 --
+-- Name: landing_sections; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.landing_sections (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    key character varying(16) NOT NULL,
+    type character varying(20) NOT NULL,
+    name character varying(80) NOT NULL,
+    draft jsonb NOT NULL,
+    published jsonb,
+    published_at timestamp with time zone,
+    lock_version integer DEFAULT 1 NOT NULL,
+    updated_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT landing_sections_json_check CHECK (((jsonb_typeof(draft) = 'object'::text) AND ((published IS NULL) OR (jsonb_typeof(published) = 'object'::text)))),
+    CONSTRAINT landing_sections_key_check CHECK (((key)::text ~ '^s-[0-9a-f]{8}$'::text)),
+    CONSTRAINT landing_sections_name_check CHECK ((btrim((name)::text) <> ''::text)),
+    CONSTRAINT landing_sections_type_check CHECK (((type)::text = ANY ((ARRAY['text_image'::character varying, 'cards'::character varying, 'testimonials'::character varying, 'faq'::character varying, 'cta'::character varying, 'logos'::character varying, 'video'::character varying, 'rich'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.landing_sections OWNER TO erp_user;
+
+--
 -- Name: message_templates; Type: TABLE; Schema: public; Owner: erp_user
 --
 
@@ -9434,6 +9459,22 @@ ALTER TABLE ONLY public.jobs
 
 ALTER TABLE ONLY public.landing_cases
     ADD CONSTRAINT landing_cases_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: landing_sections landing_sections_key_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.landing_sections
+    ADD CONSTRAINT landing_sections_key_key UNIQUE (key);
+
+
+--
+-- Name: landing_sections landing_sections_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.landing_sections
+    ADD CONSTRAINT landing_sections_pkey PRIMARY KEY (id);
 
 
 --
@@ -23350,6 +23391,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.landing_cases TO erp_platform;
 
 
 --
+-- Name: TABLE landing_sections; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.landing_sections TO erp_platform;
+
+
+--
 -- Name: TABLE message_templates; Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -24338,6 +24386,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 111	2026_12_10_000100_tenant_backups	98
 112	2026_12_11_000100_assistant	99
 113	2026_12_11_000200_restore_requests_and_backup_hash	100
+114	2026_12_10_000100_landing_sections	101
 \.
 
 
@@ -24608,7 +24657,7 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AG
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 113, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 114, true);
 
 
 --

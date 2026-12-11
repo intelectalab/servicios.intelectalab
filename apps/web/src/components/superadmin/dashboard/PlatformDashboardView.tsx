@@ -255,11 +255,9 @@ export function PlatformDashboardView() {
         actions={
           <div className="flex items-center gap-2">
             <a
-              href="/?edit=1#editar"
-              target="_blank"
-              rel="noopener noreferrer"
+              href="/superadmin/landing"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] text-xs font-semibold hover:bg-[var(--app-surface-muted)] transition"
-              title="Abrir editor de bloques y contenido de la Landing page"
+              title="Secciones, textos y orden de la landing"
             >
               <Globe size={14} className="text-[var(--app-brand)]" />
               <span>Modificar Landing</span>

@@ -7,6 +7,9 @@ import { DemoVideoPlayer } from "@/components/landing/DemoVideoPlayer";
 import { LandingPricing } from "@/components/landing/LandingPricing";
 import { LandingBlogPosts } from "@/components/landing/LandingBlogPosts";
 import { LandingCases } from "@/components/landing/LandingCases";
+import { LandingSections, LandingTextsProvider, T, type LandingData } from "@/components/landing/LandingContent";
+import { apiFetch } from "@/lib/api";
+import { APP_HEADERS } from "@/lib/auth";
 import type { SaasPlan, SelectedPlan, BillingPeriod } from "@/types/saas-plan";
 import { initLanding } from "./landing-init";
 import { applyLandingLang, savedLandingLang, type LandingLang } from "./landing-i18n";
@@ -16,6 +19,36 @@ export default function MarketingPage() {
   const [selectedPlan, setSelectedPlan] = useState<SelectedPlan | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [lang, setLang] = useState<LandingLang>("es");
+  // Textos, secciones nuevas y orden (Consola → Landing → Secciones). Con ?preview=1 y sesión de
+  // superadmin, los borradores; si no, lo publicado.
+  const [content, setContent] = useState<LandingData | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      if (new URLSearchParams(window.location.search).get("preview") === "1") {
+        try {
+          // fetch directo: sin sesión, apiFetch cerraría la sesión y llevaría al ingreso.
+          const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? ""}/v1/superadmin/landing/preview`, { credentials: "include", headers: { Accept: "application/json", ...APP_HEADERS } });
+          if (res.ok) {
+            const data = (await res.json()) as LandingData;
+            if (!cancelled) setContent(data);
+            return;
+          }
+        } catch {
+          // sin sesión o sin red: se muestra lo publicado
+        }
+      }
+      try {
+        const data = await apiFetch<LandingData>("/v1/public/landing");
+        if (!cancelled) setContent(data);
+      } catch {
+        if (!cancelled) setContent({ blocks: null, sections: [], texts: {} });
+      }
+    }
+    void load();
+    return () => { cancelled = true; };
+  }, []);
 
   const chooseLang = (next: LandingLang) => {
     setLang(next);
@@ -71,14 +104,23 @@ export default function MarketingPage() {
   };
 
   return (
+    <LandingTextsProvider texts={content?.texts ?? {}} lang={lang}>
     <div className="intelecta-landing-container" data-theme={theme}>
+      {content?.preview && (
+        <div className="preview-bar" role="status">
+          <span className="ms">visibility</span>
+          <span><b>Vista previa: no publicada.</b> Así se verán los borradores; los visitantes siguen viendo lo publicado.</span>
+          <a href="/superadmin/landing">Volver a la consola</a>
+        </div>
+      )}
+      <LandingSections data={content} lang={lang} />
       {/* ================= ANNOUNCEMENT ================= */}
 <div className="ann">
   <div className="wrap">
     <div className="ann-l">
-      <span className="ann-tag">Nuevo</span>
-      <span className="t">Inventario y almacén, bolsas de horas, pagos masivos e integración contable ya disponibles</span>
-      <a href="#modulos">Ver novedades <span className="ms" style={{ fontSize: '15px' }}>arrow_forward</span></a>
+      <span className="ann-tag"><T k="ann.tag">Nuevo</T></span>
+      <span className="t"><T k="ann.text">Inventario y almacén, bolsas de horas, pagos masivos e integración contable ya disponibles</T></span>
+      <a href="#modulos"><T k="ann.link">Ver novedades</T> <span className="ms" style={{ fontSize: '15px' }}>arrow_forward</span></a>
     </div>
     <div className="ann-r">
       <span><span className="ms">schedule</span>Soporte L–V 8:00 a 18:00 (Lima)</span>
@@ -163,17 +205,17 @@ export default function MarketingPage() {
   <div className="wrap">
     <div className="hero-grid">
       <div className="hero-copy">
-        <span className="eyebrow">ERP en la nube · Perú</span>
-        <h1>Controle cada orden, cada hora y cada <span className="u">comprobante SUNAT</span> en un solo sistema.</h1>
-        <p className="hero-sub">IntelectaERP está hecho para consultoras, ingenierías, integradores y empresas de mantenimiento. Une la operación en campo con el inventario, la facturación, la cobranza y su sistema contable.</p>
+        <span className="eyebrow"><T k="hero.eyebrow">ERP en la nube · Perú</T></span>
+        <h1><T k="hero.title" mark="u">Controle cada orden, cada hora y cada <span className="u">comprobante SUNAT</span> en un solo sistema.</T></h1>
+        <p className="hero-sub"><T k="hero.sub">IntelectaERP está hecho para consultoras, ingenierías, integradores y empresas de mantenimiento. Une la operación en campo con el inventario, la facturación, la cobranza y su sistema contable.</T></p>
         <div className="hero-cta">
-          <button className="btn btn-orange" type="button" data-open="m-demo"><span className="ms">calendar_month</span>Agendar demo de 30 min</button>
-          <a className="btn btn-secondary" href="#demo"><span className="ms">play_circle</span>Ver video de 4 min</a>
+          <button className="btn btn-orange" type="button" data-open="m-demo"><span className="ms">calendar_month</span><T k="hero.cta1">Agendar demo de 30 min</T></button>
+          <a className="btn btn-secondary" href="#demo"><span className="ms">play_circle</span><T k="hero.cta2">Ver video de 4 min</T></a>
         </div>
         <div className="hero-checks">
-          <span><span className="ms">check_circle</span>Prueba 30 días sin tarjeta</span>
-          <span><span className="ms">check_circle</span>Operativo en 5 a 10 días</span>
-          <span><span className="ms">check_circle</span>Migración asistida</span>
+          <span><span className="ms">check_circle</span><T k="hero.check1">Prueba 30 días sin tarjeta</T></span>
+          <span><span className="ms">check_circle</span><T k="hero.check2">Operativo en 5 a 10 días</T></span>
+          <span><span className="ms">check_circle</span><T k="hero.check3">Migración asistida</T></span>
         </div>
       </div>
 
@@ -288,17 +330,17 @@ export default function MarketingPage() {
 {/* ================= STATS (navy block) ================= */}
 <section data-block="cifras" data-name="Cifras clave" className="b-navy statband">
   <div className="wrap">
-    <div className="s"><b className="num">17</b><p>módulos que comparten una sola base de datos</p></div>
-    <div className="s"><b className="num">5<span>–</span>10</b><p>días hábiles para estar operativo con sus datos</p></div>
-    <div className="s"><b className="num">0</b><p>cobros adicionales por comprobante emitido</p></div>
-    <div className="s"><b className="num">490<span>+</span></b><p>endpoints de API para integrar otros sistemas</p></div>
+    <div className="s"><b className="num">17</b><p><T k="cifras.s1">módulos que comparten una sola base de datos</T></p></div>
+    <div className="s"><b className="num">5<span>–</span>10</b><p><T k="cifras.s2">días hábiles para estar operativo con sus datos</T></p></div>
+    <div className="s"><b className="num">0</b><p><T k="cifras.s3">cobros adicionales por comprobante emitido</T></p></div>
+    <div className="s"><b className="num">490<span>+</span></b><p><T k="cifras.s4">endpoints de API para integrar otros sistemas</T></p></div>
   </div>
 </section>
 
 {/* ================= SECTORES (sand) ================= */}
 <section data-block="sectores" data-name="Sectores" className="b-sand sectors">
   <div className="wrap sectors-in">
-    <p>Diseñado para empresas que venden horas, proyectos y contratos de servicio</p>
+    <p><T k="sectores.title">Diseñado para empresas que venden horas, proyectos y contratos de servicio</T></p>
     <div className="sector-list">
       <div className="sector"><span className="ms">lan</span><b>Integradores de TI y redes</b></div>
       <div className="sector"><span className="ms">architecture</span><b>Ingeniería y proyectos</b></div>
@@ -315,10 +357,10 @@ export default function MarketingPage() {
   <div className="wrap">
     <div className="sec-head split">
       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <span className="eyebrow">Por qué cambiar</span>
-        <h2>La operación y la contabilidad suelen hablar idiomas distintos</h2>
+        <span className="eyebrow"><T k="problema.eyebrow">Por qué cambiar</T></span>
+        <h2><T k="problema.title">La operación y la contabilidad suelen hablar idiomas distintos</T></h2>
       </div>
-      <p className="lead">Los técnicos registran en un formato, administración factura en otro sistema y contabilidad arma los libros en Excel. Cada traspaso es una oportunidad de error y de días perdidos.</p>
+      <p className="lead"><T k="problema.sub">Los técnicos registran en un formato, administración factura en otro sistema y contabilidad arma los libros en Excel. Cada traspaso es una oportunidad de error y de días perdidos.</T></p>
     </div>
     <div className="pain">
       <div className="pain-a">
@@ -347,9 +389,9 @@ export default function MarketingPage() {
 <section data-block="video" data-name="Video demostración" className="sec b-blue" id="demo">
   <div className="wrap">
     <div className="sec-head">
-      <span className="eyebrow">Video demostración</span>
-      <h2>De la orden de servicio al cobro conciliado en menos de cuatro minutos</h2>
-      <p>Recorrido real en el entorno de demostración: orden, parte firmado, factura con detracción, cobranza y envío a contabilidad.</p>
+      <span className="eyebrow"><T k="video.eyebrow">Video demostración</T></span>
+      <h2><T k="video.title">De la orden de servicio al cobro conciliado en menos de cuatro minutos</T></h2>
+      <p><T k="video.sub">Recorrido real en el entorno de demostración: orden, parte firmado, factura con detracción, cobranza y envío a contabilidad.</T></p>
     </div>
     <DemoVideoPlayer />
     <div className="video-more">
@@ -367,9 +409,9 @@ export default function MarketingPage() {
 <section data-block="proceso" data-name="Cómo funciona" className="sec">
   <div className="wrap">
     <div className="sec-head">
-      <span className="eyebrow">Cómo funciona</span>
-      <h2>Un mismo dato recorre toda la empresa</h2>
-      <p>Lo que registra el técnico en campo es lo que factura administración y lo que recibe contabilidad. Sin volver a digitar.</p>
+      <span className="eyebrow"><T k="proceso.eyebrow">Cómo funciona</T></span>
+      <h2><T k="proceso.title">Un mismo dato recorre toda la empresa</T></h2>
+      <p><T k="proceso.sub">Lo que registra el técnico en campo es lo que factura administración y lo que recibe contabilidad. Sin volver a digitar.</T></p>
     </div>
     <div className="flow">
       <div className="step"><span className="step-n">PASO 01</span><h3>Cotización y contrato</h3><p>Propuesta con perfiles, tarifas por hora y SLA pactado.</p><span className="doc"><span className="ms">description</span>COT-2026-0142</span></div>
@@ -386,10 +428,10 @@ export default function MarketingPage() {
   <div className="wrap">
     <div className="sec-head split">
       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <span className="eyebrow">Módulos</span>
-        <h2>Todo lo que necesita una empresa de servicios, sin integraciones frágiles</h2>
+        <span className="eyebrow"><T k="modulos.eyebrow">Módulos</T></span>
+        <h2><T k="modulos.title">Todo lo que necesita una empresa de servicios, sin integraciones frágiles</T></h2>
       </div>
-      <p className="lead">Doce módulos organizados en cuatro áreas. Active solo los que necesita hoy y sume los demás cuando crezca.</p>
+      <p className="lead"><T k="modulos.sub">Doce módulos organizados en cuatro áreas. Active solo los que necesita hoy y sume los demás cuando crezca.</T></p>
     </div>
     <div className="mod-tabs" role="group" aria-label="Filtrar módulos">
       <button className="tab" type="button" aria-pressed="true" data-f="all">Todos <span>12</span></button>
@@ -419,8 +461,8 @@ export default function MarketingPage() {
 <section data-block="beneficios" data-name="Beneficios por área" className="sec" id="beneficios">
   <div className="wrap">
     <div className="sec-head">
-      <span className="eyebrow">Beneficios por área</span>
-      <h2>Cada responsable gana algo distinto, con el mismo dato</h2>
+      <span className="eyebrow"><T k="beneficios.eyebrow">Beneficios por área</T></span>
+      <h2><T k="beneficios.title">Cada responsable gana algo distinto, con el mismo dato</T></h2>
     </div>
     <div className="roles">
       <article className="role r1">
@@ -461,8 +503,8 @@ export default function MarketingPage() {
 <section data-block="comparativa" data-name="Comparativa" className="sec b-sand">
   <div className="wrap">
     <div className="sec-head">
-      <span className="eyebrow">Comparativa</span>
-      <h2>Frente a lo que usan hoy la mayoría de empresas de servicios</h2>
+      <span className="eyebrow"><T k="comparativa.eyebrow">Comparativa</T></span>
+      <h2><T k="comparativa.title">Frente a lo que usan hoy la mayoría de empresas de servicios</T></h2>
     </div>
     <div className="cmp">
       <table>
@@ -486,9 +528,9 @@ export default function MarketingPage() {
     <div className="pillars-grid">
       <div>
         <div className="sec-head" style={{ marginBottom: '30px' }}>
-          <span className="eyebrow">Seguridad y arquitectura</span>
-          <h2>Construido para que sus datos financieros estén bien guardados</h2>
-          <p>Las decisiones técnicas que su área de sistemas o su auditor querrán revisar.</p>
+          <span className="eyebrow"><T k="arquitectura.eyebrow">Seguridad y arquitectura</T></span>
+          <h2><T k="arquitectura.title">Construido para que sus datos financieros estén bien guardados</T></h2>
+          <p><T k="arquitectura.sub">Las decisiones técnicas que su área de sistemas o su auditor querrán revisar.</T></p>
         </div>
         <div className="pillars">
           <div className="pillar"><span>01</span><div><h3>Aislamiento por empresa en la base de datos</h3><p>PostgreSQL con seguridad a nivel de fila: cada consulta solo ve los registros de su razón social, aun si la aplicación tuviera un error.</p></div></div>
@@ -525,10 +567,10 @@ export default function MarketingPage() {
   <div className="wrap">
     <div className="sec-head split">
       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <span className="eyebrow">Implementación</span>
-        <h2>Operativo en dos semanas, acompañado de principio a fin</h2>
+        <span className="eyebrow"><T k="implementacion.eyebrow">Implementación</T></span>
+        <h2><T k="implementacion.title">Operativo en dos semanas, acompañado de principio a fin</T></h2>
       </div>
-      <p className="lead">Un consultor asignado guía la puesta en marcha con sus propios datos. Usted valida cada etapa antes de pasar a la siguiente.</p>
+      <p className="lead"><T k="implementacion.sub">Un consultor asignado guía la puesta en marcha con sus propios datos. Usted valida cada etapa antes de pasar a la siguiente.</T></p>
     </div>
     <div className="timeline">
       <div className="tl"><div className="tl-d"><b>Días 1–2</b><span className="ms">tune</span></div><h3>Configuración</h3><ul><li>Datos de la empresa y series</li><li>Certificado digital y clave SOL</li><li>Usuarios y permisos</li></ul><div className="tl-who">Responsable: consultor IntelectaERP</div></div>
@@ -549,8 +591,8 @@ export default function MarketingPage() {
   <div className="wrap">
     <div className="sec-head split">
       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <span className="eyebrow">Casos</span>
-        <h2>Empresas de servicios que ordenaron su operación</h2>
+        <span className="eyebrow"><T k="casos.eyebrow">Casos</T></span>
+        <h2><T k="casos.title">Empresas de servicios que ordenaron su operación</T></h2>
       </div>
     </div>
     <LandingCases />
@@ -563,12 +605,12 @@ export default function MarketingPage() {
     <div className="faq-grid">
       <div className="faq-aside">
         <div className="sec-head" style={{ marginBottom: '0' }}>
-          <span className="eyebrow">Preguntas frecuentes</span>
-          <h2>Lo que nos preguntan antes de contratar</h2>
+          <span className="eyebrow"><T k="faq.eyebrow">Preguntas frecuentes</T></span>
+          <h2><T k="faq.title">Lo que nos preguntan antes de contratar</T></h2>
         </div>
         <div className="help">
-          <b>¿Tiene otra consulta?</b>
-          <p>Un consultor responde en horario hábil por chat, correo o en una llamada de 30 minutos.</p>
+          <b><T k="faq.help-title">¿Tiene otra consulta?</T></b>
+          <p><T k="faq.help-text">Un consultor responde en horario hábil por chat, correo o en una llamada de 30 minutos.</T></p>
           <div className="help-row">
             <button className="btn btn-orange btn-sm" type="button" id="faq-chat"><span className="ms">chat</span>Abrir chat</button>
             <button className="btn btn-line-w btn-sm" type="button" data-open="m-demo">Agendar llamada</button>
@@ -597,14 +639,14 @@ export default function MarketingPage() {
   <div className="wrap">
     <div className="sec-head split">
       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <span className="eyebrow">Blog</span>
-        <h2>Guías prácticas para empresas de servicios en Perú</h2>
+        <span className="eyebrow"><T k="blog.eyebrow">Blog</T></span>
+        <h2><T k="blog.title">Guías prácticas para empresas de servicios en Perú</T></h2>
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-start' }}><Link className="btn btn-secondary" href="/blog">Ver todos los artículos <span className="ms">arrow_forward</span></Link></div>
     </div>
     <LandingBlogPosts />
     <div className="newsletter">
-      <div><b>Boletín mensual para gerencia y finanzas</b><small>Cambios normativos y buenas prácticas, una vez al mes.</small></div>
+      <div><b><T k="blog.news-title">Boletín mensual para gerencia y finanzas</T></b><small><T k="blog.news-sub">Cambios normativos y buenas prácticas, una vez al mes.</T></small></div>
       <form id="f-news" noValidate>
         <div className="news-row"><input type="email" name="email" required placeholder="correo@empresa.com.pe" aria-label="Correo electrónico" /><button className="btn btn-orange" type="submit">Suscribirme</button></div>
         <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hp" />
@@ -619,8 +661,8 @@ export default function MarketingPage() {
 <section data-block="integraciones" data-name="Integraciones" className="sec" style={{ borderTop: '1px solid var(--line)' }}>
   <div className="wrap">
     <div className="sec-head" style={{ marginBottom: '24px' }}>
-      <span className="eyebrow">Integraciones</span>
-      <h2 style={{ fontSize: 'clamp(1.4rem,2.2vw,1.8rem)' }}>Conectado con el ecosistema peruano</h2>
+      <span className="eyebrow"><T k="integraciones.eyebrow">Integraciones</T></span>
+      <h2 style={{ fontSize: 'clamp(1.4rem,2.2vw,1.8rem)' }}><T k="integraciones.title">Conectado con el ecosistema peruano</T></h2>
     </div>
     <div className="integ-row">
       <div><span className="ms">receipt_long</span><b>SUNAT</b><small>Comprobantes electrónicos y CDR</small></div>
@@ -636,15 +678,15 @@ export default function MarketingPage() {
 {/* ================= CTA (split) ================= */}
 <section data-block="cta" data-name="Llamado final" className="cta">
   <div className="cta-a">
-    <h2>Vea IntelectaERP con un caso de su propia empresa</h2>
-    <p>En 30 minutos un consultor le muestra el recorrido completo con una orden típica de su sector y responde sus dudas sobre migración y precios.</p>
+    <h2><T k="cta.title">Vea IntelectaERP con un caso de su propia empresa</T></h2>
+    <p><T k="cta.text">En 30 minutos un consultor le muestra el recorrido completo con una orden típica de su sector y responde sus dudas sobre migración y precios.</T></p>
     <div className="cta-b">
-      <button className="btn btn-orange" type="button" data-open="m-demo"><span className="ms">calendar_month</span>Agendar demo</button>
-      <a className="btn btn-line-w" href="#precios">Ver planes</a>
+      <button className="btn btn-orange" type="button" data-open="m-demo"><span className="ms">calendar_month</span><T k="cta.btn1">Agendar demo</T></button>
+      <a className="btn btn-line-w" href="#precios"><T k="cta.btn2">Ver planes</T></a>
     </div>
   </div>
   <div className="cta-o">
-    <b>En la demo revisamos</b>
+    <b><T k="cta.list-title">En la demo revisamos</T></b>
     <ul>
       <li><span className="ms">check</span>Su flujo actual de órdenes y facturación</li>
       <li><span className="ms">check</span>Qué datos se pueden migrar y cómo</li>
@@ -665,7 +707,7 @@ export default function MarketingPage() {
           <span className="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="square"><path d="M5 4v16M10 9v11M15 6v14"/></svg></span>
           <span className="logo-txt"><b>Intelecta<span>ERP</span></b><small>intelectaerp.com</small></span>
         </a>
-        <p>ERP en la nube para consultoras, ingenierías, integradores y empresas de mantenimiento en Perú.</p>
+        <p><T k="foot.text">ERP en la nube para consultoras, ingenierías, integradores y empresas de mantenimiento en Perú.</T></p>
         <div className="foot-legal">GRUPO DE SOLUCIONES CREATIVAS · RUC 20607431117<br />Lima, Perú</div>
         <div className="social">
           <a href="#" aria-label="LinkedIn"><svg viewBox="0 0 24 24"><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9h4v12H3zM9 9h3.8v1.7h.05c.53-1 1.83-2.05 3.77-2.05C20.6 8.65 21 11.2 21 14.5V21h-4v-5.8c0-1.4-.03-3.2-1.95-3.2-1.95 0-2.25 1.52-2.25 3.1V21H9z"/></svg></a>
@@ -724,30 +766,6 @@ export default function MarketingPage() {
   <div><button className="btn btn-orange btn-sm" type="button" data-cookie="all">Aceptar todas</button><button className="btn btn-secondary btn-sm" type="button" data-cookie="min">Solo necesarias</button></div>
 </div>
 
-
-{/* ================= EDITOR DE BLOQUES (SUPERADMIN) ================= */}
-<button className="edit-fab" type="button" id="edit-fab" hidden aria-expanded="false" aria-controls="drawer">
-  <span className="ms">view_agenda</span>
-  <span className="t">Editar bloques</span>
-</button>
-<aside className="drawer" id="drawer" hidden aria-label="Editor de bloques">
-  <div className="drawer-h">
-    <div>
-      <h3>Bloques de la página</h3>
-      <p>Arrastre o use las flechas para cambiar el orden. El ojo muestra u oculta cada bloque.</p>
-    </div>
-    <button className="x" type="button" id="drawer-x" aria-label="Cerrar editor">
-      <span className="ms">close</span>
-    </button>
-  </div>
-  <ul className="blist" id="blist"></ul>
-  <div className="drawer-f">
-    <small>Cabecera y pie fijos</small>
-    <button className="btn btn-secondary btn-sm" type="button" id="b-reset">
-      <span className="ms">restart_alt</span>Restablecer
-    </button>
-  </div>
-</aside>
 
 {/* ================= MODAL · DEMO ================= */}
 <div className="overlay" id="m-demo" hidden>
@@ -901,5 +919,6 @@ export default function MarketingPage() {
         />
       )}
     </div>
+    </LandingTextsProvider>
   );
 }

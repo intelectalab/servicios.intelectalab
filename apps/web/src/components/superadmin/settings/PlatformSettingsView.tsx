@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ExternalLink, Globe, LifeBuoy, Mail, MessageSquare, Phone, Save } from "lucide-react";
+import { Globe, LifeBuoy, Mail, MessageSquare, Phone, Save } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { Btn, Card, Chip, Field, INPUT, LoadError, Notice, PageHead, Screen, useToasts } from "@/components/ui/proto";
 import type { PlatformSettings, PlatformSupportSettings } from "@/types/platform";
@@ -100,21 +100,18 @@ export function PlatformSettingsView() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <p className="text-sm font-medium text-[var(--app-text)]">
-                Editor visual y reordenamiento de bloques de la página de inicio
+                Secciones, textos y orden de la página de inicio
               </p>
               <p className="text-xs text-[var(--app-muted)]">
-                Como Superadmin, puede reorganizar los bloques (módulos, planes, testimonios, etc.), ocultar o mostrar secciones y cambiar el tema en tiempo real.
+                Crea secciones a partir de modelos, cambia los textos en castellano e inglés, ordena y oculta bloques. Lo nuevo se guarda como borrador hasta publicarlo.
               </p>
             </div>
             <a
-              href="/?edit=1#editar"
-              target="_blank"
-              rel="noopener noreferrer"
+              href="/superadmin/landing"
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--app-brand)] text-white text-xs font-semibold hover:opacity-90 transition shrink-0"
             >
               <Globe size={15} />
               <span>Modificar Landing</span>
-              <ExternalLink size={13} className="opacity-75" />
             </a>
           </div>
         </Card>

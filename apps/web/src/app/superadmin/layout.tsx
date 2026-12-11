@@ -32,7 +32,7 @@ const ADMIN_MENU_ITEMS: BuiltMenuItem[] = [
   { href: "/superadmin/plans", label: "Planes SaaS", icon: CreditCard, superModule: EMPRESAS, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/subscriptions", label: "Suscripciones", icon: Receipt, superModule: EMPRESAS, module: "PLATAFORMA", requiredPermission: "platform" },
 
-  { href: "/?edit=1#editar", label: "Modificar Landing", icon: Globe, superModule: LANDING, module: "PLATAFORMA", requiredPermission: "platform", target: "_blank" },
+  { href: "/superadmin/landing", label: "Modificar Landing", icon: Globe, superModule: LANDING, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/demos", label: "Solicitudes de demo", icon: CalendarCheck2, superModule: LANDING, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/reclamaciones", label: "Libro de Reclamaciones", icon: BookOpen, superModule: LANDING, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/casos", label: "Casos", icon: Quote, superModule: LANDING, module: "PLATAFORMA", requiredPermission: "platform" },

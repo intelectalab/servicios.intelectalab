@@ -90,6 +90,9 @@ Route::prefix('v1')->group(function () {
     Route::get('/public/login-brand/{slug}', [\App\Http\Controllers\BrandingController::class, 'publicLogin'])->middleware('throttle:30,1,login-brand');
     // Orden y bloques visibles de la landing (los define el superadmin).
     Route::get('/public/landing-blocks', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\LandingBlocksController::class, 'show'])->middleware('throttle:60,1,landing-blocks');
+    // Landing: orden, secciones y textos publicados; imágenes de las secciones.
+    Route::get('/public/landing', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\LandingSectionsController::class, 'published'])->middleware('throttle:60,1,landing-content');
+    Route::get('/public/landing/images/{name}', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\LandingSectionsController::class, 'image'])->middleware('throttle:600,1,landing-images');
     Route::get('/public/contact', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\LandingBlocksController::class, 'contact'])->middleware('throttle:60,1,landing-contact');
     // Libro de Reclamaciones (Ley 29571): registrar y consultar la hoja, sin sesión.
     Route::prefix('public/complaints')->group(function () {
@@ -1371,6 +1374,23 @@ Route::prefix('v1')->group(function () {
         Route::get('/settings', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformSettingsController::class, 'show']);
         Route::put('/settings', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformSettingsController::class, 'update']);
         Route::put('/landing-blocks', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\LandingBlocksController::class, 'update']);
+        // Landing → Secciones: secciones por modelo (borrador / publicado), textos fijos y vista previa.
+        Route::prefix('landing')->group(function () {
+            $landing = \App\Modules\Subscription\Http\Controllers\SuperAdmin\LandingSectionsController::class;
+            Route::get('/sections', [$landing, 'index']);
+            Route::post('/sections', [$landing, 'store'])->middleware('throttle:30,1,landing-sections');
+            Route::put('/sections/{section}', [$landing, 'update']);
+            Route::delete('/sections/{section}', [$landing, 'destroy']);
+            Route::post('/sections/{section}/publish', [$landing, 'publish']);
+            Route::post('/sections/{section}/unpublish', [$landing, 'unpublish']);
+            Route::post('/sections/{section}/discard', [$landing, 'discard']);
+            Route::post('/sections/{section}/duplicate', [$landing, 'duplicate'])->middleware('throttle:30,1,landing-sections');
+            Route::post('/images', [$landing, 'uploadImage'])->middleware('throttle:30,1,landing-upload');
+            Route::put('/texts', [$landing, 'saveTexts']);
+            Route::post('/texts/publish', [$landing, 'publishTexts']);
+            Route::post('/texts/discard', [$landing, 'discardTexts']);
+            Route::get('/preview', [$landing, 'preview']);
+        });
         // Libro de Reclamaciones: bandeja y respuesta.
         Route::prefix('complaints')->group(function () {
             $book = \App\Modules\Subscription\Http\Controllers\ComplaintsBookController::class;

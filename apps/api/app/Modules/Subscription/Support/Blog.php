@@ -155,7 +155,7 @@ class Blog
     }
 
     /** Guarda una imagen reducida a tamaño web (máx. 1600 px de ancho) en WebP. Devuelve el nombre del archivo. */
-    public static function storeImage(UploadedFile $file): string
+    public static function storeImage(UploadedFile $file, string $dir = self::DIR): string
     {
         $info = @getimagesize($file->getRealPath());
         if (! $info || ! in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) {
@@ -184,7 +184,7 @@ class Blog
         imagedestroy($dst);
 
         $name = Str::uuid().'.webp';
-        Storage::disk(self::DISK)->put(self::DIR.'/'.$name, $bytes);
+        Storage::disk(self::DISK)->put($dir.'/'.$name, $bytes);
 
         return $name;
     }

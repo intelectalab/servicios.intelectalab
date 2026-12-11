@@ -40,9 +40,9 @@ class LandingBlocksController extends Controller
     public function update(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'order' => ['required', 'array', 'min:1', 'max:40'],
+            'order' => ['required', 'array', 'min:1', 'max:60'],
             'order.*' => ['required', 'string', 'distinct', 'regex:/^[a-z0-9-]{1,40}$/'],
-            'hidden' => ['present', 'array', 'max:40'],
+            'hidden' => ['present', 'array', 'max:60'],
             'hidden.*' => ['string', 'distinct', 'regex:/^[a-z0-9-]{1,40}$/'],
         ]);
         $after = [

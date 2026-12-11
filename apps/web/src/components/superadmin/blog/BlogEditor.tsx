@@ -43,7 +43,7 @@ function B({ on, title, onClick, disabled, children }: { on?: boolean; title: st
 }
 
 /** Barra de botones del editor (estilo Word): cada botón muestra si está activo. */
-function Toolbar({ editor, onImage, busy }: { editor: Editor; onImage: () => void; busy: boolean }) {
+export function Toolbar({ editor, onImage, busy }: { editor: Editor; onImage?: () => void; busy: boolean }) {
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -73,7 +73,7 @@ function Toolbar({ editor, onImage, busy }: { editor: Editor; onImage: () => voi
       <B title="Lista numerada" on={state.ordered} onClick={() => editor.chain().focus().toggleOrderedList().run()}><ListOrdered size={16} /></B>
       <B title="Cita" on={state.quote} onClick={() => editor.chain().focus().toggleBlockquote().run()}><Quote size={16} /></B>
       <B title="Enlace" on={state.link} onClick={link}><Link2 size={16} /></B>
-      <B title="Imagen" onClick={onImage} disabled={busy}><ImagePlus size={16} /></B>
+      {onImage && <B title="Imagen" onClick={onImage} disabled={busy}><ImagePlus size={16} /></B>}
       <B title="Separador" onClick={() => editor.chain().focus().setHorizontalRule().run()}><Minus size={16} /></B>
       <span className="mx-1 h-5 w-px bg-[var(--app-border)]" />
       <B title="Deshacer" disabled={!state.undo} onClick={() => editor.chain().focus().undo().run()}><Undo2 size={16} /></B>

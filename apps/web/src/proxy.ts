@@ -55,7 +55,8 @@ export function proxy(request: NextRequest) {
   if (SPLIT_DOMAINS && host === APP_HOST && pathname === "/") {
     // «Modificar Landing»: el superadmin edita la landing aquí, donde está su sesión (las cookies son de
     // este dominio); lo que guarda lo ven los visitantes en el dominio público. Sin esa sesión, a la landing.
-    if (request.nextUrl.searchParams.get("edit") === "1") {
+    // La vista previa (?preview=1) también: muestra los borradores con esa sesión.
+    if (request.nextUrl.searchParams.get("edit") === "1" || request.nextUrl.searchParams.get("preview") === "1") {
       if (hasToken && scope === "platform") return NextResponse.next();
       return NextResponse.redirect(new URL("/", SITE_URL));
     }
