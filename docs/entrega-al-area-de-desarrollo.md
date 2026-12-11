@@ -1,6 +1,6 @@
 # Entrega al área de desarrollo
 
-Fecha: 2026-12-11. Rama: `mercado-sire-contable-padron-y-utilizacion`, siete commits sobre `bbfb30e` (`main`): seis de trabajo y este documento. **Nada subido a GitHub.**
+Fecha: 2026-12-11. Rama: `mercado-sire-contable-padron-y-utilizacion`, sobre `bbfb30e` (`main`): seis commits de trabajo más los de este documento. **Nada subido a GitHub.**
 
 Este documento es el traspaso. Está escrito para quien continúe el trabajo, con o sin Claude, y dice tres cosas: qué quedó hecho, qué falta y cómo, y dónde están los hoyos en los que yo me caí para que nadie se vuelva a caer.
 
@@ -18,10 +18,10 @@ git clone https://github.com/intelectalab/servicios.intelectalab
 cd servicios.intelectalab
 git fetch /ruta/al/intelectaerp-sire-y-mercado.bundle mercado-sire-contable-padron-y-utilizacion:mercado-sire-contable-padron-y-utilizacion
 git switch mercado-sire-contable-padron-y-utilizacion
-git log --oneline bbfb30e..HEAD   # deben salir los siete commits
+git log --oneline bbfb30e..HEAD   # la lista completa de la rama
 ```
 
-El procedimiento de arriba se probó: se clonó el repositorio en `bbfb30e`, se aplicó el bundle y llegaron los siete commits con todos los archivos.
+El procedimiento de arriba se probó: se clonó el repositorio en `bbfb30e`, se aplicó el bundle y llegó la rama completa con todos los archivos.
 
 Si el bundle se pierde, el trabajo se pierde. No hay otra copia.
 
