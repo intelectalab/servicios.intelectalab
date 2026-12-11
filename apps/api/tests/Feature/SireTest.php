@@ -20,10 +20,10 @@ use Tests\TestCase;
  * el formato de las fechas y de los importes, y el nombre del archivo, que la SUNAT rechaza por
  * un solo dígito mal puesto.
  *
- * El **orden** de varias posiciones está deducido (ver SireLayout) y por eso el archivo sale
- * marcado «POR-VALIDAR» hasta que el contador de la empresa lo coteje con la plantilla oficial.
- * Estas pruebas no pueden comprobar ese orden: lo comprueba una persona con el Excel de la SUNAT
- * al lado, una vez por empresa.
+ * El **orden** de los campos se cotejó contra dos fuentes que coinciden (ver SireLayout), pero
+ * nadie de este lado abrió el Excel de la SUNAT, así que el archivo sale marcado «POR-VALIDAR»
+ * hasta que alguien de la empresa lo coteje. Estas pruebas no comprueban ese orden: comprueban
+ * que lo que el código escribe sea lo que el layout declara.
  */
 class SireTest extends TestCase
 {
@@ -86,10 +86,99 @@ class SireTest extends TestCase
 
         $row = $this->build()['rows'][0];
 
+        // Las barras de la fecha son parte del formato: el saneado de texto no las puede tocar.
         $this->assertSame('10/11/2026', $row[4], 'Las fechas van en DD/MM/AAAA.');
-        $this->assertSame('1000.00', $row[14], 'Los importes van con dos decimales y punto.');
-        $this->assertSame('180.00', $row[16]);
-        $this->assertSame('1180.00', $row[24]);
+        $this->assertSame('1000.00', $row[14], 'Campo 15: base imponible, dos decimales y punto.');
+        $this->assertSame('180.00', $row[16], 'Campo 17: IGV.');
+        $this->assertSame('0.00', $row[23], 'Campo 24: ICBPER, el que faltaba y corría todo lo demás.');
+        $this->assertSame('1180.00', $row[25], 'Campo 26: importe total.');
+        $this->assertSame('PEN', $row[26], 'Campo 27: moneda.');
+    }
+
+    public function test_la_linea_termina_en_pipe(): void
+    {
+        // Contra un archivo que la SUNAT aceptó: 33 campos y pipe final. Sin ese pipe, o
+        // mandando los campos 34 a 40 vacíos, devuelve el error 453.
+        $this->invoice();
+
+        $line = SireGenerator::line($this->build()['rows'][0]);
+
+        $this->assertStringEndsWith('|', $line);
+        $this->assertSame(33, substr_count($line, '|'), '32 separadores entre los 33 campos, más el final.');
+    }
+
+    public function test_los_importes_van_en_soles_y_la_moneda_original_en_su_columna(): void
+    {
+        // El registro de ventas se lleva en moneda nacional: un comprobante en dólares se
+        // convierte por su tipo de cambio, y la moneda y el tipo de cambio viajan aparte.
+        $this->invoice(['currency' => 'USD', 'exchange_rate' => 3.752, 'subtotal' => 1000, 'tax_total' => 180, 'total' => 1180]);
+
+        $row = $this->build()['rows'][0];
+
+        $this->assertSame('3752.00', $row[14], '1000 x 3.752');
+        $this->assertSame('675.36', $row[16], '180 x 3.752');
+        $this->assertSame('4427.36', $row[25], '1180 x 3.752');
+        $this->assertSame('USD', $row[26]);
+        $this->assertSame('3.752', $row[27]);
+    }
+
+    public function test_una_nota_de_credito_va_en_negativo(): void
+    {
+        // Anotarla en positivo sumaría la venta dos veces en lugar de restarla.
+        $this->invoice(['invoice_type' => 'CREDIT_NOTE', 'series' => 'FC01', 'number' => 7]);
+
+        $row = $this->build()['rows'][0];
+
+        $this->assertSame('-1000.00', $row[14]);
+        $this->assertSame('-180.00', $row[16]);
+        $this->assertSame('-1180.00', $row[25]);
+    }
+
+    public function test_la_fecha_de_vencimiento_va_vacia_en_una_factura(): void
+    {
+        // Es opcional y solo la llevan unos pocos tipos: una fecha de más es una validación de más.
+        $this->invoice();
+
+        $this->assertSame('', $this->build()['rows'][0][5]);
+    }
+
+    public function test_el_texto_se_escribe_en_ascii_y_sin_las_barras_que_prohibe_la_tabla_12(): void
+    {
+        $this->invoice(['customer_name' => 'CONSTRUCCIÓN & DISEÑO S.A.C. / AV. ESPAÑA']);
+
+        $row = $this->build()['rows'][0];
+
+        $this->assertSame('CONSTRUCCION & DISENO S.A.C. - AV. ESPANA', $row[12], 'Tildes plegadas, barra a guion, y el & se conserva.');
+        $this->assertMatchesRegularExpression('/^[\x20-\x7E]*$/', $row[12]);
+    }
+
+    public function test_el_rce_lleva_41_campos_con_la_base_y_el_igv_en_la_pareja_de_gravadas(): void
+    {
+        $customerId = $this->makeCustomer('PROVEEDOR EJEMPLO S.A.C.');
+        $partyId = DB::table('customers')->where('id', $customerId)->value('party_id');
+        DB::table('suppliers')->insert([
+            'id' => $supplierId = (string) Str::uuid(), 'tenant_id' => $this->tenantId,
+            'party_id' => $partyId, 'status' => 'ACTIVE',
+        ]);
+        DB::table('supplier_invoices')->insert([
+            'id' => (string) Str::uuid(), 'tenant_id' => $this->tenantId, 'supplier_id' => $supplierId,
+            'supplier_name' => 'PROVEEDOR EJEMPLO S.A.C.', 'supplier_tax_id' => '20512333797',
+            'doc_type' => 'FACTURA', 'doc_number' => 'E001-456',
+            'issue_date' => '2026-11-12', 'due_date' => '2026-12-12', 'currency' => 'PEN',
+            'subtotal' => 500, 'total' => 590, 'status' => 'APPROVED',
+            'cost_center_id' => null, 'expense_account' => '6391',
+        ]);
+
+        $built = $this->build('RCE');
+
+        $this->assertCount(1, $built['rows']);
+        $this->assertCount(41, $built['rows'][0], '37 campos informados más los 38 a 41, que el Anexo 11 pide vacíos.');
+        $this->assertSame('E001', $built['rows'][0][7], 'Campo 8: serie, partida del número junto.');
+        $this->assertSame('456', $built['rows'][0][9], 'Campo 10: número.');
+        $this->assertSame('500.00', $built['rows'][0][14], 'Campo 15: base destinada a gravadas.');
+        $this->assertSame('90.00', $built['rows'][0][15], 'Campo 16: su IGV.');
+        $this->assertSame('0.00', $built['rows'][0][16], 'Campo 17: la pareja DGNG queda en cero.');
+        $this->assertSame('590.00', $built['rows'][0][24], 'Campo 25: importe total.');
     }
 
     public function test_un_comprobante_anulado_va_con_los_importes_en_cero_y_no_se_omite(): void
@@ -162,8 +251,8 @@ class SireTest extends TestCase
     {
         $name = SireFileName::build('20604209987', 'RVIE', '202607', '02', true);
 
-        $this->assertSame('LE2060420998720260700140400021112.txt', $name);
-        $base = basename($name, '.txt');
+        $this->assertSame('LE2060420998720260700140400021112.TXT', $name);
+        $base = basename($name, '.TXT');
         $this->assertSame(33, strlen($base));
         $this->assertSame('LE', substr($base, 0, 2));
         $this->assertSame('20604209987', substr($base, 2, 11));
@@ -175,14 +264,14 @@ class SireTest extends TestCase
 
     public function test_sin_movimiento_los_indicadores_del_nombre_van_en_cero(): void
     {
-        $name = basename(SireFileName::build('20604209987', 'RVIE', '202607', '01', false), '.txt');
+        $name = basename(SireFileName::build('20604209987', 'RVIE', '202607', '01', false), '.TXT');
 
         $this->assertSame('00', substr($name, 29, 2), 'Sin operaciones y sin contenido.');
     }
 
     public function test_el_rce_usa_su_propio_identificador_de_libro(): void
     {
-        $name = basename(SireFileName::build('20604209987', 'RCE', '202607', '02', true), '.txt');
+        $name = basename(SireFileName::build('20604209987', 'RCE', '202607', '02', true), '.TXT');
 
         $this->assertSame('080400', substr($name, 21, 6));
     }

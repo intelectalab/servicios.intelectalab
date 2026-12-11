@@ -30,9 +30,18 @@ Desde junio de 2026 todos los obligados a llevar el registro de ventas y el de c
 - `Modules/Finance/Sire/SireSettings` — constancia de que alguien cotejó el layout con la plantilla oficial.
 - `SireController` + pantalla **Finanzas → SIRE**: vista previa de las líneas tal como van en el archivo, totales para cruzar con la propuesta de la SUNAT, y el formato posición por posición marcando qué está comprobado y qué no.
 
-**La salvedad, que importa.** El orden de 14 de las 33 posiciones del RVIE, y de 26 de las 28 del RCE, está deducido: los anexos oficiales publican la estructura en Excel y no se pudo leer durante el desarrollo. Lo que sí está comprobado son las reglas de contenido (separador `|`, fechas DD/MM/AAAA, negativos como `-#.##`, anulados en 0.00, ningún valor con el separador adentro) y el nombre del archivo.
+**Cotejo del layout, hecho el mismo día.** La primera versión de este lote tenía 14 de las 33 posiciones del RVIE deducidas y el RCE prácticamente entero. Se cotejó contra una segunda fuente independiente (`contaperu` 16.2.1, de PyPI, cuyo layout declara estar contrastado columna a columna contra una exportación real del SIRE y contra un RVIE y un RCE realmente presentados y aceptados en agosto de 2026) y **aparecieron cuatro errores**:
 
-Mientras nadie coteje el layout, el archivo se descarga marcado `POR-VALIDAR_`. La pantalla explica qué revisar y dónde. Corregir una posición es mover una línea en `SireLayout`.
+1. **Faltaba el ICBPER en la posición 24 del RVIE.** Eso corría «otros tributos», «total», «moneda» y «tipo de cambio» un lugar antes: el importe total habría caído en la columna de la moneda.
+2. **El RCE tenía 28 campos y tiene 41** (37 informados más los 38 a 41, que el Anexo 11 pide vacíos, al revés que el Anexo 3 de ventas). Lleva tres parejas de base e IGV según a qué se destina la adquisición —gravadas, gravadas y no gravadas, y no gravadas—, el año de la DUA y la dependencia aduanera.
+3. **La línea termina en pipe**, no solo separa con él. 33 campos sin ese pipe final, o los campos 34 a 40 mandados vacíos, devuelven el error 453 «la fila no cumple con la estructura».
+4. **Los importes van en soles.** El registro de ventas y el de compras se llevan en moneda nacional: un comprobante en dólares se convierte por su tipo de cambio y la moneda original viaja en su columna. Se estaban escribiendo en la moneda del comprobante.
+
+Y tres cosas menores que también se corrigieron: una nota de crédito se anota en negativo; la fecha de vencimiento va vacía salvo en los tipos que la exigen («una fecha de más es una validación de más»); y el texto se escribe en ASCII, sin las barras que prohíbe la tabla 12. Esto último **solo aplica al texto**: la primera versión del saneado lo aplicaba a todo y convertía «10/11/2026» en «10-11-2026», que es justo lo que la SUNAT rechaza. Ese error se encontró revisando la salida del comprobador, no leyendo el código.
+
+Las dos fuentes coinciden ahora en las 33 posiciones del RVIE y las 41 del RCE, y cada posición lleva anotado de dónde sale su orden: `anexo` cuando lo confirman las dos, `contraste` cuando se apoya solo en la segunda.
+
+Aun así el archivo se descarga marcado `POR-VALIDAR_` hasta que alguien de la empresa lo confirme en la pantalla: nadie de este lado abrió el Excel de la SUNAT. La pantalla muestra el formato posición por posición con esa marca. Corregir una posición es mover una línea en `SireLayout`.
 
 ## 3. Consulta automática de RUC y DNI
 
@@ -74,17 +83,17 @@ Se levantó un PostgreSQL 16 local y se cargó `apps/api/database/schema_referen
 
 - **Utilización:** la aritmética sale exacta en los cinco casos que se le pusieron — una ausencia a caballo entre octubre y noviembre que debe aportar solo 3 días, alguien que entró el 16 y debe prorratearse, horas de otro mes, horas rechazadas, y horas cargadas sin ficha de empleado. Ana: (48/7) × (30 − 3) = 185.14 disponibles, 100 facturables, 54.0 %. Luis: (24/7) × 15 = 51.43 disponibles, 40 facturables por enlace de usuario.
 - **Exportación contable:** la consulta corre con el plan de la base y usa índices. Con cuatro asientos de prueba (venta en soles, compra en dólares, un asiento extornado y su extorno) devuelve 9 líneas y cuadra: 3 292.00 al debe y 3 292.00 al haber. La serie y el número se parten bien tanto de `invoices` (separados) como de `supplier_invoices` (juntos, `E001-456`).
-- **SIRE:** la línea sale con 33 campos y 32 separadores, un pipe dentro de una razón social se reemplaza por espacio, las fechas en DD/MM/AAAA, los negativos con el signo adelante. El nombre del archivo da las 33 posiciones exactas, incluido el caso sin movimiento.
+- **SIRE:** el RVIE sale con 33 campos y 33 separadores (32 entre campos y el final), el RCE con 41 y 41. Un pipe dentro de una razón social se reemplaza por espacio, «CONSTRUCCIÓN & DISEÑO S.A.C. / AV. ESPAÑA» se escribe «CONSTRUCCION & DISENO S.A.C. - AV. ESPANA» conservando el «&», las fechas quedan en DD/MM/AAAA, una factura en dólares a 3.752 escribe 4427.36 en el total con «USD» y «3.752» en sus columnas, y una nota de crédito sale con la base, el IGV y el total en negativo. El nombre del archivo da las 33 posiciones exactas, incluido el caso sin movimiento y el identificador 080400 del RCE.
 - **Web:** `npx tsc --noEmit` limpio y `npm run lint` con 0 errores y 20 advertencias, todas anteriores y en otros archivos.
 - **PHP:** `php -l` sin errores en los 20 archivos tocados; los namespaces siguen PSR-4.
 
-**Lo que no se pudo correr:** la suite de pruebas. El proyecto pide PHP 8.4 y el entorno tiene 8.3.6, y el repositorio de paquetes no trae php8.4. Quedan 41 pruebas nuevas sin ejecutar (`PartyLookupTest`, `UtilizationReportTest`, `LedgerExportTest`, `SireTest`).
+**Lo que no se pudo correr:** la suite de pruebas. El proyecto pide PHP 8.4 y el entorno tiene 8.3.6, y el repositorio de paquetes no trae php8.4. Quedan 54 pruebas nuevas sin ejecutar (`PartyLookupTest`, `UtilizationReportTest`, `LedgerExportTest`, `SireTest`).
 
 ## Al desplegar
 
 - No hay migraciones nuevas: el formato contable propio y la constancia del SIRE usan `tenant_settings`.
 - Correr `php artisan test`, sobre todo las cuatro clases nuevas.
 - Si el VPS usa `config:cache`, regenerarla: hay un `config/party_lookup.php` nuevo.
-- Cotejar el layout del SIRE con la plantilla oficial de la SUNAT y confirmarlo en la pantalla.
+- Cotejar el layout del SIRE con la plantilla oficial de la SUNAT y confirmarlo en la pantalla. Ya se cotejó contra una segunda fuente; falta el Excel.
 - Mandarle al contador de un cliente real una exportación en formato CONCAR y ajustar el preset con lo que indique.
 - Para la consulta de padrón, contratar el servicio y llenar las variables; mientras no se haga, queda en `fake` y reconoce solo los documentos de prueba.

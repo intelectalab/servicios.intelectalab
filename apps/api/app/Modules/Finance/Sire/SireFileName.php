@@ -53,6 +53,8 @@ class SireFileName
             .($hasRows ? '1' : '0')      // contenido
             .'1'                         // moneda: el archivo se arma en soles
             .'2'                         // generado por el SIRE
-            .'.txt';
+            // La extensión va en mayúscula, como la escriben las tablas 6 y 13, y el archivo se
+            // sube dentro de un ZIP.
+            .'.TXT';
     }
 }

@@ -83,7 +83,7 @@ export default function Sire() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.setAttribute("download", preview?.file_name ?? `sire-${book}-${period}.txt`);
+      link.setAttribute("download", preview?.file_name ?? `sire-${book}-${period}.TXT`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -142,11 +142,11 @@ export default function Sire() {
 
           {!confirmation && current && (
             <Notice tone="warn">
-              <strong>Antes de presentar este archivo hay que cotejar su formato.</strong> De las {current.fields} posiciones
-              del {book}, {current.deduced} están deducidas y no tomadas del texto del anexo oficial. Abre la plantilla de la
-              SUNAT ({book === "RCE" ? "Anexo N.º 11" : "Anexo N.º 3"}, en cpe.sunat.gob.pe/estructura-de-archivos), compárala
-              con la lista de abajo y corrige lo que esté movido. Es una revisión de pocos minutos que se hace una sola vez.
-              Mientras no esté hecha, el archivo se descarga marcado como «POR-VALIDAR».
+              <strong>Antes de presentar este archivo conviene cotejar su formato una vez.</strong> Las {current.fields} posiciones
+              del {book} se cotejaron contra dos fuentes que coinciden, pero {current.contrasted} de ellas se apoyan solo en la
+              segunda, y nadie abrió todavía la plantilla oficial. Ábrela ({book === "RCE" ? "Anexo N.º 11" : "Anexo N.º 3"}, en
+              cpe.sunat.gob.pe/estructura-de-archivos), compárala con la lista de «Ver el formato campo por campo» y corrige lo
+              que esté movido. Mientras no esté hecho, el archivo se descarga marcado como «POR-VALIDAR».
             </Notice>
           )}
           {confirmation && (
@@ -226,8 +226,8 @@ export default function Sire() {
                 <Card>
                   <h2 className="mb-1.5 text-[14px] font-semibold">Formato del {book}, posición por posición</h2>
                   <p className="app-muted mb-2.5 text-[12.5px]">
-                    Compara esta lista con la plantilla oficial. «Del anexo» es el orden tomado del texto oficial;
-                    «Deducido» es el que hay que confirmar.
+                    Compara esta lista con la plantilla oficial. «Del anexo» es el orden que confirman las dos fuentes;
+                    «Por contraste» es el que se apoya solo en la segunda y conviene confirmar.
                   </p>
                   <div className="overflow-x-auto">
                     <table className={TABLE}>
@@ -244,9 +244,9 @@ export default function Sire() {
                             <td className={TD} data-label="Pos.">{field.position}</td>
                             <td className={TD} data-label="Dato">{field.note}</td>
                             <td className={TD} data-label="Origen del orden">
-                              {field.confidence === "OK"
+                              {field.confidence === "anexo"
                                 ? <Badge tone="success">Del anexo</Badge>
-                                : <Badge tone="warning">Deducido</Badge>}
+                                : <Badge tone="warning">Por contraste</Badge>}
                             </td>
                           </tr>
                         ))}

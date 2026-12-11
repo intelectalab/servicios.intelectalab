@@ -48,9 +48,16 @@ Desde junio de 2026 todos los contribuyentes obligados a llevar el Registro de V
 
 Qué se construyó: `Modules/Finance/Sire` y la pantalla **Finanzas → SIRE**, que arma el archivo plano del RVIE y del RCE del periodo, con el nombre que exige la SUNAT.
 
-**La salvedad, que importa:** el nombre del archivo está comprobado posición por posición, y las reglas de contenido (separador `|`, 33 campos en el RVIE, fechas DD/MM/AAAA, negativos como `-#.##`, anulados en 0.00) también. Pero el **orden** de 14 de las 33 posiciones del RVIE, y de 26 de las 28 del RCE, está deducido de fuentes secundarias y no tomado del texto de los anexos oficiales, que publican la estructura en Excel y no se pudieron leer durante el desarrollo.
+**Actualización del 2026-12-11, después de cotejar el layout.** La primera versión tenía 14 de las 33 posiciones del RVIE deducidas y el RCE prácticamente entero. El cotejo contra una segunda fuente independiente —el paquete `contaperu` 16.2.1, cuyo layout dice estar contrastado columna a columna contra una exportación real del SIRE y contra un RVIE y un RCE realmente presentados y aceptados— **encontró cuatro errores**, dos de ellos graves:
 
-Por eso el sistema entrega el archivo marcado `POR-VALIDAR_` hasta que alguien coteje el formato con la plantilla oficial ([cpe.sunat.gob.pe/estructura-de-archivos](https://cpe.sunat.gob.pe/estructura-de-archivos), Anexo N.º 3 para el RVIE y N.º 11 para el RCE), y la pantalla muestra el formato posición por posición marcando cuáles son del anexo y cuáles están deducidas. Es una revisión de pocos minutos por empresa. Corregir una posición es mover una línea en `SireLayout`.
+1. Faltaba el **ICBPER** en la posición 24 del RVIE, y eso corría «otros tributos», «total», «moneda» y «tipo de cambio» un lugar antes. El importe total habría caído en la columna de la moneda.
+2. El **RCE tenía 28 campos y tiene 41** (37 informados y 4 vacíos), con tres parejas de base e IGV según a qué se destina la adquisición, el año de la DUA y la dependencia aduanera.
+3. **La línea termina en pipe**, no solo separa con él. Mandar 33 campos sin ese pipe final devuelve el error 453 «la fila no cumple con la estructura».
+4. **Los importes van en soles**: el registro se lleva en moneda nacional, así que un comprobante en dólares se convierte por su tipo de cambio y la moneda original viaja en su columna. Se estaban escribiendo en la moneda del comprobante.
+
+También se corrigieron tres cosas menores: una nota de crédito va en negativo, la fecha de vencimiento va vacía salvo en los tipos que la exigen, y el texto se escribe en ASCII sin las barras que prohíbe la tabla 12 — pero esa regla es solo para el texto, no para las fechas, que llevan sus barras como parte del formato.
+
+Las dos fuentes ahora coinciden en las 33 posiciones del RVIE y las 41 del RCE. Aun así el archivo se entrega marcado `POR-VALIDAR_` hasta que alguien de la empresa coteje el formato con la plantilla oficial ([cpe.sunat.gob.pe/estructura-de-archivos](https://cpe.sunat.gob.pe/estructura-de-archivos), Anexo N.º 3 para el RVIE y N.º 11 para el RCE): nadie de este lado abrió ese Excel. La pantalla muestra el formato posición por posición marcando qué confirman las dos fuentes y qué se apoya solo en la segunda. Corregir una posición es mover una línea en `SireLayout`.
 
 ### 3. Consulta automática de RUC y DNI — *resuelto en este lote*
 
@@ -93,9 +100,9 @@ Ese reporte es la mejor demostración que tiene el producto, porque es la que la
 
 ## Pendiente de posicionamiento
 
-- **Modelo de precio.** Decidir si el plan se cobra por usuario o cerrado. Afecta contra quién se compara el producto.
+- **Modelo de precio.** Decidir si el plan se cobra por usuario o cerrado. Afecta contra quién se compara el producto. *Lo definen las áreas encargadas; mientras tanto el sistema queda con precios de prueba.*
 - **Depender de Nubefact.** Parte de la competencia vende explícitamente «sin depender de sistemas externos». Está bien para arrancar, pero es un costo variable y un argumento en contra que van a usar. Tenerlo presente para cuando el volumen justifique ser PSE.
-- **Cotejar el layout del SIRE** con la plantilla oficial, una vez, y corregir `SireLayout` con lo que resulte.
+- **Cotejar el layout del SIRE** con la plantilla oficial, una vez, y corregir `SireLayout` con lo que resulte. Ya se cotejó contra una segunda fuente y se corrigieron cuatro errores; falta el Excel de la SUNAT.
 - **Validar los presets contables** con un contador real que use CONCAR, y ajustar los layouts de fábrica con lo que indique.
 
 ## Fuentes
@@ -103,3 +110,4 @@ Ese reporte es la mejor demostración que tiene el producto, porque es la que la
 - SUNAT, [Sistema Integrado de Registros Electrónicos (SIRE)](https://emprender.sunat.gob.pe/comprobantes-libros/registros-libros-electronicos/sistema-integrado-registros-electronicos-sire) y [estructura de archivos](https://cpe.sunat.gob.pe/estructura-de-archivos)
 - Precios públicos de ACSOFT, KELUA, Adiasoft, iGEA, iSiore GO, Defontana Perú, Odoo y SAP Business One, octubre a diciembre de 2026
 - Benchmark de SPI Research sobre utilización facturable en empresas de servicios profesionales
+- `contaperu` 16.2.1 (PyPI), para cotejar el layout del SIRE: declara las fuentes oficiales por anexo y haber contrastado columna a columna contra archivos reales presentados y aceptados en agosto de 2026

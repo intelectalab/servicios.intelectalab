@@ -42,8 +42,8 @@ class SireController extends Controller
                     'key' => $book,
                     'label' => $label,
                     'code' => SireFileName::BOOKS[$book],
-                    'fields' => count($book === 'RCE' ? SireLayout::RCE : SireLayout::RVIE),
-                    'deduced' => SireLayout::deducedCount($book),
+                    'fields' => count(SireLayout::of($book)),
+                    'contrasted' => SireLayout::contrastedCount($book),
                     'layout' => SireLayout::describe($book),
                 ])->values(),
             'opportunities' => collect(SireFileName::OPPORTUNITIES)->map(fn (string $label, string $key) => ['key' => $key, 'label' => $label])->values(),
@@ -60,7 +60,7 @@ class SireController extends Controller
         $built = SireGenerator::build($tenantId, $book, $period, $issuer);
 
         return response()->json([
-            'rows' => array_map(fn (array $row) => implode(SireLayout::SEPARATOR, $row), array_slice($built['rows'], 0, 15)),
+            'rows' => array_map(fn (array $row) => SireGenerator::line($row), array_slice($built['rows'], 0, 15)),
             'layout' => $built['layout'],
             'totals' => $built['totals'],
             'warnings' => $built['warnings'],
@@ -98,10 +98,11 @@ class SireController extends Controller
         return response()->streamDownload(function () use ($built) {
             $out = fopen('php://output', 'w');
             foreach ($built['rows'] as $row) {
-                fwrite($out, implode(SireLayout::SEPARATOR, $row)."\r\n");
+                // Pipe final y CRLF: sin eso la SUNAT devuelve el error 453.
+                fwrite($out, SireGenerator::line($row)."\r\n");
             }
             fclose($out);
-        }, $fileName, ['Content-Type' => 'text/plain; charset=UTF-8']);
+        }, $fileName, ['Content-Type' => 'text/plain; charset=US-ASCII']);
     }
 
     /** Deja constancia de que el contador cotejó el layout de un libro, o la retira. */

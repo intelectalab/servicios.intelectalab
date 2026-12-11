@@ -545,12 +545,15 @@ export type LedgerExportPreview = {
 export type SireIndex = {
   issuer: { ruc: string; name: string };
   confirmed: Record<"RVIE" | "RCE", { by: string | null; at: string } | null>;
-  books: { key: "RVIE" | "RCE"; label: string; code: string; fields: number; deduced: number; layout: SireLayoutField[] }[];
+  books: { key: "RVIE" | "RCE"; label: string; code: string; fields: number; contrasted: number; layout: SireLayoutField[] }[];
   opportunities: { key: string; label: string }[];
 };
 
-/** Una posición del archivo del SIRE. `confidence` dice si el orden viene del anexo o está deducido. */
-export type SireLayoutField = { position: number; key: string; confidence: "OK" | "DED"; note: string };
+/**
+ * Una posición del archivo del SIRE. `confidence` dice de dónde sale su orden: "anexo" si el
+ * texto oficial y la segunda fuente coinciden, "contraste" si solo lo respalda la segunda.
+ */
+export type SireLayoutField = { position: number; key: string; confidence: "anexo" | "contraste"; note: string };
 
 /** Vista previa del registro: las primeras líneas tal como saldrán en el archivo. */
 export type SirePreview = {
