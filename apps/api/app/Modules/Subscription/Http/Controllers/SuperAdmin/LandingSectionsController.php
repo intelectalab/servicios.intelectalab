@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
  * Consola → Landing → Secciones: las secciones nuevas (por modelo), los textos fijos editables y
  * lo que ve la landing. Cada sección y los textos tienen borrador y publicado: se edita el borrador,
  * la vista previa lo muestra solo al superadmin y «Publicar» lo pasa a los visitantes. El orden y
- * los ocultos son los de LandingBlocksController (se aplican al guardar, como hasta ahora).
+ * los ocultos (LandingBlocksController) también tienen borrador; «Publicar cambios» publica todo junto.
  */
 class LandingSectionsController extends Controller
 {
@@ -93,20 +93,26 @@ class LandingSectionsController extends Controller
         PlatformAuditLogger::log($request->user()->id, $action, 'LandingSection', $id, $before, $after, $meta, self::CONNECTION);
     }
 
-    /** Orden de la landing con las claves de las secciones (las nuevas van al final, antes del llamado final). */
+    /** Orden en borrador (o el publicado, si no hay borrador), con las claves de las secciones. */
     private function blocks(): ?array
     {
-        return PlatformSettings::get(LandingBlocksController::KEY);
+        return PlatformSettings::get(LandingBlocksController::DRAFT) ?? PlatformSettings::get(LandingBlocksController::KEY);
     }
 
-    private function saveBlocks(array $after, Request $request): void
+    private function saveBlocks(array $after, Request $request, string $key = LandingBlocksController::DRAFT): void
     {
-        $before = $this->blocks();
+        $before = $key === LandingBlocksController::DRAFT ? $this->blocks() : PlatformSettings::get($key);
         if ($before === $after) {
             return;
         }
-        PlatformSettings::set(LandingBlocksController::KEY, $after);
-        PlatformAuditLogger::log($request->user()->id, 'platform.settings_updated', 'PlatformSettings', null, $before, $after, ['setting' => LandingBlocksController::KEY], self::CONNECTION);
+        PlatformSettings::set($key, $after);
+        PlatformAuditLogger::log($request->user()->id, 'platform.settings_updated', 'PlatformSettings', null, $before, $after, ['setting' => $key], self::CONNECTION);
+    }
+
+    /** Quita una clave del orden y de los ocultos. */
+    private static function without(array $blocks, string $key): array
+    {
+        return ['order' => array_values(array_diff($blocks['order'], [$key])), 'hidden' => array_values(array_diff($blocks['hidden'], [$key]))];
     }
 
     // ---- Consola ----
@@ -118,6 +124,7 @@ class LandingSectionsController extends Controller
         return response()->json([
             'data' => $rows->map(fn ($r) => $this->row($r))->values(),
             'blocks' => $this->blocks(),
+            'blocks_published' => PlatformSettings::get(LandingBlocksController::KEY),
             'texts' => ['draft' => self::dict(PlatformSettings::get(self::TEXTS_DRAFT) ?? PlatformSettings::get(self::TEXTS)), 'published' => self::dict(PlatformSettings::get(self::TEXTS))],
             'icons' => LandingContent::ICONS,
             'max' => LandingContent::MAX_SECTIONS,
@@ -248,12 +255,14 @@ class LandingSectionsController extends Controller
         $this->db()->table('landing_sections')->where('id', $row->id)->delete();
         $this->audit($request, 'platform.landing_section.delete', $row->id, ['type' => $row->type, 'name' => $row->name, 'draft' => self::decode($row->draft)], null, ['key' => $row->key]);
 
-        $blocks = $this->blocks();
-        if ($blocks && in_array($row->key, $blocks['order'], true)) {
-            $this->saveBlocks([
-                'order' => array_values(array_diff($blocks['order'], [$row->key])),
-                'hidden' => array_values(array_diff($blocks['hidden'], [$row->key])),
-            ], $request);
+        // Sale del orden en borrador y del publicado (una sección borrada nunca estuvo publicada).
+        $draft = PlatformSettings::get(LandingBlocksController::DRAFT);
+        if ($draft && in_array($row->key, $draft['order'], true)) {
+            $this->saveBlocks(self::without($draft, $row->key), $request);
+        }
+        $published = PlatformSettings::get(LandingBlocksController::KEY);
+        if ($published && in_array($row->key, $published['order'], true)) {
+            $this->saveBlocks(self::without($published, $row->key), $request, LandingBlocksController::KEY);
         }
 
         return response()->json(['deleted' => true]);
@@ -310,6 +319,67 @@ class LandingSectionsController extends Controller
         return response()->json(['draft' => self::dict($published), 'published' => self::dict($published)]);
     }
 
+    // ---- Publicar o descartar todo (editor en vivo) ----
+
+    /**
+     * «Publicar cambios»: el orden y los ocultos, los textos fijos y cada sección con cambios o sin
+     * publicar. Una sección a la que le falta algo obligatorio no se publica y vuelve en «skipped».
+     */
+    public function publishAll(Request $request): JsonResponse
+    {
+        $published = 0;
+        $skipped = [];
+
+        $draftBlocks = PlatformSettings::get(LandingBlocksController::DRAFT);
+        if ($draftBlocks !== null && $draftBlocks !== PlatformSettings::get(LandingBlocksController::KEY)) {
+            $this->saveBlocks($draftBlocks, $request, LandingBlocksController::KEY);
+            $published++;
+        }
+
+        $texts = PlatformSettings::get(self::TEXTS_DRAFT);
+        if ($texts !== null && $texts != (PlatformSettings::get(self::TEXTS) ?? [])) {
+            $this->publishTexts($request);
+            $published++;
+        }
+
+        foreach ($this->db()->table('landing_sections')->orderBy('created_at')->get() as $row) {
+            $draft = self::decode($row->draft);
+            if ($row->published !== null && $draft == self::decode($row->published)) {
+                continue;
+            }
+            try {
+                $this->publish($row->id, $request);
+                $published++;
+            } catch (ValidationException $e) {
+                $skipped[] = ['id' => $row->id, 'key' => $row->key, 'name' => $row->name, 'errors' => $e->errors()];
+            }
+        }
+
+        return response()->json(['published' => $published, 'skipped' => $skipped]);
+    }
+
+    /** «Descartar cambios»: todo vuelve a lo publicado (las secciones nunca publicadas siguen como borrador). */
+    public function discardAll(Request $request): JsonResponse
+    {
+        $published = PlatformSettings::get(LandingBlocksController::KEY);
+        $draft = PlatformSettings::get(LandingBlocksController::DRAFT);
+        if ($draft !== null && $draft !== $published) {
+            // Las secciones que siguen existiendo y no estaban en el orden publicado vuelven a su lugar por omisión.
+            $this->saveBlocks($published ?? ['order' => [], 'hidden' => []], $request);
+        }
+        $texts = PlatformSettings::get(self::TEXTS_DRAFT);
+        if ($texts !== null && $texts != (PlatformSettings::get(self::TEXTS) ?? [])) {
+            $this->discardTexts($request);
+        }
+        foreach ($this->db()->table('landing_sections')->whereNotNull('published')->get() as $row) {
+            if (self::decode($row->draft) != self::decode($row->published)) {
+                $this->discard($row->id, $request);
+            }
+        }
+
+        return $this->index();
+    }
+
     // ---- Lo que ve la landing ----
 
     /** Vista previa: borradores de secciones y textos. Solo con sesión de superadmin. */
@@ -331,7 +401,7 @@ class LandingSectionsController extends Controller
         $rows = $this->db()->table('landing_sections')->whereNotNull('published')->get();
 
         return response()->json([
-            'blocks' => $this->blocks(),
+            'blocks' => PlatformSettings::get(LandingBlocksController::KEY),
             'sections' => $rows->map(fn ($r) => ['key' => $r->key, 'type' => $r->type, 'content' => self::publicContent(self::decode($r->published) ?? [])])->values(),
             'texts' => self::dict(PlatformSettings::get(self::TEXTS)),
         ]);

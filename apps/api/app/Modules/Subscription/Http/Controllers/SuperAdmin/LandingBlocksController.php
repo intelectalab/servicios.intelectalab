@@ -9,12 +9,15 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Orden y visibilidad de los bloques de la landing. Lo cambia el superadmin desde «Modificar
- * Landing» y lo ven todos los visitantes (antes se guardaba solo en el navegador de quien editaba).
+ * Orden y visibilidad de los bloques de la landing. El superadmin lo cambia en «Modificar Landing»
+ * como borrador (DRAFT) y lo ven los visitantes al publicar (KEY), junto con textos y secciones.
  */
 class LandingBlocksController extends Controller
 {
     public const KEY = 'landing_blocks';
+
+    /** Borrador del orden y los ocultos: lo ve la vista previa; «Publicar cambios» lo pasa a KEY. */
+    public const DRAFT = 'landing_blocks_draft';
 
     /** Público: lo pide la landing al cargar. Sin configuración, la landing usa su orden de siempre. */
     public function show(): JsonResponse
@@ -50,12 +53,13 @@ class LandingBlocksController extends Controller
             // Solo se ocultan bloques que están en el orden.
             'hidden' => array_values(array_intersect($data['hidden'], $data['order'])),
         ];
-        $before = PlatformSettings::get(self::KEY);
+        // Se guarda como borrador: los visitantes siguen viendo el orden publicado.
+        $before = PlatformSettings::get(self::DRAFT) ?? PlatformSettings::get(self::KEY);
         if ($before === $after) {
             return response()->json(['blocks' => $after]);
         }
 
-        PlatformSettings::set(self::KEY, $after);
+        PlatformSettings::set(self::DRAFT, $after);
         PlatformAuditLogger::log(
             $request->user()->id,
             'platform.settings_updated',
@@ -63,7 +67,7 @@ class LandingBlocksController extends Controller
             null,
             $before,
             $after,
-            ['setting' => self::KEY],
+            ['setting' => self::DRAFT],
             PlatformDashboardController::CONNECTION,
         );
 

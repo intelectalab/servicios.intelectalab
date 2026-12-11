@@ -1,5 +1,5 @@
-import { LandingEditorView } from "@/components/superadmin/landing/LandingEditorView";
+import { LandingAdmin } from "@/components/superadmin/landing/LandingAdmin";
 
 export default function LandingEditorPage() {
-  return <LandingEditorView />;
+  return <LandingAdmin />;
 }

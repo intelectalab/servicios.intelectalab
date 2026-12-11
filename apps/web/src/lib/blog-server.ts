@@ -1,4 +1,5 @@
 import type { PublicBlogList, PublicBlogPost } from "@/types/blog";
+import type { LandingData } from "@/components/landing/LandingContent";
 
 /**
  * Lecturas del blog desde el servidor web (páginas /blog y /blog/[artículo]): así Google recibe la
@@ -12,11 +13,11 @@ function apiBase(): string {
   return `${(process.env.API_PROXY_TARGET ?? "http://127.0.0.1:8000").replace(/\/+$/, "")}/api`;
 }
 
-async function get<T>(path: string): Promise<T | null> {
+async function get<T>(path: string, revalidate = 60): Promise<T | null> {
   try {
     const res = await fetch(`${apiBase()}${path}`, {
       headers: { Accept: "application/json" },
-      next: { revalidate: 60 },
+      next: { revalidate },
       signal: AbortSignal.timeout(4000),
     });
     return res.ok ? ((await res.json()) as T) : null;
@@ -54,4 +55,9 @@ export async function fetchProvider(): Promise<PublicProvider | null> {
 /** Fecha corta en castellano (Lima): «1 dic. 2026». */
 export function blogDate(iso: string): string {
   return new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Lima" }).format(new Date(iso));
+}
+
+/** Contenido publicado de la landing (textos, orden, ocultos y secciones nuevas); se renueva cada 30 s. */
+export function fetchLandingContent(): Promise<LandingData | null> {
+  return get<LandingData>("/v1/public/landing", 30);
 }

@@ -26,10 +26,11 @@ export interface LandingData {
   texts: Record<string, Pair>;
 }
 
-const TextsContext = createContext<{ texts: Record<string, Pair>; lang: Lang }>({ texts: {}, lang: "es" });
+const TextsContext = createContext<{ texts: Record<string, Pair>; lang: Lang; live: boolean }>({ texts: {}, lang: "es", live: false });
 
-export function LandingTextsProvider({ texts, lang, children }: { texts: Record<string, Pair>; lang: Lang; children: ReactNode }) {
-  return <TextsContext.Provider value={{ texts, lang }}>{children}</TextsContext.Provider>;
+/** live: editor en vivo; cada texto editable queda marcado (data-t) para poder elegirlo con un clic. */
+export function LandingTextsProvider({ texts, lang, live = false, children }: { texts: Record<string, Pair>; lang: Lang; live?: boolean; children: ReactNode }) {
+  return <TextsContext.Provider value={{ texts, lang, live }}>{children}</TextsContext.Provider>;
 }
 
 /** El texto en el idioma pedido; sin inglés, el castellano. */
@@ -51,9 +52,9 @@ export function marked(text: string, mark?: string): ReactNode {
  * pasa al inglés con landing-en.ts); con cambio, el guardado en el idioma elegido.
  */
 export function T({ k, mark, children }: { k: string; mark?: string; children: ReactNode }) {
-  const { texts, lang } = useContext(TextsContext);
+  const { texts, lang, live } = useContext(TextsContext);
   const value = texts[k] ? (lang === "en" ? texts[k].en || texts[k].es : texts[k].es) : "";
-  if (!value) return <>{children}</>;
+  if (!value) return live ? <span data-t={k} style={{ display: "contents" }}>{children}</span> : <>{children}</>;
   return <span data-no-translate="" data-t={k} style={{ display: "contents" }}>{marked(value, mark)}</span>;
 }
 
@@ -259,23 +260,28 @@ export function SectionBody({ s, lang }: { s: LandingSection; lang: Lang }) {
  */
 export function LandingSections({ data, lang }: { data: LandingData | null; lang: Lang }) {
   const [hosts, setHosts] = useState<Map<string, HTMLElement>>(new Map());
+  // Los <section> se rehacen solo si cambia qué secciones hay, su modelo o su fondo: en el editor en
+  // vivo cada letra cambia el contenido, y eso lo dibujan los portales sin mover nada.
+  const shape = data ? data.sections.map((s) => `${s.key}:${s.type}:${s.content.background ?? "white"}`).join("|") : null;
+  const blocksSig = data ? JSON.stringify(data.blocks) : null;
 
   useEffect(() => {
     const host = document.getElementById("blocks");
-    if (!host || !data) return;
+    if (!host || shape === null) return;
     const made = new Map<string, HTMLElement>();
-    for (const s of data.sections) {
+    for (const part of shape ? shape.split("|") : []) {
+      const [key, type, bg] = part.split(":");
       const el = document.createElement("section");
-      el.dataset.block = s.key;
-      el.dataset.name = s.type;
-      el.id = s.key;
-      el.className = `${BG[s.content.background ?? "white"] ?? "sec"} ls ls-s-${s.type.replace("_", "-")}`;
+      el.dataset.block = key;
+      el.dataset.name = type;
+      el.id = key;
+      el.className = `${BG[bg] ?? "sec"} ls ls-s-${type.replace("_", "-")}`;
       // Lo escribió el superadmin en los dos idiomas: el diccionario de la landing no lo toca.
       el.setAttribute("data-no-translate", "");
-      host.appendChild(el);
-      made.set(s.key, el);
+      const cta = host.querySelector(':scope > [data-block="cta"]');
+      host.insertBefore(el, cta);
+      made.set(key, el);
     }
-    applyBlockOrder(host, data.blocks);
     // Los portales se dibujan cuando los <section> ya están en su lugar.
     let alive = true;
     queueMicrotask(() => { if (alive) setHosts(made); });
@@ -283,7 +289,13 @@ export function LandingSections({ data, lang }: { data: LandingData | null; lang
       alive = false;
       made.forEach((el) => el.remove());
     };
-  }, [data]);
+  }, [shape]);
+
+  useEffect(() => {
+    const host = document.getElementById("blocks");
+    if (!host || blocksSig === null) return;
+    applyBlockOrder(host, JSON.parse(blocksSig) as LandingBlocks | null);
+  }, [blocksSig, hosts]);
 
   if (!data) return null;
   return (

@@ -8,9 +8,9 @@ import { PickSelect } from "@/components/ui/pick-select";
 import { BACKGROUNDS, BUTTON_ACTIONS, MODEL_BY_TYPE, type FieldDef } from "./sectionModels";
 import { RichField } from "./RichField";
 
-type Lang = "es" | "en";
-type Obj = Record<string, unknown>;
-type Errors = Record<string, string[]>;
+export type Lang = "es" | "en";
+export type Obj = Record<string, unknown>;
+export type Errors = Record<string, string[]>;
 
 export interface AdminSection {
   id: string; key: string; type: string; name: string;
@@ -38,7 +38,7 @@ function videoUrl(v: unknown): string {
   return "";
 }
 
-function errorsOf(err: unknown): Errors {
+export function errorsOf(err: unknown): Errors {
   return err instanceof ApiError && err.errors ? (err.errors as Errors) : {};
 }
 
@@ -165,14 +165,7 @@ export function SectionEditor({
           {current.missing_en && <Badge tone="warning">Falta el inglés: se mostrará el castellano</Badge>}
           {dirty && <span className="app-muted">Cambios sin guardar</span>}
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Nombre en la consola *" hint="Solo lo ves tú, en la lista de secciones.">
-            <input className={INPUT} value={name} maxLength={80} onChange={(e) => { setName(e.target.value); setDirty(true); }} />
-          </Field>
-          <Box label="Fondo">
-            <PickSelect value={String(draft.background ?? "white")} onChange={(v) => change({ ...draft, background: v })} options={BACKGROUNDS} ariaLabel="Fondo" className={INPUT} />
-          </Box>
-        </div>
+        <NameAndBackground name={name} onName={(v) => { setName(v); setDirty(true); }} draft={draft} onDraft={change} />
 
         <div role="tablist" aria-label="Idioma de los textos" className="flex items-center gap-2">
           <span className="text-[13px] font-semibold">Textos en</span>
@@ -185,12 +178,36 @@ export function SectionEditor({
         </div>
         {lang === "en" && <Notice>En gris ves el castellano. Si dejas un texto vacío, la versión en inglés mostrará el castellano.</Notice>}
 
-        {model ? (
-          <Fields fields={model.fields} value={draft} onChange={change} lang={lang} errors={errors} path="" icons={icons} toast={toast} />
-        ) : <Notice tone="warn">Este modelo de sección no existe en esta versión de la consola.</Notice>}
+        <SectionFields type={section.type} draft={draft} onDraft={change} lang={lang} errors={errors} icons={icons} toast={toast} />
       </div>
     </Modal>
   );
+}
+
+/** Nombre interno y fondo de la sección (en la ventana y en el editor en vivo). */
+export function NameAndBackground({ name, onName, draft, onDraft, narrow = false }: {
+  name: string; onName: (v: string) => void; draft: Obj; onDraft: (v: Obj) => void; narrow?: boolean;
+}) {
+  return (
+    <div className={`grid gap-3 ${narrow ? "" : "sm:grid-cols-2"}`}>
+      <Field label="Nombre en la consola *" hint="Solo lo ves tú, en la lista de secciones.">
+        <input className={INPUT} value={name} maxLength={80} onChange={(e) => onName(e.target.value)} />
+      </Field>
+      <Box label="Fondo">
+        <PickSelect value={String(draft.background ?? "white")} onChange={(v) => onDraft({ ...draft, background: v })} options={BACKGROUNDS} ariaLabel="Fondo" className={INPUT} />
+      </Box>
+    </div>
+  );
+}
+
+/** Los campos del modelo de la sección, en el idioma elegido. */
+export function SectionFields({ type, draft, onDraft, lang, errors, icons, toast }: {
+  type: string; draft: Obj; onDraft: (v: Obj) => void; lang: Lang; errors: Errors; icons: string[];
+  toast: (text: string, tone?: "success" | "danger" | "warning") => void;
+}) {
+  const model = MODEL_BY_TYPE[type];
+  if (!model) return <Notice tone="warn">Este modelo de sección no existe en esta versión de la consola.</Notice>;
+  return <Fields fields={model.fields} value={draft} onChange={onDraft} lang={lang} errors={errors} path="" icons={icons} toast={toast} />;
 }
 
 function Fields({ fields, value, onChange, lang, errors, path, icons, toast }: {

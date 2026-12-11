@@ -84,10 +84,11 @@ export function savedLandingLang(): LandingLang {
   }
 }
 
-export function applyLandingLang(lang: LandingLang) {
+/** persist=false: el editor en vivo cambia el idioma de la vista sin tocar la preferencia guardada. */
+export function applyLandingLang(lang: LandingLang, persist = true) {
   current = lang;
   try {
-    window.localStorage.setItem(STORAGE_KEY, lang);
+    if (persist) window.localStorage.setItem(STORAGE_KEY, lang);
   } catch {
     // sin almacenamiento: el idioma vale para esta visita
   }

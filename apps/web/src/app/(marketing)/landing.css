@@ -2059,3 +2059,20 @@ legend i{font-style:normal;width:22px;height:22px;border-radius:4px;background:v
 .preview-bar{position:sticky;top:0;z-index:70;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px max(20px,env(safe-area-inset-left,0px));background:#B26E00;color:#fff;font:500 13.5px/1.4 var(--sans)}
 .preview-bar .ms{font-size:18px}
 .preview-bar a{margin-left:auto;color:#fff;font-weight:700;text-decoration:underline}
+
+/* ---- Editor en vivo (iframe de Consola → Modificar Landing) ---- */
+.intelecta-landing-container.live .fabs,.intelecta-landing-container.live .cookie,.intelecta-landing-container.live .chatbox{display:none!important}
+.intelecta-landing-container.live #blocks>[data-block],.intelecta-landing-container.live .hero,.intelecta-landing-container.live .ann{cursor:pointer}
+.live-outline{position:fixed;z-index:2147483000;pointer-events:none;border:2px solid var(--acc);border-radius:6px}
+.live-outline.sel{border-width:3px;box-shadow:0 0 0 4px var(--blue-50)}
+.live-outline.text{border:1.5px dashed var(--orange);border-radius:4px}
+.live-bar{position:fixed;z-index:2147483001;display:flex;align-items:center;gap:2px;padding:3px;border-radius:8px;background:var(--acc);color:var(--on-acc);box-shadow:var(--shadow-modal);font:600 12.5px/1 var(--sans)}
+.live-bar button{all:unset;box-sizing:border-box;display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 4px;border-radius:5px;cursor:pointer}
+.live-bar button:hover:not(:disabled){background:rgba(255,255,255,.2)}
+.live-bar button:disabled{opacity:.45;cursor:default}
+.live-bar button:focus-visible{outline:2px solid var(--on-acc);outline-offset:-2px}
+.live-bar .ms{font-size:18px}
+.live-bar .grip{cursor:grab;touch-action:none}
+.live-bar .nm{max-width:220px;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live-line{position:fixed;z-index:2147483001;height:4px;border-radius:2px;background:var(--orange);pointer-events:none}
+.live-line span{position:absolute;left:8px;top:-26px;padding:4px 8px;border-radius:6px;background:var(--orange-btn);color:#fff;font:600 12px/1.2 var(--sans);white-space:nowrap}

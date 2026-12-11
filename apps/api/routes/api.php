@@ -1390,6 +1390,8 @@ Route::prefix('v1')->group(function () {
             Route::post('/texts/publish', [$landing, 'publishTexts']);
             Route::post('/texts/discard', [$landing, 'discardTexts']);
             Route::get('/preview', [$landing, 'preview']);
+            Route::post('/publish', [$landing, 'publishAll']);
+            Route::post('/discard', [$landing, 'discardAll']);
         });
         // Libro de Reclamaciones: bandeja y respuesta.
         Route::prefix('complaints')->group(function () {

@@ -16,7 +16,7 @@ import { STATUS, SectionEditor, type AdminSection } from "./SectionEditor";
 type Pair = { es: string; en: string };
 type Texts = Record<string, Pair>;
 interface Blocks { order: string[]; hidden: string[] }
-interface Payload { data: AdminSection[]; blocks: Blocks | null; texts: { draft: Texts; published: Texts }; icons: string[]; max: number }
+interface Payload { data: AdminSection[]; blocks: Blocks | null; blocks_published?: Blocks | null; texts: { draft: Texts; published: Texts }; icons: string[]; max: number }
 
 interface Row { key: string; name: string; kind: string; section: AdminSection | null; hidden: boolean; pos: number; last: boolean }
 
@@ -24,7 +24,7 @@ const FIXED_NAME = Object.fromEntries(FIXED_BLOCKS);
 const FIXED_KEYS = FIXED_BLOCKS.map(([k]) => k);
 
 /** El inglés de siempre de un texto fijo (landing-en.ts); las partes *resaltadas* se traducen por separado. */
-function englishDefault(es: string): string {
+export function englishDefault(es: string): string {
   if (!es.includes("*")) return EN[es] ?? "";
   return es.split("*").map((part) => {
     const t = part.trim();
@@ -34,7 +34,7 @@ function englishDefault(es: string): string {
 }
 
 /** Orden completo: el guardado, con los bloques que falten (las secciones nuevas, antes del llamado final). */
-function fullOrder(blocks: Blocks | null, sections: AdminSection[]): string[] {
+export function fullOrder(blocks: Blocks | null, sections: AdminSection[]): string[] {
   const known = new Set([...FIXED_KEYS, ...sections.map((s) => s.key)]);
   const order = (blocks?.order ?? FIXED_KEYS).filter((k) => known.has(k));
   for (const k of FIXED_KEYS) if (!order.includes(k)) order.push(k);
@@ -46,7 +46,7 @@ function fullOrder(blocks: Blocks | null, sections: AdminSection[]): string[] {
   return order;
 }
 
-function firstError(err: unknown, fallback: string) {
+export function firstError(err: unknown, fallback: string) {
   if (err instanceof ApiError) return (err.errors && Object.values(err.errors)[0]?.[0]) || err.message || fallback;
   return fallback;
 }
@@ -108,7 +108,8 @@ export function LandingEditorView() {
 
   const publishedTexts = data?.texts.published ?? {};
   const textsChanged = !samePairs(texts, publishedTexts);
-  const pending = sections.filter((s) => s.status === "CHANGED").length + (textsChanged ? 1 : 0);
+  const blocksChanged = Boolean(data?.blocks) && JSON.stringify(data?.blocks) !== JSON.stringify(data?.blocks_published ?? null);
+  const pending = sections.filter((s) => s.status === "CHANGED").length + (textsChanged ? 1 : 0) + (blocksChanged ? 1 : 0);
 
   function updateSection(s: AdminSection) {
     setData((d) => (d ? { ...d, data: d.data.map((x) => (x.id === s.id ? s : x)) } : d));
@@ -120,7 +121,7 @@ export function LandingEditorView() {
     try {
       const res = await apiFetch<{ blocks: Blocks }>("/v1/superadmin/landing-blocks", { method: "PUT", body: JSON.stringify({ order: nextOrder, hidden: nextHidden }) });
       setData((d) => (d ? { ...d, blocks: res.blocks } : d));
-      toast(done, "success");
+      toast(`${done} Queda en borrador hasta «Publicar cambios».`, "success");
     } catch (err) {
       setData((d) => (d ? { ...d, blocks: before } : d));
       toast(firstError(err, "No se pudo guardar el orden."), "danger");
@@ -131,12 +132,12 @@ export function LandingEditorView() {
     const next = order.slice();
     const i = row.pos - 1;
     [next[i], next[i + d]] = [next[i + d], next[i]];
-    void saveBlocks(next, [...hidden], `«${row.name}» ${d < 0 ? "subió" : "bajó"} un lugar en la landing.`);
+    void saveBlocks(next, [...hidden], `«${row.name}» ${d < 0 ? "subió" : "bajó"} un lugar.`);
   }
 
   function toggleHidden(row: Row) {
     const next = row.hidden ? [...hidden].filter((k) => k !== row.key) : [...hidden, row.key];
-    void saveBlocks(order, next, row.hidden ? `«${row.name}» vuelve a verse en la landing.` : `«${row.name}» quedó oculto para los visitantes.`);
+    void saveBlocks(order, next, row.hidden ? `«${row.name}» vuelve a mostrarse.` : `«${row.name}» quedó oculto.`);
   }
 
   function openRow(row: Row) {
@@ -196,6 +197,21 @@ export function LandingEditorView() {
       return next;
     });
     setTextsDirty(true);
+  }
+
+  async function publishAll() {
+    setBusy(true);
+    try {
+      if (textsDirty) await apiFetch("/v1/superadmin/landing/texts", { method: "PUT", body: JSON.stringify({ texts }) });
+      const res = await apiFetch<{ published: number; skipped: { name: string; errors: Record<string, string[]> }[] }>("/v1/superadmin/landing/publish", { method: "POST" });
+      setReload((n) => n + 1);
+      if (res.skipped.length) toast(`Publicado, salvo «${res.skipped.map((s) => s.name).join("», «")}»: le falta algo obligatorio. Ábrela para ver qué.`, "warning");
+      else toast(res.published ? "Cambios publicados: ya los ven los visitantes." : "No había cambios por publicar.", "success");
+    } catch (err) {
+      toast(firstError(err, "No se pudo publicar."), "danger");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function openPreview() {
@@ -260,10 +276,11 @@ export function LandingEditorView() {
     <Screen>
       <PageHead
         title="Modificar Landing"
-        sub="Secciones nuevas a partir de modelos con el diseño de la landing, textos en castellano e inglés, orden y bloques ocultos. Las secciones y los textos se guardan como borrador hasta que los publicas."
+        sub="Secciones nuevas a partir de modelos con el diseño de la landing, textos en castellano e inglés, orden y bloques ocultos. Todo queda en borrador hasta «Publicar cambios»."
         actions={
           <>
             <Btn variant="secondary" onClick={openPreview}><Eye size={15} /> Vista previa</Btn>
+            <Btn variant="secondary" onClick={publishAll} disabled={!data || busy || pending + sections.filter((s) => s.status === "DRAFT").length === 0}><Send size={15} /> Publicar cambios</Btn>
             <Btn onClick={() => setCreating(true)} disabled={!data || sections.length >= (data?.max ?? 30)} title={data && sections.length >= data.max ? `Máximo ${data.max} secciones nuevas` : undefined}><Plus size={15} /> Nueva sección</Btn>
           </>
         }
@@ -279,7 +296,7 @@ export function LandingEditorView() {
 
       {error ? <Card><LoadError text="No se pudo cargar la landing." onRetry={() => setReload((n) => n + 1)} /></Card> : tab === "sections" ? (
         <>
-          <Notice>Subir, bajar y ocultar se aplican al instante para todos los visitantes. Las secciones nuevas no se ven hasta publicarlas. Pulsa una fila para editarla.</Notice>
+          <Notice>Subir, bajar, ocultar y las secciones nuevas quedan en borrador hasta «Publicar cambios», que publica todo junto. Pulsa una fila para editarla.</Notice>
           <div className="h-3" />
           <Card flush>
             <ClientTable table="landing_sections" title="Bloques de la landing" file="landing-bloques" cols={cols} rows={rows} rowKey={(r) => r.key}
@@ -348,8 +365,8 @@ export function LandingEditorView() {
   );
 }
 
-function NewSection({ order, names, onClose, onCreated, toast }: {
-  order: string[]; names: Record<string, string>; onClose: () => void; onCreated: (s: AdminSection) => void;
+export function NewSection({ order, names, onClose, onCreated, toast }: {
+  order: string[]; names: Record<string, string>; onClose: () => void; onCreated: (s: AdminSection, after: string) => void;
   toast: (text: string, tone?: "success" | "danger" | "warning") => void;
 }) {
   const [type, setType] = useState(MODELS[0].type);
@@ -363,7 +380,7 @@ function NewSection({ order, names, onClose, onCreated, toast }: {
     try {
       const s = await apiFetch<AdminSection>("/v1/superadmin/landing/sections", { method: "POST", body: JSON.stringify({ type, name, after }) });
       toast("Sección creada como borrador.", "success");
-      onCreated(s);
+      onCreated(s, after);
     } catch (err) {
       toast(firstError(err, "No se pudo crear la sección."), "danger");
     } finally {

@@ -48,6 +48,7 @@ class LandingSectionsTest extends TestCase
         Storage::fake('local');
         DB::connection('pgsql_platform')->table('landing_sections')->delete();
         PlatformSettings::set('landing_blocks', ['order' => ['cifras', 'faq', 'cta'], 'hidden' => []]);
+        PlatformSettings::set('landing_blocks_draft', ['order' => ['cifras', 'faq', 'cta'], 'hidden' => []]);
         PlatformSettings::set('landing_texts', []);
         PlatformSettings::set('landing_texts_draft', []);
     }
@@ -66,7 +67,8 @@ class LandingSectionsTest extends TestCase
         $s = $this->create('cta', 'Llamado de diciembre');
         $this->assertMatchesRegularExpression('/^s-[0-9a-f]{8}$/', $s['key']);
         $this->assertSame('DRAFT', $s['status']);
-        $this->assertSame(['cifras', 'faq', $s['key'], 'cta'], PlatformSettings::get('landing_blocks')['order'], 'La sección nueva entra antes del llamado final.');
+        $this->assertSame(['cifras', 'faq', $s['key'], 'cta'], PlatformSettings::get('landing_blocks_draft')['order'], 'La sección nueva entra antes del llamado final (en el orden en borrador).');
+        $this->assertSame(['cifras', 'faq', 'cta'], PlatformSettings::get('landing_blocks')['order'], 'El orden publicado no cambia.');
 
         // Publicar exige lo obligatorio en castellano y un botón con acción.
         $this->postJson("/api/v1/superadmin/landing/sections/{$s['id']}/publish")->assertStatus(422)->assertJsonValidationErrors(['title']);
@@ -99,7 +101,7 @@ class LandingSectionsTest extends TestCase
         $this->deleteJson("/api/v1/superadmin/landing/sections/{$s['id']}")->assertStatus(422);
         $this->postJson("/api/v1/superadmin/landing/sections/{$s['id']}/unpublish")->assertOk()->assertJsonPath('status', 'DRAFT');
         $this->deleteJson("/api/v1/superadmin/landing/sections/{$s['id']}")->assertOk();
-        $this->assertSame(['cifras', 'faq', 'cta'], PlatformSettings::get('landing_blocks')['order']);
+        $this->assertSame(['cifras', 'faq', 'cta'], PlatformSettings::get('landing_blocks_draft')['order']);
 
         foreach (['create', 'update', 'publish', 'discard', 'unpublish', 'delete'] as $action) {
             $this->getJson("/api/v1/superadmin/audit?action=platform.landing_section.{$action}")->assertOk()->assertJsonPath('data.0.action', "platform.landing_section.{$action}");
@@ -188,7 +190,7 @@ class LandingSectionsTest extends TestCase
         $copy = $this->postJson("/api/v1/superadmin/landing/sections/{$t['id']}/duplicate")->assertCreated()->json();
         $this->assertSame('DRAFT', $copy['status']);
         $this->assertSame('Muy bueno', $copy['draft']['items'][0]['quote']['es']);
-        $order = PlatformSettings::get('landing_blocks')['order'];
+        $order = PlatformSettings::get('landing_blocks_draft')['order'];
         $this->assertSame(array_search($t['key'], $order, true) + 1, array_search($copy['key'], $order, true));
     }
 
@@ -211,5 +213,60 @@ class LandingSectionsTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->assertSame('New *title*', $this->getJson('/api/v1/public/landing')->json('texts')['hero.title']['en']);
         $this->getJson('/api/v1/superadmin/audit?action=platform.landing_texts.publish')->assertOk()->assertJsonPath('data.0.action', 'platform.landing_texts.publish');
+    }
+
+    public function test_order_is_a_draft_and_publish_all_publishes_everything_that_is_complete(): void
+    {
+        $this->signIn($this->superAdmin());
+        $ok = $this->create('cta', 'Completa');
+        $ok = $this->save($ok, ['title' => ['es' => 'Pruebe', 'en' => 'Try'], 'button' => ['action' => 'demo', 'label' => ['es' => 'Demo', 'en' => 'Demo']]])->assertOk()->json();
+        $bad = $this->create('cta', 'Incompleta');
+
+        // Mover y ocultar queda en borrador: la landing pública sigue igual, la vista previa lo muestra.
+        $order = ['faq', 'cifras', $ok['key'], $bad['key'], 'cta'];
+        $this->putJson('/api/v1/superadmin/landing-blocks', ['order' => $order, 'hidden' => ['cifras']])->assertOk()->assertJsonPath('blocks.order', $order);
+        $this->putJson('/api/v1/superadmin/landing/texts', ['texts' => ['hero.title' => ['es' => 'Nuevo título', 'en' => 'New title']]])->assertOk();
+        $this->assertSame($order, $this->getJson('/api/v1/superadmin/landing/preview')->json('blocks.order'));
+        $index = $this->getJson('/api/v1/superadmin/landing/sections')->assertOk()->json();
+        $this->assertSame($order, $index['blocks']['order']);
+        $this->assertSame(['cifras', 'faq', 'cta'], $index['blocks_published']['order']);
+        $this->app['auth']->forgetGuards();
+        $public = $this->getJson('/api/v1/public/landing')->assertOk()->json();
+        $this->assertSame(['cifras', 'faq', 'cta'], $public['blocks']['order']);
+        $this->assertSame([], $public['sections']);
+        $this->assertSame([], $public['texts']);
+
+        // Publicar todo: orden, textos y la sección completa; la incompleta vuelve con sus errores.
+        $this->signIn($this->superAdmin());
+        $res = $this->postJson('/api/v1/superadmin/landing/publish')->assertOk()->json();
+        $this->assertSame(3, $res['published']);
+        $this->assertCount(1, $res['skipped']);
+        $this->assertSame($bad['id'], $res['skipped'][0]['id']);
+        $this->assertArrayHasKey('title', $res['skipped'][0]['errors']);
+        $this->app['auth']->forgetGuards();
+        $public = $this->getJson('/api/v1/public/landing')->assertOk()->json();
+        $this->assertSame($order, $public['blocks']['order']);
+        $this->assertSame(['cifras'], $public['blocks']['hidden']);
+        $this->assertSame([$ok['key']], array_column($public['sections'], 'key'));
+        $this->assertSame('Nuevo título', $public['texts']['hero.title']['es']);
+
+        // Descartar todo: el orden, los textos y las secciones con cambios vuelven a lo publicado.
+        $this->signIn($this->superAdmin());
+        $this->getJson('/api/v1/superadmin/audit?action=platform.landing_texts.publish')->assertOk()->assertJsonPath('data.0.action', 'platform.landing_texts.publish');
+        $ok = collect($this->getJson('/api/v1/superadmin/landing/sections')->json('data'))->firstWhere('id', $ok['id']);
+        $this->save($ok, [...$ok['draft'], 'title' => ['es' => 'Cambiado', 'en' => 'Changed']])->assertOk()->assertJsonPath('status', 'CHANGED');
+        $this->putJson('/api/v1/superadmin/landing-blocks', ['order' => array_reverse($order), 'hidden' => []])->assertOk();
+        $this->putJson('/api/v1/superadmin/landing/texts', ['texts' => []])->assertOk();
+        $index = $this->postJson('/api/v1/superadmin/landing/discard')->assertOk()->json();
+        $this->assertSame($order, $index['blocks']['order']);
+        $this->assertSame('Nuevo título', $index['texts']['draft']['hero.title']['es']);
+        $statuses = array_column($index['data'], 'status', 'name');
+        $this->assertEquals(['Completa' => 'PUBLISHED', 'Incompleta' => 'DRAFT'], $statuses);
+
+        // Una empresa no publica.
+        $this->makeTenant(['CRM']);
+        $this->signIn($this->makeUser('Administrador', ['tenant.manage']));
+        $this->postJson('/api/v1/superadmin/landing/publish')->assertForbidden();
+        $this->postJson('/api/v1/superadmin/landing/discard')->assertForbidden();
     }
 }

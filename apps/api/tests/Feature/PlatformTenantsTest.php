@@ -301,7 +301,8 @@ class PlatformTenantsTest extends TestCase
             ->assertOk()->assertJsonPath('blocks', ['order' => ['planes', 'hero', 'faq'], 'hidden' => ['faq']]);
         $this->getJson('/api/v1/superadmin/audit?action=platform.settings_updated')->assertOk()->assertJsonPath('data.0.action', 'platform.settings_updated');
 
-        // Cualquier visitante (sin sesión) recibe lo mismo.
+        // Queda en borrador hasta «Publicar cambios»; luego cualquier visitante (sin sesión) recibe lo mismo.
+        $this->postJson('/api/v1/superadmin/landing/publish')->assertOk();
         $this->app['auth']->forgetGuards();
         $this->flushSession();
         $this->getJson("/api/v1/public/landing-blocks")->assertOk()->assertJsonPath('blocks.order', ['planes', 'hero', 'faq']);
