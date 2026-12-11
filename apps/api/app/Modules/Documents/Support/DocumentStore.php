@@ -102,6 +102,10 @@ class DocumentStore
         }
 
         $scan = app(AntivirusScanner::class)->scan($file->getRealPath());
+        // Sin análisis no se guarda: mejor pedir que lo suban otra vez que dejarlo entrar a ciegas.
+        if ($scan->failed()) {
+            throw ValidationException::withMessages(['file' => ['El antivirus no está respondiendo, así que este archivo no se analizó y no se guardó. Vuelve a intentarlo en unos minutos o avisa a soporte.']]);
+        }
         if ($scan->infected() && ! $quarantine) {
             throw ValidationException::withMessages(['file' => ['El antivirus encontró una amenaza en este archivo ('.$scan->threat.'). No se guardó.']]);
         }

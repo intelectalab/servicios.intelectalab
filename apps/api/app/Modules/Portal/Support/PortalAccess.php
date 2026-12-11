@@ -60,7 +60,7 @@ class PortalAccess
         'documents' => [['view'], 'Los marcados como visibles en el portal, con enlace temporal.'],
         'billing' => [['view'], 'Sus comprobantes emitidos, con su PDF.'],
         'receivables' => [['view'], 'Sus saldos pendientes y el estado de cuenta.'],
-        'payments' => [['view'], 'Sus pagos, con su recibo. Pagar en línea: sin pasarela conectada.'],
+        'payments' => [['view', 'create'], 'Sus pagos, con su recibo. Pagar en línea con las pasarelas que la empresa tenga activas (Izipay, Mercado Pago o PayPal); el cobro lo confirma el proveedor, no el navegador.'],
         'tickets' => [['view', 'create', 'manage'], 'Los suyos. Crear y responder: Portal Admin (Solo lectura solo los ve). Nunca ve las notas internas.'],
         'warranty' => [[], 'Aún no en el portal: los reclamos los registra la empresa.'],
         'portal' => [['view', 'create'], 'Sus solicitudes de servicio y de renovación.'],

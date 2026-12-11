@@ -8,6 +8,11 @@ return [
         'driver' => env('HR_SAAS_DRIVER', 'http'),
     ],
 
+    // SaaS contable (D-43): http = entrega real; fake = simulador, solo fuera de producción.
+    'accounting_saas' => [
+        'driver' => env('ACCOUNTING_SAAS_DRIVER', 'http'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

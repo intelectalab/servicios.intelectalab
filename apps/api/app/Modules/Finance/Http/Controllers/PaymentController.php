@@ -12,6 +12,7 @@ use App\Modules\Finance\Models\Receivable;
 use App\Modules\Finance\Models\ReceivableMovement;
 use App\Modules\Finance\Models\Refund;
 use App\Modules\Finance\Support\Billing;
+use App\Modules\Finance\Support\PaymentApplication;
 use App\Modules\Finance\Support\Treasury;
 use App\Services\AuditHistory;
 use App\Services\AuditLogger;
@@ -338,28 +339,21 @@ class PaymentController extends Controller
             ->selectRaw(self::ACCOUNT_NAME.' AS account_name');
     }
 
-    /** Lo aplicado hoy a cuentas por cobrar. */
+    /** Lo aplicado hoy a cuentas por cobrar. Vive en PaymentApplication: lo comparten pantalla y pasarela. */
     private function allocated(Payment $payment): float
     {
-        return round((float) DB::table('payment_allocations')->where('payment_id', $payment->id)->sum('amount'), 2);
+        return PaymentApplication::allocated($payment);
     }
 
     /** Lo que queda del cobro sin aplicar ni reembolsar. */
     private function free(Payment $payment): float
     {
-        return round((float) $payment->amount - (float) $payment->refunded_amount - $this->allocated($payment), 2);
+        return PaymentApplication::free($payment);
     }
 
     private function statusOf(Payment $payment): string
     {
-        $allocated = $this->allocated($payment);
-
-        return match (true) {
-            (float) $payment->refunded_amount >= (float) $payment->amount - 0.009 => 'REFUNDED',
-            $allocated < 0.01 => 'CONFIRMED',
-            $allocated + (float) $payment->refunded_amount >= (float) $payment->amount - 0.009 => 'ALLOCATED',
-            default => 'PARTIALLY_ALLOCATED',
-        };
+        return PaymentApplication::statusOf($payment);
     }
 
     /**
@@ -370,63 +364,7 @@ class PaymentController extends Controller
      */
     private function allocateInto(Request $request, Payment $payment, ?array $receivableIds): float
     {
-        $available = $this->free($payment);
-
-        // Por su modelo: solo las cuentas que la persona alcanza. Se bloquean hasta terminar.
-        $targets = Receivable::query()
-            ->where('customer_id', $payment->customer_id)->where('currency', $payment->currency)->whereIn('status', Receivable::OPEN)
-            ->when($receivableIds !== null, fn ($q) => $q->whereIn('id', $receivableIds))
-            ->orderByRaw('due_date ASC NULLS LAST')->orderBy('created_at')->orderBy('id')
-            ->lockForUpdate()->get();
-
-        $applied = 0.0;
-        foreach ($targets as $receivable) {
-            if ($available < 0.01) {
-                break;
-            }
-            $amount = round(min($available, (float) $receivable->balance_amount), 2);
-            if ($amount < 0.01) {
-                continue;
-            }
-
-            // En dólares la cuenta nació al tipo de cambio de la emisión y se cobra al del día del cobro.
-            $difference = 0.0;
-            if ($payment->currency === 'USD' && $payment->exchange_rate) {
-                $issuedAt = (float) DB::table('invoices')->where('id', $receivable->invoice_id)->value('exchange_rate');
-                $difference = $issuedAt > 0 ? round($amount * ((float) $payment->exchange_rate - $issuedAt), 2) : 0.0;
-            }
-
-            $allocation = PaymentAllocation::where('payment_id', $payment->id)->where('receivable_id', $receivable->id)->first();
-            if ($allocation) {
-                $allocation->update(['amount' => round((float) $allocation->amount + $amount, 2), 'fx_difference_pen' => round((float) $allocation->fx_difference_pen + $difference, 2)]);
-            } else {
-                PaymentAllocation::create([
-                    'tenant_id' => $payment->tenant_id, 'payment_id' => $payment->id, 'receivable_id' => $receivable->id,
-                    'amount' => $amount, 'fx_difference_pen' => $difference,
-                ]);
-            }
-            // El saldo y el estado de la cuenta los actualiza la base con este movimiento.
-            $movement = ReceivableMovement::create([
-                'tenant_id' => $payment->tenant_id, 'receivable_id' => $receivable->id, 'movement_type' => 'PAYMENT',
-                'amount' => -1 * $amount, 'reference' => $payment->payment_number, 'payment_id' => $payment->id, 'created_by' => $request->user()->id,
-            ]);
-            // La diferencia de cambio de esta aplicación va al libro diario.
-            Posting::receivableFx($payment->tenant_id, $movement->id, $difference, LocalTime::today()->toDateString(), $payment->payment_number, $payment->customer_id, $request->user()->id);
-
-            $available = round($available - $amount, 2);
-            $applied = round($applied + $amount, 2);
-        }
-
-        if ($applied >= 0.01) {
-            $previous = $payment->status;
-            $payment->update(['status' => $this->statusOf($payment)]);
-            $this->audit($request, $payment, 'payment.allocate', array_filter([
-                'from' => $previous !== $payment->status ? $previous : null, 'to' => $previous !== $payment->status ? $payment->status : null,
-                'amount' => $applied,
-            ]));
-        }
-
-        return $applied;
+        return PaymentApplication::apply($payment, $receivableIds, $request->user()->id);
     }
 
     private function row(Payment $payment): array

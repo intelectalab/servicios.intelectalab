@@ -70,8 +70,9 @@ class PortalFinanceController extends Controller
                 ...(array) $row, 'amount' => (float) $row->amount, 'refunded_amount' => (float) $row->refunded_amount,
                 'paid_at' => $row->paid_at ? Carbon::parse($row->paid_at)->toIso8601String() : null,
             ]),
-            // La pasarela de pago no está conectada: el portal lo dice y no simula el pago.
-            'online_payment' => false,
+            // Pasarelas de pago activas de la empresa. Vacío = el portal avisa que no se puede pagar
+            // por ahí todavía, y no simula nada.
+            'online_payment' => count(\App\Modules\Finance\Gateways\PaymentIntents::available((string) $request->attributes->get('tenant_id'))) > 0,
         ]);
     }
 

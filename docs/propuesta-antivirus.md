@@ -46,8 +46,8 @@ Si no la tiene, **seguir con D** hasta mover el ERP a un servidor propio o ampli
 1. **Medir antes** (`free -h`, uso actual de los 7 sitios) y decidir con el equipo.
 2. **Respaldo y vuelta atrás.** Antes de instalar, dejar un `LEEME` en `/root/backups/` con cómo desinstalar: `apt remove clamav-daemon clamav-freshclam`. Mirar que no haya otro `apt` corriendo.
 3. **Instalar** `clamav-daemon` y `clamav-freshclam`. Solo escucha por un socket local; no abre puertos.
-4. **En el ERP:** escribir la clase `ClamAvScanner` y poner `DOCUMENTS_ANTIVIRUS=clamav` en su `.env`. Si el antivirus no responde, el archivo **no se acepta** (mejor que guardarlo sin analizar).
-5. **Volver a analizar** los archivos marcados "SIMULATED" con una orden del ERP.
+4. **En el ERP:** ~~escribir la clase `ClamAvScanner`~~ **ya está escrita** (`app/Modules/Documents/Antivirus/ClamAvScanner.php`, habla INSTREAM por el socket de `clamd`); solo falta poner `DOCUMENTS_ANTIVIRUS=clamav` en el `.env` del servidor y comprobar que `CLAMAV_SOCKET` apunta al socket real. Si el antivirus no responde, el archivo **no se acepta** (mejor que guardarlo sin analizar): eso lo hace `DocumentStore` con el estado `FAILED`.
+5. **Volver a analizar** los archivos marcados "SIMULATED": `php artisan documents:rescan` (toda la plataforma), `--tenant=EMP-XXXX` para una empresa, `--engine=all` para todos los archivos. Un archivo que ahora dé amenaza deja su documento en cuarentena y fuera del portal; uno que no se pudo analizar se deja como estaba.
 6. **Medir después** y comparar con el paso 1.
 
 A quién afecta: solo al ERP (`servicios.intelectalab.com`). Los demás proyectos solo notarían la memoria que use `clamd`, y por eso se mide antes y después.

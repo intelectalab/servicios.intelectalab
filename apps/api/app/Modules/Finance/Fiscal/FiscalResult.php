@@ -32,8 +32,12 @@ final class FiscalResult
         return new self('REJECTED', $message, $code, null, null, $raw);
     }
 
-    public static function pending(?string $message = null, array $raw = []): self
+    /**
+     * Recibido, sin respuesta de SUNAT todavía. En una baja, `$code` es el ticket con el que
+     * después se consulta (ver `FiscalVoidProvider`).
+     */
+    public static function pending(?string $message = null, ?string $code = null, array $raw = []): self
     {
-        return new self('PENDING', $message ?? 'Recibido por el proveedor; SUNAT aún no responde.', null, null, null, $raw);
+        return new self('PENDING', $message ?? 'Recibido por el proveedor; SUNAT aún no responde.', $code, null, null, $raw);
     }
 }

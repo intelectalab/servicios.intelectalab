@@ -15,4 +15,10 @@ final class ScanResult
     {
         return $this->status === 'INFECTED';
     }
+
+    /** El motor no respondió: el archivo quedó sin analizar y no se acepta. */
+    public function failed(): bool
+    {
+        return $this->status === 'FAILED';
+    }
 }

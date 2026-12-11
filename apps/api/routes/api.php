@@ -127,6 +127,12 @@ Route::prefix('v1')->group(function () {
     // Cambios del SaaS de RRHH (contrato docs/14-INTEGRACION-RRHH.md): sin sesión, con firma HMAC de la conexión.
     Route::post('/webhooks/hr-saas', \App\Modules\Personal\Http\Controllers\HrWebhookController::class)->middleware('throttle:120,1,hr-webhook');
 
+    // Avisos de las pasarelas de pago (Izipay, Mercado Pago, PayPal): sin sesión. La empresa sale
+    // del id de conexión de la URL y cada proveedor comprueba su propia firma antes de tocar nada.
+    Route::post('/webhooks/payments/{provider}/{connection}', \App\Modules\Finance\Http\Controllers\PaymentWebhookController::class)
+        ->whereIn('provider', ['izipay', 'mercadopago', 'paypal'])->whereUuid('connection')
+        ->middleware('throttle:240,1,payment-webhook');
+
     // Descarga de un adjunto guardado en el disco del servidor: sin sesión, solo con el enlace firmado que vence.
     Route::get('/files/{path}', \App\Modules\Documents\Http\Controllers\DocumentFileController::class)
         ->where('path', '.*')->middleware(['signed', 'throttle:60,1,files'])->name('documents.file');
@@ -889,6 +895,19 @@ Route::prefix('v1')->group(function () {
             Route::post('/payments/{payment}/refund', [PaymentController::class, 'refund']);
         });
 
+        // Pasarelas de pago del portal (Izipay, Mercado Pago, PayPal): su configuración y el
+        // seguimiento de los intentos. El cobro que generan es uno normal, en Cobros.
+        $gateways = \App\Modules\Finance\Http\Controllers\PaymentGatewayController::class;
+        Route::middleware('permission:payment_gateways.view')->group(function () use ($gateways) {
+            Route::get('/payment-gateways', [$gateways, 'index']);
+            Route::get('/payment-gateways/intents', [$gateways, 'intents']);
+        });
+        Route::middleware('permission:payment_gateways.manage')->group(function () use ($gateways) {
+            Route::put('/payment-gateways/{provider}', [$gateways, 'save']);
+            Route::post('/payment-gateways/{provider}/activate', [$gateways, 'activate']);
+            Route::post('/payment-gateways/{provider}/deactivate', [$gateways, 'deactivate']);
+        });
+
         // Servicios recurrentes: instancias, ciclos y renovaciones
         Route::middleware('permission:recurring.view')->group(function () {
             Route::get('/recurring', [RecurringController::class, 'index']);
@@ -1003,6 +1022,24 @@ Route::prefix('v1')->group(function () {
         });
         Route::middleware('permission:payment_batches.confirm')->group(function () {
             Route::post('/payment-batches/{paymentBatch}/confirm', [PaymentBatchController::class, 'confirm'])->whereUuid('paymentBatch');
+        });
+
+        // Integración contable (D-43): hechos contables enviados al SaaS contable. Va en paralelo
+        // a la contabilidad interna de abajo; la empresa decide con cuál se queda.
+        $accountingSync = \App\Modules\Accounting\Http\Controllers\AccountingSyncController::class;
+        Route::prefix('accounting-sync')->group(function () use ($accountingSync) {
+            Route::middleware('permission:accounting_sync.view')->group(function () use ($accountingSync) {
+                Route::get('/connection', [$accountingSync, 'status']);
+                Route::get('/events', [$accountingSync, 'events']);
+                Route::get('/mapping', [$accountingSync, 'mapping']);
+            });
+            Route::middleware('permission:accounting_sync.manage')->group(function () use ($accountingSync) {
+                Route::put('/connection', [$accountingSync, 'saveConnection']);
+                Route::post('/connection/activate', [$accountingSync, 'activate']);
+                Route::post('/connection/deactivate', [$accountingSync, 'deactivate']);
+                Route::put('/mapping', [$accountingSync, 'updateMapping']);
+                Route::post('/events/{fact}/resend', [$accountingSync, 'resend'])->whereUuid('fact');
+            });
         });
 
         // Contabilidad: libro diario, mayor y balance, estados financieros, plan de cuentas y periodos
@@ -1503,6 +1540,13 @@ Route::prefix('v1')->group(function () {
             Route::get('/invoices/{invoice}', [PortalFinanceController::class, 'invoice']);
             Route::get('/payments/{payment}', [PortalFinanceController::class, 'payment']);
             Route::get('/statement', [PortalFinanceController::class, 'statement']);
+        });
+
+        // Pagar en línea: solo con la sección `pay` del usuario del portal.
+        Route::middleware('portal.section:pay')->group(function () {
+            Route::get('/payment-gateways', [\App\Modules\Finance\Http\Controllers\PaymentGatewayController::class, 'portalOptions']);
+            Route::post('/invoices/{invoice}/pay', [\App\Modules\Finance\Http\Controllers\PaymentGatewayController::class, 'portalPay'])->whereUuid('invoice');
+            Route::get('/payment-intents/{intent}', [\App\Modules\Finance\Http\Controllers\PaymentGatewayController::class, 'portalIntent'])->whereUuid('intent');
         });
 
         Route::middleware('portal.section:support')->group(function () {

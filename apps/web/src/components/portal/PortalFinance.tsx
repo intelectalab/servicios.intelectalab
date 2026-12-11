@@ -12,9 +12,10 @@ import type { Contract } from "@/types/commercial";
 import type { ExportColumn } from "@/lib/export-table";
 import type { PortalDocument, PortalFinance as FinanceData, PortalInvoiceRow, PortalPaymentRow, PortalReceivable, PortalStatement } from "@/lib/portal";
 import type { InvoiceDetail, PaymentDetail } from "@/types/finance";
-import { Badge, Btn, Card, Chip, DataTable, LoadError, Modal, Notice, type Column } from "@/components/ui/proto";
+import { Badge, Btn, Card, Chip, DataTable, LoadError, Modal, type Column } from "@/components/ui/proto";
 import { PortalTitle, usePortal } from "./PortalShell";
 import { PortalExport } from "./PortalExport";
+import { PortalPayModal } from "./PortalPayModal";
 
 function errorText(err: unknown, fallback: string) {
   return err instanceof ApiError ? (err.errors && Object.values(err.errors)[0]?.[0]) || err.message : fallback;
@@ -300,13 +301,13 @@ export function PortalInvoices() {
       )}
 
       {paying && (
-        <Modal title="Pagar en línea" size="sm" onClose={() => setPaying(false)} footer={<Btn onClick={() => setPaying(false)}>Entendido</Btn>}>
-          <Notice>El pago en línea aún no está disponible: {me.company_name} todavía no conectó su pasarela de pagos.</Notice>
-          <p>
-            Para pagar <strong className="tabular-nums">{money(pickedTotal, pickedCurrency)}</strong> usa las cuentas que figuran en tus
-            comprobantes o coordina con tu ejecutivo. Cuando registremos tu pago, verás el saldo actualizado aquí.
-          </p>
-        </Modal>
+        <PortalPayModal
+          rows={picked}
+          companyName={me.company_name}
+          onClose={() => setPaying(false)}
+          // Al cerrar después de haber abierto un pago se recarga: el saldo lo dice el servidor.
+          onDone={() => setReload((n) => n + 1)}
+        />
       )}
     </>
   );

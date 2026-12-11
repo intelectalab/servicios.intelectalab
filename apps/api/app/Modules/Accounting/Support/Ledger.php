@@ -114,6 +114,11 @@ class Ledger
             ]);
         }
 
+        // Si la empresa tiene un SaaS contable conectado, el mismo asiento sale como hecho
+        // contable (D-43). Va en esta transacción: si el documento se deshace, el hecho tampoco
+        // existió. Sin conexión activa no hace nada. La contabilidad interna no cambia.
+        \App\Modules\Accounting\Sync\AccountingGateway::publish($tenantId, $id);
+
         return $id;
     }
 

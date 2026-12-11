@@ -70,12 +70,25 @@ class FiscalGateway
             $result = FiscalResult::rejected('No se pudo comunicar con el proveedor de facturación electrónica. Reintenta el envío.');
         }
 
-        DB::transaction(function () use ($invoice, $tenantId, $userId, $result) {
+        self::record($invoice, $tenantId, $userId, $result);
+    }
+
+    /**
+     * Guarda lo que respondió el proveedor: en `fiscal_documents`, en el comprobante y en
+     * auditoría. Lo comparten el envío y la consulta de `poll`.
+     *
+     * @param  bool  $sending  true en un envío o reintento (marca la hora de envío); false en una
+     *                         consulta, que no vuelve a enviar nada y conserva la hora original.
+     */
+    private static function record(Invoice $invoice, string $tenantId, ?string $userId, FiscalResult $result, bool $sending = true): void
+    {
+        DB::transaction(function () use ($invoice, $tenantId, $userId, $result, $sending) {
             $seriesId = DB::table('fiscal_series')->where('tenant_id', $tenantId)
                 ->where('document_type', $invoice->invoice_type)->where('series', $invoice->series)->value('id');
 
             $key = ['tenant_id' => $tenantId, 'document_type' => $invoice->invoice_type, 'series' => $invoice->series, 'number' => $invoice->number];
-            $documentId = DB::table('fiscal_documents')->where($key)->value('id') ?? (string) Str::uuid();
+            $existing = DB::table('fiscal_documents')->where($key)->first(['id', 'sent_at']);
+            $documentId = $existing->id ?? (string) Str::uuid();
             DB::table('fiscal_documents')->updateOrInsert($key, [
                 'id' => $documentId,
                 'invoice_id' => $invoice->id,
@@ -84,7 +97,8 @@ class FiscalGateway
                 'sunat_status' => $result->code,
                 'xml_hash' => $result->hash && strlen($result->hash) === 64 ? $result->hash : null,
                 'cdr_code' => $result->cdr,
-                'sent_at' => now(),
+                // Una consulta no es un envío: la hora de envío sigue siendo la del envío.
+                'sent_at' => $sending ? now() : ($existing->sent_at ?? now()),
                 'accepted_at' => $result->status === 'ACCEPTED' ? now() : null,
                 'rejected_at' => $result->status === 'REJECTED' ? now() : null,
                 'provider_response' => json_encode($result->raw),
@@ -113,6 +127,80 @@ class FiscalGateway
         return self::providerFor($tenantId) instanceof FiscalVoidProvider;
     }
 
+    /** ¿Sabe consultar en qué quedó algo ya presentado? Es lo que necesita `fiscal:poll`. */
+    public static function supportsQuery(string $tenantId): bool
+    {
+        return self::providerFor($tenantId) instanceof FiscalQueryProvider;
+    }
+
+    /**
+     * Pregunta al proveedor en qué quedó un comprobante que se envió y quedó pendiente, y guarda
+     * la respuesta igual que un envío. No emite nada: si sigue pendiente, no cambia nada.
+     *
+     * La usa `php artisan fiscal:poll`. Devuelve el estado con el que quedó, o null si no se pudo
+     * preguntar (sin proveedor, sin consulta o sin comunicación).
+     */
+    public static function poll(string $invoiceId, string $tenantId): ?string
+    {
+        $provider = self::providerFor($tenantId);
+        $invoice = Invoice::ignoringAccessScope()->where('tenant_id', $tenantId)->find($invoiceId);
+        if (! $provider instanceof FiscalQueryProvider || ! $invoice || $invoice->fiscal_status !== 'PENDING' || ! $invoice->number) {
+            return null;
+        }
+
+        try {
+            $result = $provider->query(FiscalDocument::from($invoice), self::settings($tenantId));
+        } catch (Throwable $e) {
+            report($e);
+
+            return null;
+        }
+
+        // Sigue pendiente: no se toca nada, para no llenar la auditoría de ruido en cada pasada.
+        if ($result->status === 'PENDING') {
+            return 'PENDING';
+        }
+
+        self::record($invoice, $tenantId, null, $result, sending: false);
+
+        return $result->status;
+    }
+
+    /**
+     * Pregunta en qué quedó una baja presentada que SUNAT resolvió por ticket, y la cierra si ya
+     * está resuelta. La usa `php artisan fiscal:poll`.
+     */
+    public static function pollVoid(string $requestId, string $tenantId): ?string
+    {
+        $provider = self::providerFor($tenantId);
+        $request = DB::table('fiscal_void_requests')->where('tenant_id', $tenantId)->where('id', $requestId)->where('status', 'PENDING')->first();
+        $invoice = $request ? Invoice::ignoringAccessScope()->where('tenant_id', $tenantId)->find($request->invoice_id) : null;
+        if (! $provider instanceof FiscalVoidQueryProvider || ! $invoice || $invoice->status !== 'ISSUED') {
+            return null;
+        }
+
+        try {
+            $result = $provider->queryVoid(FiscalDocument::from($invoice), $request->ticket, self::settings($tenantId));
+        } catch (Throwable $e) {
+            report($e);
+
+            return null;
+        }
+
+        if ($result->status === 'PENDING') {
+            // Puede llegar el ticket que antes no vino; es lo único que se guarda.
+            if ($result->code && ! $request->ticket) {
+                DB::table('fiscal_void_requests')->where('id', $request->id)->update(['ticket' => Str::limit($result->code, 100, '')]);
+            }
+
+            return 'PENDING';
+        }
+
+        self::closeVoid($invoice, $request, $tenantId, null, $result);
+
+        return $result->status;
+    }
+
     /** Presenta la comunicación de baja en cuanto la operación en curso queda guardada. */
     public static function queueVoid(string $requestId, string $tenantId, ?string $userId): void
     {
@@ -139,6 +227,15 @@ class FiscalGateway
             $result = FiscalResult::rejected('No se pudo comunicar con el proveedor de facturación electrónica. Vuelve a solicitar la baja.');
         }
 
+        self::closeVoid($invoice, $request, $tenantId, $userId, $result);
+    }
+
+    /**
+     * Guarda en qué quedó una baja: la solicitud, y si SUNAT la aceptó, el comprobante anulado, su
+     * cuenta por cobrar sin saldo y el extorno del asiento. Lo comparten `sendVoid` y `pollVoid`.
+     */
+    private static function closeVoid(Invoice $invoice, object $request, string $tenantId, ?string $userId, FiscalResult $result): void
+    {
         DB::transaction(function () use ($invoice, $request, $tenantId, $userId, $result) {
             DB::table('fiscal_void_requests')->where('id', $request->id)->update([
                 'status' => $result->status,

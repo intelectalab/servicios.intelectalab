@@ -19,8 +19,17 @@ class AppServiceProvider extends ServiceProvider
         // Antivirus de los documentos: el motor que diga config/documents.php.
         $this->app->bind(AntivirusScanner::class, fn () => match (config('documents.antivirus')) {
             'simulated' => new SimulatedScanner,
+            'clamav' => new \App\Modules\Documents\Antivirus\ClamAvScanner(
+                (string) config('documents.clamav_socket'),
+                (int) config('documents.clamav_timeout'),
+            ),
             default => throw new \RuntimeException('Antivirus de documentos desconocido: '.config('documents.antivirus')),
         });
+
+        // SaaS contable: llamadas reales o el simulador (nunca en producción).
+        $this->app->singleton(\App\Modules\Accounting\Sync\AccountingSaasGateway::class, fn () => config('services.accounting_saas.driver') === 'fake' && ! $this->app->environment('production')
+            ? new \App\Modules\Accounting\Sync\FakeAccountingSaasGateway
+            : new \App\Modules\Accounting\Sync\HttpAccountingSaasGateway);
 
         // SaaS de RRHH: llamadas reales o el simulador del contrato (nunca en producción).
         $this->app->singleton(\App\Modules\Personal\HrSaas\HrSaasGateway::class, fn () => config('services.hr_saas.driver') === 'fake' && ! $this->app->environment('production')

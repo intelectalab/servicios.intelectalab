@@ -32,6 +32,9 @@ function InvoiceLink({ id, number }: { id: string; number: string | null }) {
 /** "Configuración fiscal": proveedor, RUC emisor, ambiente y detracciones. */
 function SettingsModal({ settings, onClose, onSaved }: { settings: FiscalSettings; onClose: () => void; onSaved: (next: FiscalSettings) => void }) {
   const [provider, setProvider] = useState(settings.provider.code ?? "");
+  const [providerUrl, setProviderUrl] = useState(settings.provider.url ?? "");
+  // El token nunca vuelve del servidor: vacío significa "no lo cambies".
+  const [providerToken, setProviderToken] = useState("");
   const [taxId, setTaxId] = useState(settings.tax_identifier ?? "");
   const [environment, setEnvironment] = useState<string>(settings.environment);
   const [account, setAccount] = useState(settings.detraction.account ?? "");
@@ -51,6 +54,7 @@ function SettingsModal({ settings, onClose, onSaved }: { settings: FiscalSetting
         method: "PUT",
         body: JSON.stringify({
           provider_code: provider || null, tax_identifier: taxId.trim() || null, environment,
+          provider_url: providerUrl.trim() || null, provider_token: providerToken.trim() || null,
           detraction_enabled: enabled, detraction_code: code, detraction_account: account.trim() || null,
         }),
       }));
@@ -88,6 +92,30 @@ function SettingsModal({ settings, onClose, onSaved }: { settings: FiscalSetting
           <Field label="Ambiente" error={errors.environment}>
             <PickSelect className={INPUT} ariaLabel="Ambiente" value={environment} onChange={setEnvironment} options={[["BETA", "Pruebas"], ["PRODUCTION", "Producción"]]} />
           </Field>
+          {provider && (
+            <>
+              <Field
+                label="RUTA del proveedor" span={3} error={errors.provider_url}
+                hint="La dirección que te entregó el proveedor para tu empresa. Debe empezar con https:// y se comprueba al guardar."
+              >
+                <input
+                  className={INPUT} value={providerUrl} onChange={(e) => setProviderUrl(e.target.value)} maxLength={500}
+                  inputMode="url" placeholder="https://api.nubefact.com/api/v1/00000000-0000-0000-0000-000000000000"
+                />
+              </Field>
+              <Field
+                label="Token del proveedor" span={3} error={errors.provider_token}
+                hint={settings.provider.token_set
+                  ? "Ya hay un token guardado. Déjalo vacío para no cambiarlo; si escribes uno nuevo, reemplaza al anterior."
+                  : "Se guarda cifrado en el Credential Vault, con su historial. No vuelve a mostrarse."}
+              >
+                <input
+                  className={INPUT} type="password" autoComplete="off" value={providerToken} onChange={(e) => setProviderToken(e.target.value)}
+                  maxLength={500} placeholder={settings.provider.token_set ? "•••••••• (sin cambios)" : "Pega aquí el token"}
+                />
+              </Field>
+            </>
+          )}
           <Field label="RUC del emisor" error={errors.tax_identifier} hint={settings.legal_name ?? undefined}>
             <input className={INPUT} value={taxId} onChange={(e) => setTaxId(e.target.value)} maxLength={11} inputMode="numeric" placeholder="20000000000" />
           </Field>
@@ -105,7 +133,7 @@ function SettingsModal({ settings, onClose, onSaved }: { settings: FiscalSetting
           <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#1B8FC9]" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
           <span>Aplicar detracción en ventas</span>
         </label>
-        <p className="app-muted mt-2 text-xs">Las credenciales del proveedor no se guardan aquí. Valida los códigos y porcentajes vigentes con tu área contable.</p>
+        <p className="app-muted mt-2 text-xs">El token del proveedor se guarda cifrado en el Credential Vault; aquí solo queda su referencia. Valida los códigos y porcentajes vigentes con tu área contable.</p>
       </form>
     </Modal>
   );

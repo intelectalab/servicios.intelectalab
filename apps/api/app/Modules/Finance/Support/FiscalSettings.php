@@ -60,6 +60,26 @@ class FiscalSettings
         ];
     }
 
+    /**
+     * Lo que la empresa tiene guardado del proveedor de facturación electrónica que usa: su RUTA y
+     * el id de la credencial del Vault donde está el token. Cada proveedor guarda lo suyo bajo su
+     * propio código, así que su clase lee solo esta parte (ver `NubefactProvider`).
+     *
+     * @return array{url?: string, token_credential_id?: string}
+     */
+    public static function providerConfiguration(string $tenantId, ?string $code): array
+    {
+        if (! $code) {
+            return [];
+        }
+        $stored = json_decode(
+            DB::table('fiscal_configurations')->where('tenant_id', $tenantId)->where('country_code', 'PE')->value('configuration') ?? '{}',
+            true
+        ) ?: [];
+
+        return is_array($stored[$code] ?? null) ? $stored[$code] : [];
+    }
+
     /** Fila de configuración de la empresa; la crea si aún no existe. */
     public static function ensure(string $tenantId): string
     {

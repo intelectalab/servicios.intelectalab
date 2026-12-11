@@ -409,7 +409,7 @@ export interface FiscalSeriesRow {
 }
 
 export interface FiscalSettings {
-  provider: { connected: boolean; name: string | null; code: string | null; available: { code: string; name: string }[]; supports_void: boolean };
+  provider: { connected: boolean; name: string | null; code: string | null; available: { code: string; name: string }[]; supports_void: boolean; url: string | null; token_set: boolean };
   tax_identifier: string | null;
   legal_name: string | null;
   environment: "BETA" | "PRODUCTION";
@@ -447,4 +447,77 @@ export interface PaymentOptions {
   customers: { id: string; name: string; currency: Currency }[];
   accounts: { id: string; name: string; currency: Currency; account_type: string }[];
   methods: string[];
+}
+
+/** Pasarelas de pago del portal (Izipay, Mercado Pago, PayPal). */
+export interface PaymentGatewayRow {
+  provider: "izipay" | "mercadopago" | "paypal";
+  name: string;
+  status: "NONE" | "INACTIVE" | "ACTIVE";
+  environment: "TEST" | "PRODUCTION";
+  merchant_id: string | null;
+  public_key: string | null;
+  secret_set: boolean;
+  webhook_secret_set: boolean;
+  needs_webhook_secret: boolean;
+  webhook_id: string | null;
+  last_event_at: string | null;
+  webhook_url: string | null;
+}
+
+export interface PaymentGatewaysData {
+  providers: PaymentGatewayRow[];
+  intents: { paid: number; pending: number; failed: number };
+}
+
+export interface PaymentIntentRow {
+  id: string;
+  provider: string;
+  reference: string;
+  amount: number;
+  currency: Currency;
+  status: "CREATED" | "PENDING" | "PAID" | "FAILED" | "CANCELLED" | "EXPIRED";
+  provider_reference: string | null;
+  failure_reason: string | null;
+  paid_at: string | null;
+  created_at: string;
+  invoice_number: string | null;
+  payment_number: string | null;
+}
+
+/** Integración contable: envío de hechos contables al SaaS contable (D-43). */
+export interface AccountingSyncStatus {
+  connected: boolean;
+  url: string | null;
+  pending: number;
+  failed: number;
+  status: "NONE" | "INACTIVE" | "ACTIVE";
+  base_url: string | null;
+  token_set: boolean;
+  activated_at: string | null;
+  last_event_at: string | null;
+  counts: { sent: number; queued: number; dead: number };
+  max_attempts: number;
+  internal_accounting: boolean;
+}
+
+export interface AccountingFactRow {
+  id: string;
+  event_id: string;
+  entry_id: string;
+  source_type: string;
+  source_number: string | null;
+  status: "PENDING" | "RETRY" | "SENT" | "DEAD";
+  attempts: number;
+  response_code: number | null;
+  last_error: string | null;
+  sent_at: string | null;
+  next_attempt_at: string | null;
+  created_at: string;
+}
+
+export interface AccountingMapping {
+  mapping: { erp_account: string; account: string }[];
+  /** Cuentas imputables del plan de la empresa. */
+  accounts: { code: string; name: string; type: string }[];
 }

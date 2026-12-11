@@ -11,11 +11,14 @@ return [
     | Cada empresa elige el suyo en `fiscal_configurations.provider_code`.
     | Mientras la lista esté vacía, ningún comprobante se envía a SUNAT.
     |
-    | Ejemplo: 'nubefact' => \App\Modules\Finance\Fiscal\Providers\NubefactProvider::class,
+    | Cada clase lee la RUTA y el token de su empresa de `fiscal_configurations.configuration`;
+    | el token no se guarda ahí en claro, sino en el Credential Vault (ver la clase del proveedor).
     |
     */
 
-    'providers' => [],
+    'providers' => [
+        'nubefact' => \App\Modules\Finance\Fiscal\Providers\NubefactProvider::class,
+    ],
 
     /*
     |--------------------------------------------------------------------------

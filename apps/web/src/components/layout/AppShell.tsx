@@ -8,7 +8,7 @@ import {
   Tags,
   ArrowLeftRight, Boxes, ClipboardCheck, Warehouse,
   Bell, BookOpen, CalendarOff, FileSpreadsheet, RefreshCw, Users, UsersRound, BriefcaseBusiness, Calendar, CalendarClock, CalendarDays, ChartColumn, ChartLine, ChartPie,
-  Clock, Coins, Contact, Crosshair, Eye, FileSignature, FileText, Filter, Folder, Globe, HandCoins, Home, Hourglass, Key,
+  Clock, Coins, Contact, CreditCard, Crosshair, Eye, FileSignature, FileText, Filter, Folder, Globe, HandCoins, Home, Hourglass, Key,
   KeyRound, Landmark, Laptop, Layers, LifeBuoy, ListChecks, ListTree, Lock, Package, Plug, Receipt, ReceiptText, Repeat,
   Scale, Send, Settings, Shield, ShieldCheck, ShoppingCart, Smartphone, SquareKanban, Target, ToggleLeft,
   TrendingUp, Upload, UserCog, UserRound, Wallet, Workflow, Wrench, X, Zap, Sparkles,
@@ -81,6 +81,10 @@ const MENU_ITEMS: MenuItem[] = [
   { href: "/assets", label: "Activos fijos", module: "ACTIVOS", requiredPermission: "assets.view", icon: Laptop, superModule: "Finanzas" },
   { href: "/fiscal", label: "Facturación electrónica", module: "FINANZAS", requiredPermission: "fiscal.view", icon: ShieldCheck, superModule: "Finanzas" },
   { href: "/exchange-rates", label: "Monedas y tipo de cambio", module: "FINANZAS", requiredPermission: "fiscal.view", icon: TrendingUp, superModule: "Finanzas" },
+  { href: "/payment-gateways", label: "Pasarelas de pago", module: "FINANZAS", requiredPermission: "payment_gateways.view", icon: CreditCard, superModule: "Finanzas" },
+  // Integración contable: va en Finanzas, no en Contabilidad, porque la empresa que usa un SaaS
+  // contable apaga el módulo CONTABILIDAD y aun así tiene que poder ver y configurar el envío.
+  { href: "/accounting-sync", label: "Integración contable", module: "FINANZAS", requiredPermission: "accounting_sync.view", icon: ArrowLeftRight, superModule: "Finanzas" },
 
   { href: "/purchase-orders", label: "Órdenes de compra", module: "COMPRAS", requiredPermission: "purchases.view", icon: ShoppingCart, superModule: "Compras" },
   { href: "/supplier-invoices", label: "Comprobantes de proveedor", module: "COMPRAS", requiredPermission: "payables.view", icon: ReceiptText, superModule: "Compras" },

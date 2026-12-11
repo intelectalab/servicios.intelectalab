@@ -53,6 +53,10 @@ class FiscalController extends Controller
         $providers = array_keys((array) config('fiscal.providers'));
         $data = $request->validate([
             'provider_code' => ['nullable', 'string', 'in:'.implode(',', $providers ?: ['__ninguno__'])],
+            // RUTA que entrega el proveedor al contratar (en Nubefact, la de la empresa).
+            'provider_url' => ['nullable', 'string', 'max:500', 'url'],
+            // Token del proveedor. Se guarda cifrado en el Credential Vault, nunca en claro.
+            'provider_token' => ['nullable', 'string', 'min:10', 'max:500'],
             'tax_identifier' => ['nullable', 'regex:/^(10|15|16|17|20)\d{9}$/'],
             'environment' => ['required', 'in:BETA,PRODUCTION'],
             'detraction_enabled' => ['required', 'boolean'],
@@ -60,6 +64,8 @@ class FiscalController extends Controller
             'detraction_account' => ['nullable', 'regex:/^\d{2}-\d{3}-\d{6}$/'],
         ], [
             'provider_code.in' => 'Ese proveedor no está disponible en esta instalación.',
+            'provider_url.url' => 'La RUTA del proveedor debe ser una dirección completa que empiece con https://',
+            'provider_token.min' => 'El token del proveedor es más largo que eso; cópialo completo.',
             'tax_identifier.regex' => 'El RUC tiene 11 dígitos y empieza con 10, 15, 16, 17 o 20.',
             'detraction_account.regex' => 'La cuenta de detracciones tiene el formato 00-000-000000.',
         ]);
@@ -67,12 +73,48 @@ class FiscalController extends Controller
             throw ValidationException::withMessages(['detraction_account' => ['Para aplicar detracción indica la cuenta de detracciones del Banco de la Nación.']]);
         }
 
-        DB::transaction(function () use ($request, $tenantId, $data) {
+        // La RUTA pasa las mismas comprobaciones que un webhook saliente (https, 443, IP pública):
+        // mejor avisarlo ahora que al emitir el primer comprobante.
+        if (! empty($data['provider_url'])) {
+            try {
+                \App\Services\Webhooks::safeTarget($data['provider_url']);
+            } catch (\App\Services\UnsafeWebhookTarget $e) {
+                throw ValidationException::withMessages(['provider_url' => [$e->getMessage()]]);
+            }
+        }
+
+        $code = $data['provider_code'] ?? null;
+        $stored = FiscalSettings::providerConfiguration($tenantId, $code);
+        // Con un proveedor elegido hacen falta RUTA y token: sin ellos no se puede emitir, y es
+        // mejor decirlo aquí que dejar cada comprobante "Rechazado" por falta de configuración.
+        if ($code) {
+            if (empty($data['provider_url']) && empty($stored['url'])) {
+                throw ValidationException::withMessages(['provider_url' => ['Indica la RUTA que te entregó el proveedor.']]);
+            }
+            if (empty($data['provider_token']) && empty($stored['token_credential_id'])) {
+                throw ValidationException::withMessages(['provider_token' => ['Indica el token que te entregó el proveedor.']]);
+            }
+        }
+
+        DB::transaction(function () use ($request, $tenantId, $data, $code, $stored) {
+            // Credenciales del proveedor. El token va al Credential Vault: aquí solo queda su id.
+            $providerConfiguration = [];
+            if ($code) {
+                $credentialId = $stored['token_credential_id'] ?? null;
+                if (! empty($data['provider_token'])) {
+                    $credentialId = $this->storeProviderToken($request, $tenantId, $code, $credentialId, $data['provider_token']);
+                }
+                $providerConfiguration[$code] = [
+                    'url' => $data['provider_url'] ?? $stored['url'],
+                    'token_credential_id' => $credentialId,
+                ];
+            }
+
             FiscalSettings::patch($tenantId, [
                 'provider_code' => $data['provider_code'] ?? null,
                 'tax_identifier' => $data['tax_identifier'] ?? null,
                 'environment' => $data['environment'],
-            ], ['detraction' => [
+            ], [...$providerConfiguration, 'detraction' => [
                 'enabled' => (bool) $data['detraction_enabled'], 'code' => $data['detraction_code'], 'account' => $data['detraction_account'] ?? null,
             ]]);
             // El RUC emisor es el de la empresa: es el que viaja en cada comprobante.
@@ -86,6 +128,49 @@ class FiscalController extends Controller
         });
 
         return response()->json($this->settingsPayload($tenantId));
+    }
+
+    /**
+     * Guarda el token del proveedor en el Credential Vault: cifrado, versionado y con su
+     * historial, como cualquier otro secreto. Si ya había uno, se rota (no se pierde el anterior).
+     * Devuelve el id de la credencial, que es lo único que queda en la configuración fiscal.
+     */
+    private function storeProviderToken(Request $request, string $tenantId, string $code, ?string $credentialId, string $token): string
+    {
+        $name = 'Facturación electrónica · '.$code;
+        $record = $credentialId
+            ? \App\Modules\Credentials\Models\CredentialRecord::query()->where('tenant_id', $tenantId)->find($credentialId)
+            : null;
+
+        if (! $record) {
+            $record = \App\Modules\Credentials\Models\CredentialRecord::create([
+                'tenant_id' => $tenantId,
+                'name' => $name,
+                'credential_type' => 'API_KEY',
+                'owner_label' => 'Finanzas',
+                'status' => 'ACTIVE',
+                'created_by' => $request->user()->id,
+            ]);
+            \App\Services\VaultCrypto::storeVersion($tenantId, $record->id, $token, $request->user()->id, 1, 'Alta del token de facturación electrónica');
+            AuditLogger::log(
+                tenantId: $tenantId, userId: $request->user()->id, action: 'credential.create',
+                entityType: 'CredentialRecord', entityId: $record->id,
+                metadata: ['name' => $record->name, 'credential_type' => 'API_KEY', 'owner_label' => 'Finanzas'],
+            );
+
+            return $record->id;
+        }
+
+        $version = (int) DB::table('credential_versions')->where('credential_id', $record->id)->max('version') + 1;
+        \App\Services\VaultCrypto::storeVersion($tenantId, $record->id, $token, $request->user()->id, $version, 'Token de facturación electrónica actualizado');
+        $record->update(['status' => 'ACTIVE']);
+        AuditLogger::log(
+            tenantId: $tenantId, userId: $request->user()->id, action: 'credential.rotate',
+            entityType: 'CredentialRecord', entityId: $record->id,
+            metadata: ['version' => $version, 'reason' => 'Token de facturación electrónica actualizado'],
+        );
+
+        return $record->id;
     }
 
     /**
@@ -240,6 +325,9 @@ class FiscalController extends Controller
                 // Proveedores que esta instalación tiene disponibles (su clase está escrita y registrada).
                 'available' => collect($registered)->map(fn (string $class, string $code) => ['code' => $code, 'name' => app($class)->name()])->values(),
                 'supports_void' => FiscalGateway::supportsVoid($tenantId),
+                // Credenciales: la RUTA se muestra; del token solo si está puesto. Nunca el token.
+                'url' => FiscalSettings::providerConfiguration($tenantId, $settings['provider_code'])['url'] ?? null,
+                'token_set' => ! empty(FiscalSettings::providerConfiguration($tenantId, $settings['provider_code'])['token_credential_id']),
             ],
             'tax_identifier' => $company?->tax_identifier ?: $settings['tax_identifier'],
             'legal_name' => $company?->legal_name,

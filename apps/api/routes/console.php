@@ -28,6 +28,18 @@ Illuminate\Support\Facades\Schedule::command('webhooks:deliver')->everyMinute()-
 // SaaS de RRHH: cambios recibidos que quedaron pendientes y envíos con reintentos.
 Illuminate\Support\Facades\Schedule::command('hr-saas:process')->everyMinute()->withoutOverlapping(10);
 
+// SUNAT: comprobantes que el proveedor recibió y SUNAT aún no resolvió, y bajas pendientes de
+// ticket. Sin esto se quedarían pendientes para siempre: nada más vuelve a preguntar por ellos.
+Illuminate\Support\Facades\Schedule::command('fiscal:poll')->everyFiveMinutes()->withoutOverlapping(15);
+
+// SaaS contable (D-43): hechos contables pendientes de entregar, con reintentos. Solo trabaja en
+// las empresas que tienen esa conexión activa.
+Illuminate\Support\Facades\Schedule::command('accounting:sync')->everyMinute()->withoutOverlapping(10);
+
+// Pasarelas de pago: pagos en línea que quedaron abiertos porque su aviso se perdió. Se le
+// pregunta a la pasarela; preguntar no cobra dos veces.
+Illuminate\Support\Facades\Schedule::command('payments:poll')->everyFiveMinutes()->withoutOverlapping(15);
+
 // Bolsas de horas: cierra los periodos vencidos (factura el exceso), abre el del día y revisa el umbral.
 Illuminate\Support\Facades\Schedule::command('hour-banks:run')->dailyAt('00:20')->timezone('America/Lima');
 
