@@ -33,7 +33,7 @@ docker compose ps   # ambos deben estar "healthy"
 Si es la primera vez que levantas el proyecto, restaura la estructura de tablas:
 
 ```bash
-psql -h 127.0.0.1 -U erp_user -d erp_saas -f database/schema_reference.sql
+psql -h 127.0.0.1 -U erp_user -d erp_saas -f apps/api/database/schema_reference.sql
 ```
 
 ### 3. Backend (Laravel)
@@ -99,7 +99,6 @@ erp-saas/
 │   ├── web/        (frontend Next.js)
 │   └── api/        (backend Laravel)
 ├── modules/        (organización interna del backend por dominio de negocio)
-├── database/       (migraciones, seeders, schema_reference.sql)
 ├── infrastructure/ (Docker, Terraform)
 └── .github/workflows/ (CI)
 ```

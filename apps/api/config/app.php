@@ -79,8 +79,11 @@ return [
     |
     */
 
-    'locale' => env('APP_LOCALE', 'en'),
+    // El sistema le habla al usuario en castellano; los mensajes están en lang/es.
+    'locale' => env('APP_LOCALE', 'es'),
 
+    // Se queda en inglés a propósito: si a una clave le falta traducción, es mejor mostrar el
+    // texto de Laravel que la clave cruda.
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
 
     'faker_locale' => env('APP_FAKER_LOCALE', 'en_US'),

@@ -40,6 +40,11 @@ Illuminate\Support\Facades\Schedule::command('accounting:sync')->everyMinute()->
 // pregunta a la pasarela; preguntar no cobra dos veces.
 Illuminate\Support\Facades\Schedule::command('payments:poll')->everyFiveMinutes()->withoutOverlapping(15);
 
+// Avisos por fecha: contratos por vencer (que es también el aviso de renovación) y actividades del
+// CRM pendientes de su fecha. Temprano, para que estén al abrir la jornada. No repite un aviso ya
+// enviado, así que correrla de nuevo el mismo día no molesta a nadie.
+Illuminate\Support\Facades\Schedule::command('reminders:run')->dailyAt('07:00')->timezone('America/Lima');
+
 // Bolsas de horas: cierra los periodos vencidos (factura el exceso), abre el del día y revisa el umbral.
 Illuminate\Support\Facades\Schedule::command('hour-banks:run')->dailyAt('00:20')->timezone('America/Lima');
 

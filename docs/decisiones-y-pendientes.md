@@ -313,7 +313,7 @@ Revisados el 2026-11-02 contra el prototipo, el código y la base. Del menú del
 
 ### Antes de usarlo en serio
 - **Desplegar** lo del 2026-11-04: corren las migraciones `2026_11_03_000100` a `000300` (límites del plan, guardas de empresas y módulos, fechas de Lima). Antes, revisar en el VPS que ninguna empresa real pase los límites de su plan (no se borra nada, pero no podrá crear más).
-- **Antivirus real** para los archivos (hoy simulado; ver [propuesta-antivirus.md](propuesta-antivirus.md)).
+- **Antivirus real** para los archivos: la clase está hecha (2026-12-11); falta instalar `clamav-daemon` y `clamav-freshclam` en el VPS, poner `DOCUMENTS_ANTIVIRUS=clamav` y correr `php artisan documents:rescan` (ver [propuesta-antivirus.md](propuesta-antivirus.md)).
 - Confirmar si se corrió `php artisan tenants:sync-permissions` en el VPS.
 
 ### Proveedores por elegir (sin ellos se muestra "pendiente" y no se simula)
@@ -323,7 +323,7 @@ Revisados el 2026-11-02 contra el prototipo, el código y la base. Del menú del
 - Firma electrónica acreditada (opcional) y gestor externo para los secretos del Credential Vault.
 
 ### Funciones dentro de los módulos
-- **Avisos por fecha** con una tarea programada: SLA por vencer, vencimientos de contratos y garantías, renovaciones, cobranza, recordatorios de actividades, arqueo con diferencia.
+- **Avisos por fecha:** hecho el 2026-12-11 con `reminders:run` (diario, 07:00 de Lima): contratos por vencer, que es también el aviso de renovación, y actividades del CRM pendientes de su fecha. Los demás de esta lista ya los cubrían sus tareas: SLA es `sla:watch`, cobranza es `collections:run`, cotizaciones es `quotations:expire`, y el arqueo con diferencia ya avisaba al registrarse. **Falta el vencimiento de garantías**, y necesita una decisión antes del código: `warranty_policies` guarda la duración en días pero el sistema no guarda desde cuándo corre la garantía de un servicio entregado. Hay que definir cuál es esa fecha (cierre de la orden de trabajo, emisión del comprobante, conformidad del cliente) y guardarla.
 - **Finanzas:** renovación automática de instancias recurrentes; nota de crédito parcial; transferencias entre cuentas de distinta moneda; detracción por servicio del catálogo; eventos facturables por horas aprobadas y por hitos; editar el vencimiento de un borrador.
 - **Compras:** nota de crédito de proveedor; pagos parciales y programados; revertir un pago que incluyó el depósito de la detracción.
 - **Contabilidad:** libros electrónicos (PLE); reglas automáticas editables por empresa; planilla (cuentas 62); validar con un contador las cuentas del cierre (5911/5921). En Tenant A, los cobros PAG-2026-0001…0004 (anteriores a Bancos y caja) no tienen cuenta.
@@ -332,7 +332,7 @@ Revisados el 2026-11-02 contra el prototipo, el código y la base. Del menú del
 - **Inventario:** reservas de stock; agregar a una toma un artículo que no estaba en el sistema; confirmar D-47 (costeo).
 - **Gestión de servicios:** proyecto en la ficha y el listado de Órdenes de compra; portal del especialista externo (D-29).
 - **Portal instalable (HU-POR-PWA):** hecho el 2026-12-01; falta probar un aviso real en un celular con el servidor en https (claves VAPID y `composer install` en el VPS).
-- **API:** mensajes de validación de Laravel en castellano (`lang/es/validation.php` y `APP_LOCALE=es`); hoy un campo sin mensaje propio responde en inglés.
+- ~~**API:** mensajes de validación de Laravel en castellano~~ hecho el 2026-12-11: `lang/es/validation.php` con las reglas traducidas y los nombres de los campos más frecuentes, y `APP_LOCALE=es` por omisión. El respaldo se queda en inglés a propósito, para que una clave sin traducir muestre el texto de Laravel y no la clave cruda.
 - **Proveedores peruanos preconfigurados (HU-INT-PERU):** plantillas de conexión para Nubefact, Resend/SMTP, Niubiz, Izipay, Yape, Firma Perú y DocuSign, con modo de prueba. Sin empezar.
 - **Compras / lotes de pago:** validar con cada banco el formato de los archivos (BCP, BBVA); editar un lote en borrador.
 - **Operaciones:** App del técnico: borrar lo guardado al cerrar sesión, registrar dónde estaba el técnico; Agenda: rejilla por horas y arrastrar para reprogramar.
@@ -363,7 +363,7 @@ Revisados el 2026-11-02 contra el prototipo, el código y la base. Del menú del
 ### Resueltos desde la lista anterior (2026-11-02)
 - Avisos de Notificaciones: orden de compra y comprobante de proveedor por aprobar, horas y costos por aprobar, técnico asignado, ticket nuevo, asignado y escalado; correos al cliente (cotización enviada, comprobante emitido, respuesta y resolución de su ticket).
 - Correo real: SMTP activo en el VPS (en la PC de desarrollo también está en `smtp`).
-- `schema_reference.sql` y la prueba de GitHub: al día (se regenera con cada migración).
+- `schema_reference.sql` y la prueba de GitHub: al día (se regenera con cada migración). Es `apps/api/database/schema_reference.sql`; el `database/schema_reference.sql` de la raíz estaba atrasado a ~2026-11-02 y se eliminó el 2026-12-11, con la ruta del README corregida.
 - Crear superadmins: comando `php artisan platform:super-admin`.
 - Dólares en contratos, comprobantes y cobros, con su diferencia de cambio.
 - Planes, catálogo de módulos y suscripciones protegidos en la base; pantallas de Administración completas (Importación masiva, Notificaciones, Reglas de aprobación, Seguridad y aislamiento).
