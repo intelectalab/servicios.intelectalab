@@ -12,6 +12,7 @@ import type { ExportColumn } from "@/lib/export-table";
 import { Badge, Btn, Card, Chip, Field, INPUT, Kv, LoadError, Modal, PageHead, Screen, Timeline, useToasts } from "@/components/ui/proto";
 import { PickSelect } from "@/components/ui/pick-select";
 import { ClientTable, type ClientColumn } from "@/components/superadmin/ClientTable";
+import { SuperviseButton } from "@/components/superadmin/tenants/SuperviseButton";
 import type { CatalogModule, PlatformPlanOption, PlatformTenantDetail } from "@/types/platform";
 
 type Detail = { tenant: PlatformTenantDetail; transitions: string[]; catalog: CatalogModule[]; plans: PlatformPlanOption[] };
@@ -241,14 +242,17 @@ export function TenantDetail({ id }: { id: string }) {
         title={tenant.name}
         showTitle
         sub={[tenant.legal_name, tenant.ruc && `RUC ${tenant.ruc}`, tenant.code].filter(Boolean).join(" · ")}
-        actions={detail.transitions.map((to) => {
-          const meta = TRANSITION_LABELS[to] ?? { label: to, danger: false };
-          return (
-            <Btn key={to} variant={meta.danger ? "danger-ghost" : to === "ACTIVE" ? "primary" : "secondary"} onClick={() => { setFormError(""); setReason(""); setTransition(to); }}>
-              {meta.label}
-            </Btn>
-          );
-        })}
+        actions={[
+          <SuperviseButton key="supervise" tenantId={id} tenantName={tenant.name} toast={toast} />,
+          ...detail.transitions.map((to) => {
+            const meta = TRANSITION_LABELS[to] ?? { label: to, danger: false };
+            return (
+              <Btn key={to} variant={meta.danger ? "danger-ghost" : to === "ACTIVE" ? "primary" : "secondary"} onClick={() => { setFormError(""); setReason(""); setTransition(to); }}>
+                {meta.label}
+              </Btn>
+            );
+          }),
+        ]}
       />
 
       <div className="grid gap-x-[18px] lg:grid-cols-2">

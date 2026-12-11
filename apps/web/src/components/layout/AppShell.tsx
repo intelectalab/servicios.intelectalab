@@ -16,6 +16,9 @@ import {
 import { ApiError, apiFetch } from "@/lib/api";
 import { PROFILE_NAME_EVENT, clearSession } from "@/lib/auth";
 import { logoutPath } from "@/lib/login-company";
+import { leaveSupervision, rememberSupervision, type SupervisionInfo } from "@/lib/supervision";
+import { SupervisionBar } from "@/components/layout/SupervisionBar";
+import { SupervisedNotice } from "@/components/layout/SupervisedNotice";
 import { AccessProvider, type Scope } from "@/lib/access-context";
 import { brandVars, loadBranding, subscribeToBranding, type Branding } from "@/lib/branding";
 import Header, { type UserProfile } from "@/components/layout/Header";
@@ -169,6 +172,7 @@ type AccessResponse = {
   roles: string[];
   subscription?: AccessSubscription | null;
   plan_limits?: PlanLimitWarning[];
+  supervision?: SupervisionInfo | null;
 };
 
 export default function AppShell({ children, plansUrl = "/#plans" }: { children: ReactNode; plansUrl?: string }) {
@@ -199,6 +203,8 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [planLimits, setPlanLimits] = useState<PlanLimitWarning[]>([]);
   const [limitsDismissed, setLimitsDismissed] = useState(false);
+  // Modo supervisor (la consola viendo la empresa en solo lectura).
+  const [supervision, setSupervision] = useState<SupervisionInfo | null>(null);
 
   useEffect(() => {
     const frameId = window.requestAnimationFrame(() => {
@@ -241,6 +247,8 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
           setSubscription(access.subscription ?? null);
           setPlanLimits(access.plan_limits ?? []);
           setRoleName(access.roles[0]);
+          setSupervision(access.supervision ?? null);
+          if (access.supervision) rememberSupervision(access.supervision.tenant_id);
           setAccessLoaded(true);
           // Al entrar al sistema, quien solo ejecuta órdenes de trabajo va a su app; si después
           // abre el panel desde el menú, se queda en él (el armazón ya está montado).
@@ -297,6 +305,12 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
 
   async function handleLogout() {
     setLoggingOut(true);
+    // En modo supervisor, «Salir» vuelve a la consola (la sesión de la plataforma sigue abierta).
+    if (supervision) {
+      const url = await leaveSupervision("exit");
+      window.location.href = url ?? logoutPath();
+      return;
+    }
     // Si entró por el enlace de su empresa, vuelve a él (el vigente lo dice la API al cerrar la sesión).
     let loginSlug: string | null | undefined;
     try {
@@ -497,7 +511,7 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
         )}
 
         {/* Límites del plan: a quien administra, desde el 80 % de uso. */}
-        {planLimits.length > 0 && !limitsDismissed && (
+        {planLimits.length > 0 && !limitsDismissed && !supervision && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--p-notice-line)] bg-[var(--p-notice-bg)] px-4 py-2 text-xs text-[color:var(--p-notice-text)]" data-banner="plan-limits">
             <div className="flex items-center gap-2">
               <span className="rounded bg-[var(--p-warning-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[color:var(--p-warning-text)]">Límites del plan</span>
@@ -522,7 +536,11 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
         )}
 
         {/* Vigencia: a quien administra la empresa, cuando faltan 7 días o menos. Colores de aviso del sistema. */}
-        {showRenewal && renewalDays !== null && (
+        {supervision && <SupervisionBar info={supervision} tenantName={tenantName} />}
+        {/* A quien administra: la plataforma está viendo la empresa, con el botón para cortar el acceso. */}
+        {accessLoaded && !supervision && permissions.includes("tenant.manage") && <SupervisedNotice />}
+
+        {showRenewal && !supervision && renewalDays !== null && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--p-notice-line)] bg-[var(--p-notice-bg)] px-4 py-2 text-xs text-[color:var(--p-notice-text)]">
             <div className="flex items-center gap-2">
               <span className="rounded bg-[var(--p-warning-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[color:var(--p-warning-text)]">

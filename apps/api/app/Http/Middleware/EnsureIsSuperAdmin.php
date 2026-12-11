@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Services\PlatformAuditLogger;
+use App\Services\Supervision;
 use Closure;
 use Illuminate\Http\Request;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -31,6 +32,13 @@ class EnsureIsSuperAdmin
         }
 
         $token = $user->currentAccessToken();
+        // La sesión de supervisión solo sirve para ver esa empresa: la consola pide salir antes.
+        if (Supervision::tenantOfToken($token)) {
+            return response()->json([
+                'code' => 'SUPERVISION_ACTIVE',
+                'message' => 'Estás viendo una empresa como supervisor. Sal del modo supervisor para usar la consola.',
+            ], 403);
+        }
         if (! $token instanceof PersonalAccessToken || ! $token->mfa) {
             $this->denied($request, 'mfa_missing');
 

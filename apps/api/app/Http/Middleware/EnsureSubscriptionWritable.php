@@ -27,6 +27,8 @@ class EnsureSubscriptionWritable
         // Copia completa de los datos: la empresa puede llevárselos aunque no renueve.
         'api/v1/tenant/backups',
         'api/v1/tenant/restore-requests',
+        // Cortar el acceso de soporte de la plataforma (modo supervisor) es protección, no trabajo.
+        'api/v1/tenant/supervision',
         // El asistente solo consulta: se puede preguntar aunque la suscripción haya vencido.
         'api/v1/assistant/ask',
         'api/v1/assistant/questions/*',

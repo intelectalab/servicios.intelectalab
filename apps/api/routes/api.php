@@ -114,6 +114,13 @@ Route::prefix('v1')->group(function () {
 
     Route::middleware('auth:sanctum')->post('/logout', [AuthController::class, 'logout']);
 
+    // Modo supervisor (entrar a ver una empresa desde la consola): salir y volver a la consola.
+    // resume no lleva sesión: sirve cuando la de supervisión ya venció y la API no la acepta.
+    Route::middleware('auth:sanctum')->post('/supervision/exit', [\App\Http\Controllers\SupervisionController::class, 'exit']);
+    // Cada pantalla que abre el supervisor queda anotada (fuera de tenant.context, que solo deja consultar).
+    Route::middleware(['auth:sanctum', 'throttle:120,1,supervision-screen'])->post('/supervision/screen', [\App\Http\Controllers\SupervisionController::class, 'screen']);
+    Route::post('/supervision/resume', [\App\Http\Controllers\SupervisionController::class, 'resume'])->middleware('throttle:20,1,supervision-resume');
+
     // Cambios del SaaS de RRHH (contrato docs/14-INTEGRACION-RRHH.md): sin sesión, con firma HMAC de la conexión.
     Route::post('/webhooks/hr-saas', \App\Modules\Personal\Http\Controllers\HrWebhookController::class)->middleware('throttle:120,1,hr-webhook');
 
@@ -175,6 +182,11 @@ Route::prefix('v1')->group(function () {
         // Ajustes de la empresa (segregación de funciones)
         Route::get('/tenant/settings', [TenantSettingsController::class, 'show']);
         Route::middleware('permission:tenant.manage')->put('/tenant/settings', [TenantSettingsController::class, 'update']);
+        // Quien administra la empresa ve si la plataforma está en modo supervisor y puede cortar el acceso.
+        Route::middleware('permission:tenant.manage')->group(function () {
+            Route::get('/tenant/supervision', [\App\Http\Controllers\SupervisionController::class, 'active']);
+            Route::delete('/tenant/supervision', [\App\Http\Controllers\SupervisionController::class, 'cut']);
+        });
         // Configuración → Identidad y región.
         Route::middleware('permission:tenant.manage')->group(function () {
             Route::get('/tenant/identity', [TenantSettingsController::class, 'identity']);
@@ -1337,6 +1349,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/tenants/{tenant}/extend-subscription', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformTenantController::class, 'extendSubscription']);
         Route::put('/tenants/{tenant}/login-slug', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformTenantController::class, 'updateLoginSlug']);
         Route::post('/tenants/{tenant}/login-link', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformTenantController::class, 'sendLoginLink'])->middleware('throttle:10,1,platform-login-link');
+        Route::post('/tenants/{tenant}/supervise', [\App\Http\Controllers\SupervisionController::class, 'start'])->whereUuid('tenant')->middleware('throttle:10,1,platform-supervise');
         Route::post('/tenants/{tenant}/apply-plan-modules', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformTenantController::class, 'applyPlanModules']);
         Route::post('/tenants/{tenant}/admins/{user}/invitation', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformTenantController::class, 'resendInvitation'])->middleware('throttle:10,1,platform-invite');
 

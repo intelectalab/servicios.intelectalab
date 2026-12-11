@@ -2,21 +2,23 @@
 
 namespace App\Models;
 
+use App\Services\Supervision;
 use Illuminate\Auth\Passwords\CanResetPassword;
 use Illuminate\Contracts\Auth\CanResetPassword as CanResetPasswordContract;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable implements CanResetPasswordContract
 {
-    use HasApiTokens, HasFactory, CanResetPassword;
+    use CanResetPassword, HasApiTokens, HasFactory;
 
     protected $table = 'users';
 
     protected $keyType = 'string';
+
     public $incrementing = false;
 
     // is_super_admin NO va aquí a propósito: da acceso a toda la plataforma y
@@ -59,6 +61,11 @@ class User extends Authenticatable implements CanResetPasswordContract
 
     public function hasPermission(string $permissionCode): bool
     {
+        // Supervisor de la plataforma: consulta todo (no escribe; lo frena SetTenantContext).
+        if ($this->is_super_admin && Supervision::active()) {
+            return Supervision::allows($permissionCode);
+        }
+
         return DB::table('user_roles')
             ->join('role_permissions', 'user_roles.role_id', '=', 'role_permissions.role_id')
             ->join('permissions', 'role_permissions.permission_id', '=', 'permissions.id')
@@ -69,6 +76,10 @@ class User extends Authenticatable implements CanResetPasswordContract
 
     public function permissionCodes(): array
     {
+        if ($this->is_super_admin && Supervision::active()) {
+            return Supervision::permissionCodes();
+        }
+
         return DB::table('user_roles')
             ->join('role_permissions', 'user_roles.role_id', '=', 'role_permissions.role_id')
             ->join('permissions', 'role_permissions.permission_id', '=', 'permissions.id')

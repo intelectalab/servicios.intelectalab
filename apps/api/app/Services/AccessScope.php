@@ -226,7 +226,11 @@ class AccessScope
             return $cached;
         }
 
-        $context = self::resolve((string) $tenantId, (string) $user->id);
+        // El supervisor de la plataforma ve toda la empresa, como su administrador.
+        $context = Supervision::active($request)
+            ? ['user_id' => (string) $user->id, 'branch_id' => null, 'team_id' => null, 'branch_ids' => [], 'team_user_ids' => [(string) $user->id],
+                'scopes' => array_fill_keys(array_keys(self::RESOURCES), 'TENANT')]
+            : self::resolve((string) $tenantId, (string) $user->id);
         $request->attributes->set(self::ATTRIBUTE, $context);
 
         return $context;

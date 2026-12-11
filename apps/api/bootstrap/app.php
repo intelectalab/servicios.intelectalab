@@ -36,6 +36,16 @@ return Application::configure(basePath: dirname(__DIR__))
             }
         });
 
+        // Modo supervisor: una consulta que por dentro intentó guardar algo (la base está en solo lectura).
+        $exceptions->render(function (\Illuminate\Database\QueryException $e, \Illuminate\Http\Request $request) {
+            if ($e->getCode() === '25006' && $request->is('api/*') && \App\Services\Supervision::active($request)) {
+                return response()->json([
+                    'message' => 'Modo supervisor: solo puedes ver. Esta parte necesita guardar algo y no se abrió.',
+                    'code' => \App\Services\Supervision::READ_ONLY_CODE,
+                ], 403);
+            }
+        });
+
         // Alta que el plan ya no permite (la base cuenta y bloquea): 422 con el límite y cómo subirlo.
         $exceptions->render(function (\Illuminate\Database\QueryException $e, \Illuminate\Http\Request $request) {
             if ($request->is('api/*') && ($limit = \App\Modules\Subscription\Support\PlanLimits::fromDatabaseError($e->getMessage()))) {

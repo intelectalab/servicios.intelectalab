@@ -292,6 +292,19 @@ Detalle en [cambios/2026-10-23_panel-de-control-y-notificaciones.md](cambios/202
 - Los módulos de un plan son los de `module_catalog`: uno por grupo de pantallas del menú del ERP (15, con Compras y Contabilidad aparte de Finanzas desde el 2026-10-23, [cambios/2026-10-23_planes-saas-y-modulos-del-erp.md](cambios/2026-10-23_planes-saas-y-modulos-del-erp.md)); el obligatorio (`is_core`: Clientes y actores) va siempre. Cambiar los módulos de un plan no cambia a las empresas que ya lo tienen: se aplica desde la ficha del tenant ("Aplicar módulos del plan"). Apagar un módulo no borra datos (2026-10-23).
 - Una empresa aprovisionada desde la consola nace "En alta"; al activarla, su administrador recibe un código para crear su contraseña (vale 3 días). Los cambios de estado, salvo Activar, piden motivo y quedan en `tenant_status_log` (2026-10-23).
 - La consola de plataforma solo abre con un superadmin activo y una sesión que pasó la verificación en dos pasos. Su panel no muestra datos de negocio de las empresas: solo totales y conteos. Quedan auditados los accesos rechazados y las exportaciones; abrir el panel no (2026-10-22).
+- **Modo supervisor (2026-12-10):** desde la ficha de una empresa en la consola, un superadmin puede entrar a verla como su administrador, en **solo lectura**.
+  - **No pide autorización a la empresa:** es una decisión tomada, no un olvido. No agregarla sin que se decida.
+  - Cada entrada pide un motivo y la contraseña del superadmin, y dura 30 minutos.
+  - Queda en la auditoría de la plataforma y en la de la empresa, que la ve en su pantalla Auditoría.
+  - La solo lectura va en dos capas:
+    - la API rechaza todo lo que no sea consultar y anota el intento;
+    - la petición corre con la base en solo lectura (`default_transaction_read_only`).
+  - No ve las contraseñas del Credential Vault, no exporta ni descarga archivos.
+  - Cada pantalla que abre queda en las dos auditorías.
+  - Quienes administran la empresa reciben un aviso al entrar y pueden cortar el acceso desde una franja arriba del sistema.
+  - Acceso con escritura aprobado por la empresa: no existe; queda para decidir más adelante.
+  - Esto amplía la regla anterior («la consola no muestra datos de negocio de las empresas»): ahora puede verlos, pero solo de este modo.
+  - Detalle en `App\Services\Supervision`.
 
 ## Pendientes
 

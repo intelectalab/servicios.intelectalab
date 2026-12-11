@@ -1,5 +1,6 @@
 import { APP_HEADERS, clearSession, getSessionKey } from "./auth";
 import { logoutPath } from "./login-company";
+import { leaveSupervision, supervisedTenant } from "./supervision";
 
 export class ApiError extends Error {
   status: number;
@@ -168,7 +169,13 @@ async function send<T>(path: string, options: RequestInit, method: string): Prom
   const data = await res.json().catch(() => null);
 
   if (!res.ok) {
-    if (res.status === 401 && typeof window !== "undefined") {
+    // La supervisión venció: se vuelve a la consola (su sesión sigue guardada), no al ingreso.
+    if (res.status === 401 && typeof window !== "undefined" && supervisedTenant()) {
+      void leaveSupervision("resume").then((url) => {
+        if (!url) clearSession();
+        window.location.href = url ?? logoutPath();
+      });
+    } else if (res.status === 401 && typeof window !== "undefined") {
       clearSession();
       // Recarga completa a propósito: sin sesión no debe quedar nada de la anterior en memoria.
       window.location.href = logoutPath();

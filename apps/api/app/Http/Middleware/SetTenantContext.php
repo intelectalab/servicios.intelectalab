@@ -3,7 +3,9 @@
 namespace App\Http\Middleware;
 
 use App\Services\AuditLogger;
+use App\Services\PlatformAuditLogger;
 use App\Services\SecurityPolicy;
+use App\Services\Supervision;
 use App\Services\TenantAccess;
 use Closure;
 use Illuminate\Http\Request;
@@ -26,7 +28,9 @@ class SetTenantContext
         // una membresía antigua: pasa sin app.tenant_id ni permisos de tenant
         // (le alcanza para /me) y no ve datos de negocio de ninguna empresa.
         if ($user->is_super_admin) {
-            return $next($request);
+            $supervised = Supervision::tenantOfToken($user->currentAccessToken());
+
+            return $supervised ? $this->supervise($request, $next, $supervised) : $next($request);
         }
 
         // Buscamos a qué tenant(s) pertenece este usuario.
@@ -78,5 +82,57 @@ class SetTenantContext
         }
 
         return $next($request);
+    }
+
+    /**
+     * Supervisor de la plataforma (Supervision): ve la empresa del token y no puede cambiar nada.
+     * Lo que no sea consultar se rechaza aquí, y la consulta corre con la base en solo lectura.
+     */
+    private function supervise(Request $request, Closure $next, string $tenantId): Response
+    {
+        if (! DB::table('tenants')->where('id', $tenantId)->exists()) {
+            return response()->json(['message' => 'La empresa supervisada ya no existe.', 'code' => 'SUPERVISION_ENDED'], 401);
+        }
+
+        if (! $request->isMethodSafe()) {
+            PlatformAuditLogger::log($request->user()->id, 'platform.supervision_write_blocked', 'Tenant', $tenantId,
+                metadata: ['method' => $request->method(), 'path' => '/'.ltrim($request->path(), '/')]);
+
+            return response()->json([
+                'message' => 'Modo supervisor: solo puedes ver. No se guardó ningún cambio.',
+                'code' => Supervision::READ_ONLY_CODE,
+            ], 403);
+        }
+
+        DB::statement("SET app.tenant_id = '{$tenantId}'");
+        $request->attributes->set('tenant_id', $tenantId);
+        Supervision::begin($request, $tenantId, $request->user()->currentAccessToken());
+
+        // Nada de lo que haga la consulta queda: corre en una transacción que siempre se deshace.
+        // Hay pantallas que la primera vez crean sus datos iniciales (plan contable, embudos del CRM,
+        // calendario de SLA): así se ven igual, sin guardar nada. Tampoco salen correos ni tareas.
+        config(['mail.default' => 'array', 'queue.connections.supervision' => ['driver' => 'null'], 'queue.default' => 'supervision']);
+        $outer = DB::transactionLevel();
+        DB::beginTransaction();
+        try {
+            $response = $next($request);
+        } finally {
+            while (DB::transactionLevel() > $outer) {
+                DB::rollBack();
+            }
+        }
+
+        // Ver sí; llevarse un archivo (exportaciones, planillas, lotes de pago, plantillas) no.
+        if (str_starts_with(strtolower((string) $response->headers->get('Content-Disposition')), 'attachment')) {
+            return Supervision::downloadBlocked($request, $tenantId, 'file');
+        }
+
+        // Lo que corra después de responder (una descarga que se envía por partes), con la base en
+        // solo lectura. Fuera de las pruebas, que ya traen su propia transacción abierta.
+        if ($outer === 0) {
+            DB::statement('SET default_transaction_read_only = on');
+        }
+
+        return $response;
     }
 }

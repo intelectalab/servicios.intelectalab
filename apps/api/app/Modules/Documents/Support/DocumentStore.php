@@ -7,6 +7,8 @@ use App\Modules\Documents\Models\Document;
 use App\Modules\Documents\Models\DocumentVersion;
 use App\Modules\Documents\Models\FileObject;
 use App\Services\AccessScope;
+use App\Services\Supervision;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -191,6 +193,12 @@ class DocumentStore
      */
     public static function downloadUrl(Document $document, int $minutes = 5, ?DocumentVersion $version = null): ?string
     {
+        // El supervisor de la plataforma ve que el archivo existe, pero no se lo lleva.
+        if (Supervision::active()) {
+            throw new HttpResponseException(
+                Supervision::downloadBlocked(request(), (string) request()->attributes->get('tenant_id'), 'document'));
+        }
+
         $file = ($version ?? $document->latestVersion)?->fileObject;
         if (! $file || $file->antivirus_status === 'INFECTED') {
             return null;

@@ -6,28 +6,31 @@ use App\Http\Controllers\Controller;
 use App\Mail\MfaCodeMail;
 use App\Models\User;
 use App\Modules\Subscription\Support\PlanLimits;
+use App\Modules\Subscription\Support\PlatformSettings;
 use App\Modules\Subscription\Support\SubscriptionState;
 use App\Modules\Subscription\Support\TenantModules;
 use App\Services\AccessScope;
 use App\Services\AuditLogger;
 use App\Services\LoginThrottle;
+use App\Services\PlatformAuditLogger;
 use App\Services\SecurityPolicy;
 use App\Services\SessionCookie;
-use App\Services\PlatformAuditLogger;
+use App\Services\Supervision;
 use App\Services\TenantAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class AuthController extends Controller
 {
     private const MFA_TTL_MINUTES = 10;
+
     private const MFA_MAX_ATTEMPTS = 5;
 
     public function login(Request $request)
@@ -162,7 +165,7 @@ class AuthController extends Controller
         // que puede quedar encendido en un servidor, y nunca en la respuesta.
         $local = app()->environment('local');
         if ($local) {
-            \Illuminate\Support\Facades\Log::info("[DEV/MFA] Código de verificación para {$user->email}: {$code}");
+            Log::info("[DEV/MFA] Código de verificación para {$user->email}: {$code}");
         }
 
         try {
@@ -418,12 +421,19 @@ class AuthController extends Controller
             // Límites del plan al 80 % o más, para el aviso a quien administra la empresa.
             'plan_limits' => $tenantId && $request->user()->hasPermission('tenant.manage') ? PlanLimits::warnings((string) $tenantId) : [],
             // Canales de contacto y soporte de la plataforma SaaS (configurables por superadmin).
-            'support' => \App\Modules\Subscription\Support\PlatformSettings::support(),
+            'support' => PlatformSettings::support(),
             // Razón social y RUC de la empresa, para los documentos que se descargan (cotización en PDF).
             'company' => $tenantId
                 ? DB::table('companies')->where('tenant_id', $tenantId)->orderBy('created_at')->first(['legal_name', 'tax_identifier'])
                 : null,
-            'roles' => $tenantId
+            // Modo supervisor (consola): empresa que se ve en solo lectura, motivo y hasta cuándo.
+            'supervision' => ($supervision = Supervision::current($request)) ? $supervision + [
+                'reason' => Supervision::reasonOf($request->user()->currentAccessToken()),
+                'read_only' => true,
+            ] : null,
+            'roles' => $supervision
+                ? ['Supervisor de plataforma (solo lectura)']
+                : ($tenantId
                 ? DB::table('user_roles')
                     ->join('roles', 'roles.id', '=', 'user_roles.role_id')
                     ->where('user_roles.user_id', $request->user()->id)
@@ -432,7 +442,7 @@ class AuthController extends Controller
                     ->pluck('roles.name')
                     ->unique()
                     ->values()
-                : [],
+                : []),
         ]);
     }
 
@@ -531,7 +541,7 @@ class AuthController extends Controller
                 : [],
             'team' => $member?->team,
             'subscription' => $subData,
-            'support' => \App\Modules\Subscription\Support\PlatformSettings::support(),
+            'support' => PlatformSettings::support(),
             'mfa' => $this->requiresMfa($user, $tenantId),
             'sessions' => $user->tokens()
                 ->where(fn ($open) => $open->whereNull('expires_at')->orWhere('expires_at', '>', now()))

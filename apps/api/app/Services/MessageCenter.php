@@ -53,6 +53,7 @@ class MessageCenter
         'ticket.escalated' => 'Ticket escalado',
         'cash_count.difference' => 'Diferencia en arqueo de caja',
         'workflow.notify' => 'Aviso de un workflow',
+        'platform.supervision_started' => 'Soporte de la plataforma está viendo la empresa',
     ];
 
     public const INTERNAL_VARIABLES = ['titulo', 'detalle', 'empresa', 'enlace'];
