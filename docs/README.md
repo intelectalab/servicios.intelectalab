@@ -11,6 +11,7 @@ Aquí queda escrito qué se va cambiando en el ERP al llevarlo al diseño del pr
 | [decisiones-y-pendientes.md](decisiones-y-pendientes.md) | Decisiones que no se deducen del código y lo que quedó pendiente. |
 | [comparacion-con-el-kit.md](comparacion-con-el-kit.md) | Comparación del sistema con el kit de desarrollo recibido (que se usa como guía): qué cumple, qué no y qué choca con decisiones ya tomadas. **Del 2026-10-08, contra el kit anterior: lo reemplaza el de la v1.5.** |
 | [comparacion-con-el-kit-v1.5.md](comparacion-con-el-kit-v1.5.md) | Comparación contra el kit v1.5 (2026-12-10): los cinco módulos nuevos uno por uno, las pantallas que faltan, D-43 sin aplicar y los dos arreglos pendientes. |
+| [entrega-al-area-de-desarrollo.md](entrega-al-area-de-desarrollo.md) | **Empezar por acá si se retoma el trabajo** (2026-12-11): qué trae la rama, qué falta y cómo cerrarlo, qué se verificó y de qué manera, y los errores que cometí para que no se repitan. |
 | [analisis-de-mercado-y-brechas-comerciales.md](analisis-de-mercado-y-brechas-comerciales.md) | El producto contra el mercado peruano de ERP para servicios (2026-12-11): precios de la competencia, los tres bloqueadores de venta, la utilización del equipo como ventaja y qué no conviene construir. |
 | [propuesta-antivirus.md](propuesta-antivirus.md) | Opciones de antivirus real para los archivos (para revisar con quien administra el VPS) y la recomendada. |
 | [cambios/](cambios/) | Un archivo por tanda de trabajo: qué se tocó, por qué y cómo se probó. |
