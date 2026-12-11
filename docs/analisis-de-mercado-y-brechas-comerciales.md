@@ -57,6 +57,8 @@ Qué se construyó: `Modules/Finance/Sire` y la pantalla **Finanzas → SIRE**, 
 
 También se corrigieron tres cosas menores: una nota de crédito va en negativo, la fecha de vencimiento va vacía salvo en los tipos que la exigen, y el texto se escribe en ASCII sin las barras que prohíbe la tabla 12 — pero esa regla es solo para el texto, no para las fechas, que llevan sus barras como parte del formato.
 
+Después del cotejo se cerró lo que quedaba abierto: la referencia del comprobante que modifica una nota de crédito (campos 29 a 32), que no necesitaba migración porque `related_invoice_id` ya existía y la base obliga a que esté; la marca de detracción del campo 38 del RCE, que el sistema ya podía afirmar; y un error propio que el cotejo destapó, porque las notas de crédito se guardan ya en negativo y el generador les estaba aplicando el signo otra vez.
+
 Las dos fuentes ahora coinciden en las 33 posiciones del RVIE y las 41 del RCE. Aun así el archivo se entrega marcado `POR-VALIDAR_` hasta que alguien de la empresa coteje el formato con la plantilla oficial ([cpe.sunat.gob.pe/estructura-de-archivos](https://cpe.sunat.gob.pe/estructura-de-archivos), Anexo N.º 3 para el RVIE y N.º 11 para el RCE): nadie de este lado abrió ese Excel. La pantalla muestra el formato posición por posición marcando qué confirman las dos fuentes y qué se apoya solo en la segunda. Corregir una posición es mover una línea en `SireLayout`.
 
 ### 3. Consulta automática de RUC y DNI — *resuelto en este lote*

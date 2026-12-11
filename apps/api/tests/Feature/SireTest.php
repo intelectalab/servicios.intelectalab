@@ -34,18 +34,65 @@ class SireTest extends TestCase
 
     private array $issuer = ['ruc' => '20607431117', 'name' => 'GRUPO DE SOLUCIONES CREATIVAS S.A.C.'];
 
-    private function invoice(array $overrides = []): void
+    /** Un comprobante emitido. Devuelve su id, para enlazarle una nota de crédito. */
+    private function invoice(array $overrides = []): string
     {
+        $id = $overrides['id'] ?? (string) Str::uuid();
         DB::table('invoices')->insert([
-            'id' => (string) Str::uuid(), 'tenant_id' => $this->tenantId,
+            'id' => $id, 'tenant_id' => $this->tenantId,
             'customer_id' => $overrides['customer_id'] ?? $this->makeCustomer('CLIENTE '.Str::random(5)),
             'invoice_number' => 'F001-00000123', 'invoice_type' => 'INVOICE', 'status' => 'ISSUED',
             'currency' => 'PEN', 'issue_date' => '2026-11-10', 'due_date' => '2026-12-10',
             'subtotal' => 1000, 'tax_total' => 180, 'total' => 1180, 'balance_due' => 1180,
             'series' => 'F001', 'number' => 123,
             'customer_tax_id' => '20100070970', 'customer_name' => 'CLIENTE EJEMPLO S.A.C.',
-            ...array_diff_key($overrides, ['customer_id' => null]),
+            ...array_diff_key($overrides, ['customer_id' => null, 'id' => null]),
         ]);
+
+        return $id;
+    }
+
+    /**
+     * Una nota de crédito del comprobante `$of`, como la crea InvoiceController: **importes en
+     * negativo** y el enlace al comprobante que corrige, que la base exige
+     * (`invoices_credit_note_check`) junto con el motivo.
+     */
+    private function creditNote(string $of, array $overrides = []): void
+    {
+        $this->invoice([
+            'invoice_number' => 'FC01-00000007', 'invoice_type' => 'CREDIT_NOTE',
+            'series' => 'FC01', 'number' => 7, 'issue_date' => '2026-11-20', 'due_date' => '2026-11-20',
+            'subtotal' => -1000, 'tax_total' => -180, 'total' => -1180, 'balance_due' => 0,
+            'related_invoice_id' => $of, 'reason' => 'Se emitio con el cliente equivocado',
+            ...$overrides,
+        ]);
+    }
+
+    /** Un comprobante de proveedor del periodo. El IGV va en su propia columna. */
+    private function supplierInvoice(string $supplierId, array $overrides = []): void
+    {
+        DB::table('supplier_invoices')->insert([
+            'id' => (string) Str::uuid(), 'tenant_id' => $this->tenantId, 'supplier_id' => $supplierId,
+            'supplier_name' => 'PROVEEDOR EJEMPLO S.A.C.', 'supplier_tax_id' => '20512333797',
+            'doc_type' => 'FACTURA', 'doc_number' => 'E001-456',
+            'issue_date' => '2026-11-12', 'due_date' => '2026-12-12', 'currency' => 'PEN',
+            'subtotal' => 500, 'tax' => 90, 'total' => 590, 'status' => 'APPROVED',
+            'cost_center_id' => null, 'expense_account' => '6391',
+            ...$overrides,
+        ]);
+    }
+
+    /** Un proveedor con su actor, para las compras. */
+    private function supplier(): string
+    {
+        $customerId = $this->makeCustomer('PROVEEDOR EJEMPLO S.A.C.');
+        $partyId = DB::table('customers')->where('id', $customerId)->value('party_id');
+        DB::table('suppliers')->insert([
+            'id' => $id = (string) Str::uuid(), 'tenant_id' => $this->tenantId,
+            'party_id' => $partyId, 'status' => 'ACTIVE',
+        ]);
+
+        return $id;
     }
 
     private function build(string $book = 'RVIE'): array
@@ -124,14 +171,61 @@ class SireTest extends TestCase
 
     public function test_una_nota_de_credito_va_en_negativo(): void
     {
-        // Anotarla en positivo sumaría la venta dos veces en lugar de restarla.
-        $this->invoice(['invoice_type' => 'CREDIT_NOTE', 'series' => 'FC01', 'number' => 7]);
+        // Se guarda en negativo desde que se crea, así que el generador **no** le aplica el signo
+        // otra vez: hacerlo la dejaría en positivo y el registro sumaría la venta en lugar de
+        // restarla. Esta prueba es la que fija eso.
+        $this->creditNote($this->invoice());
+
+        $rows = $this->build()['rows'];
+        $note = $rows[1];
+
+        $this->assertSame('-1000.00', $note[14]);
+        $this->assertSame('-180.00', $note[16]);
+        $this->assertSame('-1180.00', $note[25]);
+    }
+
+    public function test_la_nota_de_credito_lleva_el_comprobante_que_modifica(): void
+    {
+        // Campos 29 a 32: sin esa referencia la SUNAT rechaza la nota. Sale del enlace que la
+        // base ya obliga a guardar, y el tipo y la serie del comprobante enlazado, no de un texto.
+        $this->creditNote($this->invoice());
+
+        $note = $this->build()['rows'][1];
+
+        $this->assertSame('10/11/2026', $note[28], 'Campo 29: fecha del comprobante modificado.');
+        $this->assertSame('01', $note[29], 'Campo 30: una factura es el tipo 01.');
+        $this->assertSame('F001', $note[30], 'Campo 31: su serie.');
+        $this->assertSame('123', $note[31], 'Campo 32: su número.');
+    }
+
+    public function test_una_factura_no_lleva_referencia(): void
+    {
+        $this->invoice();
 
         $row = $this->build()['rows'][0];
 
-        $this->assertSame('-1000.00', $row[14]);
-        $this->assertSame('-180.00', $row[16]);
-        $this->assertSame('-1180.00', $row[25]);
+        foreach ([28, 29, 30, 31] as $position) {
+            $this->assertSame('', $row[$position], 'Solo las notas de crédito llevan los campos 29 a 32.');
+        }
+    }
+
+    public function test_avisa_si_el_comprobante_de_origen_todavia_no_esta_emitido(): void
+    {
+        // El enlace existe siempre, pero puede apuntar a un borrador sin número ni fecha: ahí la
+        // referencia no se puede armar, y presentar la nota así la hace rechazar.
+        $draft = $this->invoice(['status' => 'DRAFT', 'invoice_number' => null, 'issue_date' => null, 'number' => null]);
+        $this->creditNote($draft);
+
+        $built = $this->build();
+
+        $this->assertStringContainsString('todavía no está emitido', $built['warnings'][0] ?? '');
+    }
+
+    public function test_avisa_de_una_nota_de_credito_guardada_en_positivo(): void
+    {
+        $this->creditNote($this->invoice(), ['subtotal' => 1000, 'tax_total' => 180, 'total' => 1180]);
+
+        $this->assertStringContainsString('en positivo', $this->build()['warnings'][0] ?? '');
     }
 
     public function test_la_fecha_de_vencimiento_va_vacia_en_una_factura(): void
@@ -154,20 +248,7 @@ class SireTest extends TestCase
 
     public function test_el_rce_lleva_41_campos_con_la_base_y_el_igv_en_la_pareja_de_gravadas(): void
     {
-        $customerId = $this->makeCustomer('PROVEEDOR EJEMPLO S.A.C.');
-        $partyId = DB::table('customers')->where('id', $customerId)->value('party_id');
-        DB::table('suppliers')->insert([
-            'id' => $supplierId = (string) Str::uuid(), 'tenant_id' => $this->tenantId,
-            'party_id' => $partyId, 'status' => 'ACTIVE',
-        ]);
-        DB::table('supplier_invoices')->insert([
-            'id' => (string) Str::uuid(), 'tenant_id' => $this->tenantId, 'supplier_id' => $supplierId,
-            'supplier_name' => 'PROVEEDOR EJEMPLO S.A.C.', 'supplier_tax_id' => '20512333797',
-            'doc_type' => 'FACTURA', 'doc_number' => 'E001-456',
-            'issue_date' => '2026-11-12', 'due_date' => '2026-12-12', 'currency' => 'PEN',
-            'subtotal' => 500, 'total' => 590, 'status' => 'APPROVED',
-            'cost_center_id' => null, 'expense_account' => '6391',
-        ]);
+        $this->supplierInvoice($this->supplier());
 
         $built = $this->build('RCE');
 
@@ -179,6 +260,39 @@ class SireTest extends TestCase
         $this->assertSame('90.00', $built['rows'][0][15], 'Campo 16: su IGV.');
         $this->assertSame('0.00', $built['rows'][0][16], 'Campo 17: la pareja DGNG queda en cero.');
         $this->assertSame('590.00', $built['rows'][0][24], 'Campo 25: importe total.');
+    }
+
+    public function test_el_igv_de_la_compra_sale_de_su_columna_y_no_de_restar_la_base(): void
+    {
+        // Una compra con otros cargos: total - base los contaría como impuesto.
+        $this->supplierInvoice($this->supplier(), ['subtotal' => 1000, 'tax' => 180, 'total' => 1250]);
+
+        $row = $this->build('RCE')['rows'][0];
+
+        $this->assertSame('180.00', $row[15], 'Campo 16: el IGV, no los 250 de diferencia.');
+        $this->assertSame('1250.00', $row[24]);
+    }
+
+    public function test_el_campo_38_del_rce_marca_las_compras_con_detraccion(): void
+    {
+        // «D» en las filas sujetas al SPOT (Anexo 8, §8.4). La propuesta de la SUNAT también las
+        // marca, así que mandarlo vacío haría que las dos no coincidan en esas filas.
+        $supplierId = $this->supplier();
+        $this->supplierInvoice($supplierId, ['doc_number' => 'F002-789', 'detraction_code' => '037', 'detraction_pct' => 12, 'detraction_amount' => 142]);
+        $this->supplierInvoice($supplierId, ['doc_number' => 'F002-790']);
+
+        $rows = collect($this->build('RCE')['rows'])->keyBy(fn (array $row) => $row[7].'-'.$row[9]);
+
+        $this->assertSame('D', $rows['F002-789'][37], 'Campo 38: la compra con detracción se marca.');
+        $this->assertSame('', $rows['F002-790'][37], 'La que no tiene detracción va vacía.');
+    }
+
+    public function test_el_rvie_no_tiene_columna_de_detraccion(): void
+    {
+        // La detracción es solo de compras: el RVIE no la lleva en ninguno de sus campos, y
+        // agregarla rompería la estructura.
+        $this->assertCount(33, SireLayout::RVIE);
+        $this->assertSame([], array_filter(SireLayout::RVIE, fn (array $f) => str_contains($f[0], 'detraction')));
     }
 
     public function test_un_comprobante_anulado_va_con_los_importes_en_cero_y_no_se_omite(): void
@@ -220,16 +334,6 @@ class SireTest extends TestCase
 
         $this->assertSame('-', $row[10]);
         $this->assertSame('-', $row[11]);
-    }
-
-    public function test_avisa_de_una_nota_de_credito_sin_el_comprobante_que_modifica(): void
-    {
-        $this->invoice(['invoice_type' => 'CREDIT_NOTE', 'series' => 'FC01', 'number' => 7]);
-
-        $warnings = $this->build()['warnings'];
-
-        $this->assertNotEmpty($warnings);
-        $this->assertStringContainsString('notas de crédito', $warnings[0]);
     }
 
     public function test_avisa_de_un_comprobante_en_dolares_sin_tipo_de_cambio(): void

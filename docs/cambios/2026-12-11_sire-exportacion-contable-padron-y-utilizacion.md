@@ -43,6 +43,16 @@ Las dos fuentes coinciden ahora en las 33 posiciones del RVIE y las 41 del RCE, 
 
 Aun así el archivo se descarga marcado `POR-VALIDAR_` hasta que alguien de la empresa lo confirme en la pantalla: nadie de este lado abrió el Excel de la SUNAT. La pantalla muestra el formato posición por posición con esa marca. Corregir una posición es mover una línea en `SireLayout`.
 
+### Lo que faltaba del SIRE, cerrado el mismo día
+
+**La referencia de la nota de crédito (campos 29 a 32 del RVIE), sin migración.** Resultó que `invoices.related_invoice_id` ya existía y que la base **obliga** a que toda nota de crédito lo tenga, junto con su motivo (`invoices_credit_note_check`). Así que la referencia no había que guardarla: había que leerla. El generador une `invoices` consigo misma por ese enlace y toma la fecha, el tipo, la serie y el número del comprobante enlazado — de la misma fuente que los emitió, no de un número guardado en texto. El único aviso que queda es cuando el comprobante enlazado se quedó en borrador y todavía no tiene número.
+
+**Y en el camino apareció un error que yo mismo había metido al corregir el layout.** Las notas de crédito se guardan **ya en negativo** desde que se crean (`InvoiceController`: `'subtotal' => -1 * $invoice->subtotal`), y yo les estaba aplicando el signo otra vez en el generador. Una nota de S/ 1 180 habría salido en **+1 180**, y el registro habría sumado la venta en lugar de restarla. Se vio al consultar la base con una nota de crédito real, no leyendo el código. Ahora los importes se escriben con el signo que ya traen, y si alguna llegara en positivo la pantalla avisa en lugar de corregirla sola.
+
+**La marca de detracción (campo 38 del RCE).** Es una «D» en las filas sujetas al SPOT, según el Anexo 8 §8.4, y la propuesta de la SUNAT también las marca: mandarla vacía hacía que las dos no coincidieran justo en las filas que al contador le importan. Sale de `supplier_invoices.detraction_code` o `detraction_amount`, que el sistema ya calculaba para la cuenta por pagar. El RVIE no tiene esa columna en ninguno de sus 40 campos: la detracción es solo de compras.
+
+**El IGV de la compra sale de su propia columna.** Estaba restando la base al total, lo que contaba como impuesto cualquier otro cargo del comprobante. `supplier_invoices.tax` existe, es `NOT NULL` y trae el IGV.
+
 ## 3. Consulta automática de RUC y DNI
 
 - `Modules/Core/PartyLookup` — el patrón de proveedor del resto del sistema: interfaz, uno falso con documentos fijos (pruebas y demostración) y uno real. La dirección y los nombres de campo del proveedor se configuran, porque cada servicio peruano nombra distinto la razón social.
@@ -87,7 +97,7 @@ Se levantó un PostgreSQL 16 local y se cargó `apps/api/database/schema_referen
 - **Web:** `npx tsc --noEmit` limpio y `npm run lint` con 0 errores y 20 advertencias, todas anteriores y en otros archivos.
 - **PHP:** `php -l` sin errores en los 20 archivos tocados; los namespaces siguen PSR-4.
 
-**Lo que no se pudo correr:** la suite de pruebas. El proyecto pide PHP 8.4 y el entorno tiene 8.3.6, y el repositorio de paquetes no trae php8.4. Quedan 54 pruebas nuevas sin ejecutar (`PartyLookupTest`, `UtilizationReportTest`, `LedgerExportTest`, `SireTest`).
+**Lo que no se pudo correr:** la suite de pruebas. El proyecto pide PHP 8.4 y el entorno tiene 8.3.6, y el repositorio de paquetes no trae php8.4. Quedan 60 pruebas nuevas sin ejecutar (`PartyLookupTest`, `UtilizationReportTest`, `LedgerExportTest`, `SireTest`).
 
 ## Al desplegar
 

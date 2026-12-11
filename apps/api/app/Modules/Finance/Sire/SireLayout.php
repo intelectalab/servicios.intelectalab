@@ -124,8 +124,10 @@ class SireLayout
     ];
 
     /**
-     * RCE: 37 campos informados **más** los campos 38 a 41 vacíos, que sí se mandan porque la
-     * nota del Anexo 11 pide que «deberán mostrarse vacíos» — al revés que la del Anexo 3.
+     * RCE: 37 campos informados **más** los campos 38 a 41, que sí se mandan porque la nota del
+     * Anexo 11 pide que «deberán mostrarse vacíos» — al revés que la del Anexo 3. De esos cuatro,
+     * el 38 lleva dato: una «D» en las filas sujetas a detracción (Anexo 8, §8.4). El RVIE no
+     * tiene esa columna en ninguno de sus 40 campos: la detracción es solo de compras.
      *
      * Las posiciones 15 a 20 son tres parejas de base e IGV según a qué se destina la
      * adquisición: gravadas (DG), gravadas y no gravadas a la vez (DGNG), y no gravadas (DNG).
@@ -171,7 +173,7 @@ class SireLayout
         35 => ['participation', 'contraste', 'Porcentaje de participación: vacío'],
         36 => ['imb', 'contraste', 'IMB de la Ley 31053: vacío'],
         37 => ['original_car', 'contraste', 'CAR original: solo en ajustes posteriores, vacío aquí'],
-        38 => ['detraction_mark', 'contraste', 'Marca de detracción: se manda vacía'],
+        38 => ['detraction_mark', 'contraste', 'Detracción: «D» en las filas sujetas al SPOT (Anexo 8 §8.4)'],
         39 => ['note_type', 'contraste', 'Tipo de nota: se manda vacío'],
         40 => ['document_state', 'contraste', 'Estado del comprobante: se manda vacío'],
         41 => ['inconsistencies', 'contraste', 'Inconsistencias: se manda vacío'],

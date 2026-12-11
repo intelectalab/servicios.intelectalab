@@ -76,17 +76,23 @@ class SireGenerator
     /** Comprobantes de venta del periodo: el RVIE. */
     private static function sales(string $tenantId, string $period, array $issuer): array
     {
-        $invoices = DB::table('invoices')
-            ->where('tenant_id', $tenantId)
-            ->whereNotNull('issue_date')
-            ->whereRaw("to_char(issue_date, 'YYYYMM') = ?", [$period])
+        $invoices = DB::table('invoices as i')
+            // El comprobante que modifica una nota de crédito: la base obliga a que lo tenga
+            // (`invoices_credit_note_check`), así que para una nota el enlace siempre está. Lo
+            // que puede faltar es su número o su fecha, si quedó en borrador.
+            ->leftJoin('invoices as ref', 'ref.id', '=', 'i.related_invoice_id')
+            ->where('i.tenant_id', $tenantId)
+            ->whereNotNull('i.issue_date')
+            ->whereRaw("to_char(i.issue_date, 'YYYYMM') = ?", [$period])
             // Un borrador todavía no es un comprobante y no entra en el registro de ventas.
-            ->whereIn('status', ['ISSUED', 'CORRECTED', 'PAID', 'PARTIALLY_PAID', 'OVERDUE', 'VOID', 'CANCELLED'])
-            ->orderBy('issue_date')->orderBy('series')->orderBy('number')
+            ->whereIn('i.status', ['ISSUED', 'CORRECTED', 'PAID', 'PARTIALLY_PAID', 'OVERDUE', 'VOID', 'CANCELLED'])
+            ->orderBy('i.issue_date')->orderBy('i.series')->orderBy('i.number')
             ->get([
-                'id', 'invoice_type', 'series', 'number', 'invoice_number', 'issue_date', 'due_date',
-                'currency', 'exchange_rate', 'subtotal', 'tax_total', 'total', 'status',
-                'customer_tax_id', 'customer_name',
+                'i.id', 'i.invoice_type', 'i.series', 'i.number', 'i.invoice_number', 'i.issue_date', 'i.due_date',
+                'i.currency', 'i.exchange_rate', 'i.subtotal', 'i.tax_total', 'i.total', 'i.status',
+                'i.customer_tax_id', 'i.customer_name', 'i.related_invoice_id',
+                'ref.issue_date as ref_issue_date', 'ref.invoice_type as ref_invoice_type',
+                'ref.series as ref_series', 'ref.number as ref_number', 'ref.invoice_number as ref_invoice_number',
             ]);
 
         return $invoices->map(function ($invoice) use ($issuer, $period) {
@@ -94,15 +100,18 @@ class SireGenerator
             // también lo trae, así que omitirlo haría que las dos no coincidan.
             $void = in_array($invoice->status, ['VOID', 'CANCELLED'], true);
             $rate = self::usableRate($invoice->currency, $invoice->exchange_rate);
-            // Una nota de crédito se anota en negativo.
-            $sign = in_array($invoice->invoice_type, SireLayout::NEGATIVE_TYPES, true) ? -1 : 1;
 
-            $base = $void ? 0.0 : self::toPen($invoice->subtotal, $rate) * $sign;
-            $igv = $void ? 0.0 : self::toPen($invoice->tax_total, $rate) * $sign;
-            $total = $void ? 0.0 : self::toPen($invoice->total, $rate) * $sign;
+            // Los importes se escriben con el signo que ya tienen guardado: una nota de crédito
+            // se registra en negativo desde que se crea (InvoiceController), así que volver a
+            // aplicarle el signo acá la dejaría en positivo y el registro sumaría la venta en
+            // lugar de restarla. Si alguna llegara en positivo, se avisa más abajo.
+            $base = $void ? 0.0 : self::toPen($invoice->subtotal, $rate);
+            $igv = $void ? 0.0 : self::toPen($invoice->tax_total, $rate);
+            $total = $void ? 0.0 : self::toPen($invoice->total, $rate);
 
             $document = self::identity($invoice->customer_tax_id);
             $type = SireLayout::DOCUMENT_TYPES[$invoice->invoice_type] ?? '';
+            $reference = self::reference($invoice);
 
             return [
                 'issuer_ruc' => $issuer['ruc'],
@@ -138,12 +147,15 @@ class SireGenerator
                 'total' => self::amount($total),
                 'currency' => SireLayout::CURRENCIES[$invoice->currency] ?? (string) $invoice->currency,
                 'exchange_rate' => $invoice->currency === 'PEN' ? '' : self::rate($invoice->exchange_rate),
-                // Una nota de crédito modifica un comprobante; sin esa referencia la SUNAT la
-                // rechaza. El sistema todavía no la guarda, así que se avisa en lugar de inventarla.
-                'ref_issue_date' => '', 'ref_document_type' => '', 'ref_serie' => '', 'ref_number' => '',
+                // El comprobante que modifica la nota de crédito. Sin esta referencia la SUNAT
+                // la rechaza, y sale del enlace que la base ya obliga a guardar.
+                'ref_issue_date' => $reference['issue_date'],
+                'ref_document_type' => $reference['document_type'],
+                'ref_serie' => $reference['serie'],
+                'ref_number' => $reference['number'],
                 'contract' => '',
                 '_base' => $base, '_igv' => $igv, '_total' => $total,
-                '_warning' => self::saleWarning($invoice, $void, $rate),
+                '_warning' => self::saleWarning($invoice, $void, $rate, $reference),
             ];
         })->all();
     }
@@ -157,15 +169,17 @@ class SireGenerator
             ->orderBy('issue_date')->orderBy('doc_number')
             ->get([
                 'id', 'doc_type', 'doc_number', 'issue_date', 'due_date', 'currency', 'exchange_rate',
-                'subtotal', 'total', 'supplier_tax_id', 'supplier_name', 'status',
+                'subtotal', 'tax', 'total', 'supplier_tax_id', 'supplier_name', 'status',
+                'detraction_code', 'detraction_amount',
             ]);
 
         return $invoices->map(function ($invoice) use ($issuer, $period) {
             $rate = self::usableRate($invoice->currency, $invoice->exchange_rate);
             $base = self::toPen($invoice->subtotal, $rate);
             $total = self::toPen($invoice->total, $rate);
-            // El IGV de una compra sale de la diferencia: la tabla guarda la base y el total.
-            $igv = round($total - $base, 2);
+            // El IGV sale de su propia columna y no de restar la base al total: así una compra
+            // con otros cargos no los cuenta como impuesto.
+            $igv = self::toPen($invoice->tax, $rate);
 
             $document = self::identity($invoice->supplier_tax_id);
             // El número viene junto (F001-123): el SIRE pide serie y número por separado.
@@ -204,9 +218,13 @@ class SireGenerator
                 'exchange_rate' => $invoice->currency === 'PEN' ? '' : self::rate($invoice->exchange_rate),
                 'ref_issue_date' => '', 'ref_document_type' => '', 'ref_serie' => '',
                 'customs_office' => '', 'ref_number' => '', 'goods_class' => '', 'contract' => '',
-                // 35 a 41: el Anexo 11 pide que se manden vacíos.
                 'participation' => '', 'imb' => '', 'original_car' => '',
-                'detraction_mark' => '', 'note_type' => '', 'document_state' => '', 'inconsistencies' => '',
+                // Campo 38: una «D» en las filas sujetas al SPOT. Es el único de los cuatro
+                // finales que lleva dato: el sistema ya sabe qué compras tienen detracción, y la
+                // propuesta de la SUNAT también las marca, así que mandarlo vacío haría que las
+                // dos no coincidan justo en las filas que al contador le importan.
+                'detraction_mark' => self::detractionMark($invoice),
+                'note_type' => '', 'document_state' => '', 'inconsistencies' => '',
                 '_base' => $base, '_igv' => $igv, '_total' => $total,
                 '_warning' => $invoice->supplier_tax_id === null
                     ? 'Hay comprobantes de proveedor sin RUC. El RCE no los acepta así.'
@@ -217,16 +235,69 @@ class SireGenerator
         })->all();
     }
 
-    private static function saleWarning(object $invoice, bool $void, ?float $rate): ?string
+    /**
+     * Los campos 29 a 32 del RVIE: el comprobante que modifica una nota de crédito.
+     *
+     * Solo las notas lo llevan; el resto va vacío. La referencia sale del comprobante enlazado,
+     * y no del número guardado en texto, para que el tipo y la serie salgan de la misma fuente
+     * que los emitió.
+     *
+     * @return array{issue_date: string, document_type: string, serie: string, number: string, missing: bool}
+     */
+    private static function reference(object $invoice): array
     {
-        if (in_array($invoice->invoice_type, SireLayout::NEGATIVE_TYPES, true)) {
-            return 'Hay notas de crédito sin el comprobante que modifican. La SUNAT exige esa referencia (campos 29 a 32): hay que completarla en el módulo del SIRE.';
+        $empty = ['issue_date' => '', 'document_type' => '', 'serie' => '', 'number' => '', 'missing' => false];
+
+        if (! in_array($invoice->invoice_type, SireLayout::NEGATIVE_TYPES, true)) {
+            return $empty;
+        }
+
+        $number = $invoice->ref_number ?? null;
+        $serie = $invoice->ref_series ?? null;
+        // El enlace existe siempre, pero el comprobante enlazado puede no estar numerado todavía
+        // (quedó en borrador): entonces la referencia no se puede armar y hay que avisar.
+        if ($serie === null || $number === null || $invoice->ref_issue_date === null) {
+            return [...$empty, 'missing' => true];
+        }
+
+        return [
+            'issue_date' => self::date($invoice->ref_issue_date),
+            'document_type' => SireLayout::DOCUMENT_TYPES[$invoice->ref_invoice_type] ?? '',
+            'serie' => (string) $serie,
+            'number' => self::number($number),
+            'missing' => false,
+        ];
+    }
+
+    private static function saleWarning(object $invoice, bool $void, ?float $rate, array $reference): ?string
+    {
+        if ($reference['missing']) {
+            return 'Hay notas de crédito cuyo comprobante de origen todavía no está emitido, así que no se puede armar la referencia que la SUNAT exige (campos 29 a 32). Emite el comprobante o corrige la nota antes de presentar el registro.';
+        }
+        // Una nota de crédito se guarda en negativo. Si llega en positivo, el registro sumaría la
+        // venta en lugar de restarla, y eso no se arregla solo: hay que revisar el comprobante.
+        if (! $void && in_array($invoice->invoice_type, SireLayout::NEGATIVE_TYPES, true) && (float) $invoice->total > 0) {
+            return 'Hay notas de crédito con importes en positivo. En el registro tienen que ir en negativo: revisa esos comprobantes antes de presentar.';
         }
         if (! $void && $invoice->currency !== 'PEN' && $rate === null) {
             return 'Hay comprobantes en moneda extranjera sin tipo de cambio. El registro se lleva en soles, así que sin el tipo de cambio el importe no se puede convertir.';
         }
 
         return null;
+    }
+
+    /**
+     * Campo 38 del RCE: «D» si el comprobante está sujeto a detracción, vacío si no.
+     *
+     * Vale con que tenga código o importe: el código llega del catálogo 54 al registrar la
+     * compra y el importe lo calcula el sistema, y cualquiera de los dos basta para afirmar que
+     * la operación está sujeta al SPOT. El RVIE no tiene esta columna: es solo de compras.
+     */
+    private static function detractionMark(object $invoice): string
+    {
+        $code = trim((string) ($invoice->detraction_code ?? ''));
+
+        return $code !== '' || (float) ($invoice->detraction_amount ?? 0) > 0 ? 'D' : '';
     }
 
     /**
