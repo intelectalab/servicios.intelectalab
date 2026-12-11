@@ -106,6 +106,41 @@ class AccessScope
         self::restrict($query, $resource, self::resolve($tenantId, $userId));
     }
 
+    /**
+     * Restringe una consulta por una columna de persona, con el alcance que quien pide tiene
+     * sobre otro recurso.
+     *
+     * Es para los listados que agrupan por persona en lugar de por registro: el reporte de
+     * utilización lista personas pero muestra sus horas, así que tiene que dejar ver a las
+     * mismas personas que el listado de horas, y no a todas las de la empresa.
+     *
+     * No toca nada con alcance TENANT ni fuera de una petición de empresa (consola, tareas).
+     *
+     * @param  string  $resource  recurso cuyo alcance manda (p. ej. `time_entries`)
+     * @param  string  $column  columna con el id de la persona (p. ej. `employees.user_id`)
+     * @param  string|null  $branchColumn  columna de sede, para el alcance por sede
+     */
+    public static function applyByUserColumn(Builder $query, string $resource, string $column, ?string $branchColumn = null): void
+    {
+        $context = self::context();
+        if (! $context) {
+            return;
+        }
+        $scope = $context['scopes'][$resource] ?? self::DEFAULT;
+        if ($scope === 'TENANT') {
+            return;
+        }
+        $owners = $scope === 'TEAM' ? $context['team_user_ids'] : [$context['user_id']];
+
+        $query->where(function (Builder $visible) use ($owners, $column, $branchColumn, $scope, $context) {
+            $visible->whereIn($column, $owners);
+            // Una persona sin sede no es de ninguna: no se abre a todas las sedes.
+            if ($scope === 'BRANCH' && $branchColumn && $context['branch_ids']) {
+                $visible->orWhereIn($branchColumn, $context['branch_ids']);
+            }
+        });
+    }
+
     private static function restrict(Builder $query, string $resource, array $context): void
     {
         $scope = $context['scopes'][$resource] ?? self::DEFAULT;

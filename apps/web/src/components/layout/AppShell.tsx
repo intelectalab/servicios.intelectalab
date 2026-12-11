@@ -80,6 +80,7 @@ const MENU_ITEMS: MenuItem[] = [
   { href: "/cash-flow", label: "Flujo de caja", module: "FINANZAS", requiredPermission: "treasury.view", icon: ChartLine, superModule: "Finanzas" },
   { href: "/assets", label: "Activos fijos", module: "ACTIVOS", requiredPermission: "assets.view", icon: Laptop, superModule: "Finanzas" },
   { href: "/fiscal", label: "Facturación electrónica", module: "FINANZAS", requiredPermission: "fiscal.view", icon: ShieldCheck, superModule: "Finanzas" },
+  { href: "/sire", label: "SIRE (ventas y compras)", module: "FINANZAS", requiredPermission: "fiscal.view", icon: BookOpen, superModule: "Finanzas" },
   { href: "/exchange-rates", label: "Monedas y tipo de cambio", module: "FINANZAS", requiredPermission: "fiscal.view", icon: TrendingUp, superModule: "Finanzas" },
   { href: "/payment-gateways", label: "Pasarelas de pago", module: "FINANZAS", requiredPermission: "payment_gateways.view", icon: CreditCard, superModule: "Finanzas" },
   // Integración contable: va en Finanzas, no en Contabilidad, porque la empresa que usa un SaaS
@@ -99,6 +100,7 @@ const MENU_ITEMS: MenuItem[] = [
   { href: "/journal", label: "Libro diario", module: "CONTABILIDAD", requiredPermission: "accounting.view", icon: BookOpen, superModule: "Contabilidad" },
   { href: "/ledger", label: "Mayor y balance", module: "CONTABILIDAD", requiredPermission: "accounting.view", icon: Scale, superModule: "Contabilidad" },
   { href: "/financial-statements", label: "Estados financieros", module: "CONTABILIDAD", requiredPermission: "accounting.view", icon: ChartPie, superModule: "Contabilidad" },
+  { href: "/ledger-export", label: "Exportar al sistema contable", module: "CONTABILIDAD", requiredPermission: "accounting.view", icon: FileSpreadsheet, superModule: "Contabilidad" },
   { href: "/budgets", label: "Centros de costo y presupuestos", module: "CONTABILIDAD", requiredPermission: "budgets.view", icon: Crosshair, superModule: "Contabilidad" },
   { href: "/chart-of-accounts", label: "Plan de cuentas y periodos", module: "CONTABILIDAD", requiredPermission: "accounting.view", icon: ListTree, superModule: "Contabilidad" },
 

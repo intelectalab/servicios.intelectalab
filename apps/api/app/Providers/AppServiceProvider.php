@@ -35,6 +35,18 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(\App\Modules\Personal\HrSaas\HrSaasGateway::class, fn () => config('services.hr_saas.driver') === 'fake' && ! $this->app->environment('production')
             ? new \App\Modules\Personal\HrSaas\FakeHrSaasGateway
             : new \App\Modules\Personal\HrSaas\HttpHrSaasGateway);
+
+        // Padrón de RUC y DNI: el servicio contratado o el falso de las pruebas.
+        $this->app->bind(\App\Modules\Core\PartyLookup\PartyLookupProvider::class, fn () => config('party_lookup.driver') === 'http'
+            ? new \App\Modules\Core\PartyLookup\HttpPartyLookupProvider(
+                (string) config('party_lookup.url_ruc'),
+                (string) config('party_lookup.url_dni'),
+                config('party_lookup.token'),
+                (string) config('party_lookup.query_parameter'),
+                (array) config('party_lookup.fields'),
+                (int) config('party_lookup.timeout'),
+            )
+            : new \App\Modules\Core\PartyLookup\FakePartyLookupProvider);
     }
 
     /**

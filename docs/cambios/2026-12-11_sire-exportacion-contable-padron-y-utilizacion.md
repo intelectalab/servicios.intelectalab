@@ -1,0 +1,90 @@
+# SIRE, exportación al sistema contable, consulta de padrón y utilización del equipo
+
+Fecha: 2026-12-11. Rama: `mercado-sire-contable-padron-y-utilizacion`. Nada subido a GitHub.
+
+Cuatro funciones que salieron de [analisis-de-mercado-y-brechas-comerciales.md](../analisis-de-mercado-y-brechas-comerciales.md): las tres que bloqueaban la venta en el Perú y la que estaba sin vender.
+
+## 1. Exportación al sistema contable (CONCAR, CONTASIS, SISCONT)
+
+El contador del cliente no trabaja en este sistema, trabaja en el suyo. Sin esta exportación, cada venta le exige al cliente cambiar de contador o digitar todo dos veces.
+
+- `Modules/Accounting/Export/LedgerExportField` — catálogo de los 24 datos que puede llevar una fila.
+- `Modules/Accounting/Export/LedgerExportFormats` — los layouts de CONCAR, CONTASIS, SISCONT y uno genérico, **declarados como datos**: el orden de columnas, el separador, el formato de fecha y de cifra y la forma de nombrar la moneda. Un formato es una lista ordenada de claves del catálogo, no código.
+- `Modules/Accounting/Export/LedgerExporter` — una fila por línea de asiento, con el tercero y el comprobante que la originó.
+- `Modules/Accounting/Export/AccountingExportSettings` — formato propio por empresa en `tenant_settings` (sin migración: la tabla ya existía y no la usaba nadie). Lo guardado manda sobre el preset, y se valida antes de guardarse porque viaja a `number_format` y a `Carbon::format`.
+- `LedgerExportController` + pantalla **Contabilidad → Exportar al sistema contable**: vista previa de las primeras 25 filas, totales del debe y el haber, y armado del formato propio arrastrando columnas.
+
+**Un error que se encontró y se corrigió antes de terminar.** La primera versión filtraba `status = 'POSTED'`. Pero `Ledger::reverse()` crea un asiento nuevo con las líneas invertidas y marca el original como `REVERSED`: ese filtro habría entregado el extorno **sin el asiento que extorna**, y el archivo no habría cuadrado. Salen todos los asientos del periodo, con el estado en su propia columna.
+
+La cuadratura está garantizada por la base: hay un disparador diferido (`trg_acc_journal_lines_balanced`) que no deja confirmar un asiento descuadrado, y la exportación trae asientos completos. La bandera de la pantalla es una red, no algo de lo que dependa el resultado.
+
+**Lo que falta:** validar los layouts de fábrica con un contador que use CONCAR. La primera exportación de cada cliente va al contador para que la revise, no para que la importe a ciegas.
+
+## 2. SIRE: RVIE y RCE
+
+Desde junio de 2026 todos los obligados a llevar el registro de ventas y el de compras los llevan en el SIRE.
+
+- `Modules/Finance/Sire/SireLayout` — la estructura de los dos archivos, con **el nivel de comprobación de cada posición**: `OK` si el orden viene del texto del anexo oficial, `DED` si está deducido de fuentes secundarias.
+- `Modules/Finance/Sire/SireFileName` — el nombre del archivo, las 33 posiciones. Esto sí está comprobado una por una, y es lo más fácil de equivocar: la SUNAT rechaza por un dígito sin decir cuál.
+- `Modules/Finance/Sire/SireGenerator` — las líneas del periodo. Un comprobante anulado va con importes en 0.00 y no se omite, porque la propuesta de la SUNAT también lo trae. Avisa de las notas de crédito sin el comprobante que modifican y de los comprobantes en moneda extranjera sin tipo de cambio.
+- `Modules/Finance/Sire/SireSettings` — constancia de que alguien cotejó el layout con la plantilla oficial.
+- `SireController` + pantalla **Finanzas → SIRE**: vista previa de las líneas tal como van en el archivo, totales para cruzar con la propuesta de la SUNAT, y el formato posición por posición marcando qué está comprobado y qué no.
+
+**La salvedad, que importa.** El orden de 14 de las 33 posiciones del RVIE, y de 26 de las 28 del RCE, está deducido: los anexos oficiales publican la estructura en Excel y no se pudo leer durante el desarrollo. Lo que sí está comprobado son las reglas de contenido (separador `|`, fechas DD/MM/AAAA, negativos como `-#.##`, anulados en 0.00, ningún valor con el separador adentro) y el nombre del archivo.
+
+Mientras nadie coteje el layout, el archivo se descarga marcado `POR-VALIDAR_`. La pantalla explica qué revisar y dónde. Corregir una posición es mover una línea en `SireLayout`.
+
+## 3. Consulta automática de RUC y DNI
+
+- `Modules/Core/PartyLookup` — el patrón de proveedor del resto del sistema: interfaz, uno falso con documentos fijos (pruebas y demostración) y uno real. La dirección y los nombres de campo del proveedor se configuran, porque cada servicio peruano nombra distinto la razón social.
+- `PartyLookupController` + el botón de búsqueda en el alta de organizaciones y personas (`ActorForm`).
+
+Decisiones:
+
+- **«No existe» y «el servicio no responde» son cosas distintas.** Un 404 es que el padrón no lo reconoce; un 503 es que no se sabe, y entonces la pantalla deja escribir los datos a mano en lugar de bloquear el alta.
+- No sobreescribe lo que ya está escrito: si alguien corrigió la razón social a mano, la consulta no se la pisa.
+- Avisa cuando el RUC está de baja o con domicilio no habido, sin bloquear: facturar o no es decisión del área contable.
+- La respuesta queda en caché común a todas las empresas (un RUC es público) y el «no encontrado» también, para no pagar una consulta por cada tecleo.
+
+**Para usarlo en producción** hay que contratar un servicio de consulta y llenar `PARTY_LOOKUP_URL_RUC`, `PARTY_LOOKUP_URL_DNI` y `PARTY_LOOKUP_TOKEN`, y revisar los nombres de campo de `config/party_lookup.php` contra la documentación del proveedor.
+
+## 4. Reporte de utilización del equipo
+
+Es el número con el que se dirige una empresa de servicios, y no salía de ningún otro reporte: rentabilidad mira el proyecto, productividad mira la orden de trabajo, y ninguno miraba a la persona.
+
+```
+disponibles  = (horas semanales / 7) x (días contratado en el periodo - ausencias aprobadas)
+facturables  = horas aprobadas marcadas como facturables en el periodo
+utilización  = facturables / disponibles
+```
+
+- Una fila por persona. Quien no cargó nada aparece con utilización en cero: el equipo desocupado es lo accionable, y el orden por omisión lo pone arriba.
+- Solo cuentan las horas **aprobadas**, igual que para el costo. Las que faltan aprobar van en su columna, porque son las que todavía pueden mover el número.
+- Las horas cargadas sin ficha de empleado se enlazan por usuario, o se perderían.
+- La utilización del equipo se calcula sobre los totales, no como promedio de los porcentajes: así una persona a media jornada no pesa igual que una completa.
+- **No descuenta feriados.** Los que el sistema guarda (`support_holidays`) cuelgan de un calendario de SLA y no de la jornada del equipo; elegir uno sería suponer cuál manda. La utilización real es algo mayor que la que muestra el reporte.
+
+Cambio menor en el ayudante `kpi()`: acepta `higherIsBetter`, porque el formato `hours` asumía que bajar es bueno (sirve para el tiempo de atención) y en las horas facturables es al revés. Sin valor, la pantalla se comporta igual que antes.
+
+Cambio menor en `AccessScope`: `applyByUserColumn()`, para que un listado que agrupa por persona respete el mismo alcance que el listado de horas. No cambia nada de lo que ya existía.
+
+## Qué se comprobó y qué no
+
+Se levantó un PostgreSQL 16 local y se cargó `apps/api/database/schema_reference.sql` (218 tablas) para correr el SQL de verdad:
+
+- **Utilización:** la aritmética sale exacta en los cinco casos que se le pusieron — una ausencia a caballo entre octubre y noviembre que debe aportar solo 3 días, alguien que entró el 16 y debe prorratearse, horas de otro mes, horas rechazadas, y horas cargadas sin ficha de empleado. Ana: (48/7) × (30 − 3) = 185.14 disponibles, 100 facturables, 54.0 %. Luis: (24/7) × 15 = 51.43 disponibles, 40 facturables por enlace de usuario.
+- **Exportación contable:** la consulta corre con el plan de la base y usa índices. Con cuatro asientos de prueba (venta en soles, compra en dólares, un asiento extornado y su extorno) devuelve 9 líneas y cuadra: 3 292.00 al debe y 3 292.00 al haber. La serie y el número se parten bien tanto de `invoices` (separados) como de `supplier_invoices` (juntos, `E001-456`).
+- **SIRE:** la línea sale con 33 campos y 32 separadores, un pipe dentro de una razón social se reemplaza por espacio, las fechas en DD/MM/AAAA, los negativos con el signo adelante. El nombre del archivo da las 33 posiciones exactas, incluido el caso sin movimiento.
+- **Web:** `npx tsc --noEmit` limpio y `npm run lint` con 0 errores y 20 advertencias, todas anteriores y en otros archivos.
+- **PHP:** `php -l` sin errores en los 20 archivos tocados; los namespaces siguen PSR-4.
+
+**Lo que no se pudo correr:** la suite de pruebas. El proyecto pide PHP 8.4 y el entorno tiene 8.3.6, y el repositorio de paquetes no trae php8.4. Quedan 41 pruebas nuevas sin ejecutar (`PartyLookupTest`, `UtilizationReportTest`, `LedgerExportTest`, `SireTest`).
+
+## Al desplegar
+
+- No hay migraciones nuevas: el formato contable propio y la constancia del SIRE usan `tenant_settings`.
+- Correr `php artisan test`, sobre todo las cuatro clases nuevas.
+- Si el VPS usa `config:cache`, regenerarla: hay un `config/party_lookup.php` nuevo.
+- Cotejar el layout del SIRE con la plantilla oficial de la SUNAT y confirmarlo en la pantalla.
+- Mandarle al contador de un cliente real una exportación en formato CONCAR y ajustar el preset con lo que indique.
+- Para la consulta de padrón, contratar el servicio y llenar las variables; mientras no se haga, queda en `fake` y reconoce solo los documentos de prueba.

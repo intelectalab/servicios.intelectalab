@@ -521,3 +521,45 @@ export interface AccountingMapping {
   /** Cuentas imputables del plan de la empresa. */
   accounts: { code: string; name: string; type: string }[];
 }
+
+/** Formatos y catálogo de columnas de la exportación al sistema contable del cliente. */
+export type LedgerExportIndex = {
+  formats: { key: string; label: string; note: string; columns: { key: string; label: string }[]; customized: boolean }[];
+  fields: { key: string; label: string; type: string }[];
+  /** Clave de formato de fecha y un ejemplo, para que se elija viendo el resultado. */
+  date_formats: [string, string][];
+};
+
+/** Vista previa de la exportación: las primeras filas tal como saldrán en el archivo. */
+export type LedgerExportPreview = {
+  columns: { key: string; label: string }[];
+  headers: string[];
+  rows: string[][];
+  totals: { debit: number; credit: number; lines: number; entries: number };
+  balanced: boolean;
+  format: { key: string; label: string; note: string; customized: boolean };
+  period: { from: string; to: string };
+};
+
+/** Estado del SIRE de la empresa: su RUC, qué libros ya se cotejaron y el formato de cada uno. */
+export type SireIndex = {
+  issuer: { ruc: string; name: string };
+  confirmed: Record<"RVIE" | "RCE", { by: string | null; at: string } | null>;
+  books: { key: "RVIE" | "RCE"; label: string; code: string; fields: number; deduced: number; layout: SireLayoutField[] }[];
+  opportunities: { key: string; label: string }[];
+};
+
+/** Una posición del archivo del SIRE. `confidence` dice si el orden viene del anexo o está deducido. */
+export type SireLayoutField = { position: number; key: string; confidence: "OK" | "DED"; note: string };
+
+/** Vista previa del registro: las primeras líneas tal como saldrán en el archivo. */
+export type SirePreview = {
+  rows: string[];
+  layout: SireLayoutField[];
+  totals: { rows: number; base: number; igv: number; total: number };
+  warnings: string[];
+  confirmed: boolean;
+  file_name: string;
+  period: string;
+  book: "RVIE" | "RCE";
+};

@@ -104,7 +104,7 @@ const QUICK_TONES: Record<ReportKey, string> = {
   cobranza: "border-[#15803d]/30 bg-[#15803d]/[0.07]",
   operaciones: "border-[#c2770e]/30 bg-[#c2770e]/[0.07]",
   rentabilidad: "border-[#6d4fd8]/30 bg-[#6d4fd8]/[0.07]",
-  pipeline: "", sla: "", renovaciones: "",
+  pipeline: "", sla: "", renovaciones: "", utilizacion: "",
 };
 
 export function bytes(value: number | null | undefined): string {

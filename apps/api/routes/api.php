@@ -286,6 +286,11 @@ Route::prefix('v1')->group(function () {
         // Eliminar es un permiso aparte de gestionar: quitar una columna borra sus valores en todas las filas.
         Route::middleware('permission:core.delete')->delete('/custom-fields/definitions/{id}', [CustomFieldController::class, 'destroyDefinition']);
         
+        // Consulta del padrón de RUC y DNI para rellenar un alta. El tope por minuto es bajo a
+        // propósito: cada consulta al servicio contratado se paga, y la respuesta queda en caché.
+        Route::middleware(['permission:core.view', 'throttle:30,1,party-lookup'])
+            ->get('/party-lookup', \App\Modules\Core\Http\Controllers\PartyLookupController::class);
+
         // Proveedores
         Route::middleware('permission:core.view')->group(function () {
             Route::get('/suppliers', [SupplierController::class, 'index']);
@@ -840,6 +845,19 @@ Route::prefix('v1')->group(function () {
             Route::post('/exchange-rates/sync', [ExchangeRateController::class, 'sync']);
         });
 
+        // SIRE: el archivo plano del Registro de Ventas e Ingresos y del Registro de Compras.
+        // Generarlo es de quien ve la facturación; cotejar el layout con la plantilla oficial es
+        // de quien la configura, porque de eso depende lo que se presenta a la SUNAT.
+        Route::prefix('sire')->group(function () {
+            $sire = \App\Modules\Finance\Http\Controllers\SireController::class;
+            Route::middleware('permission:fiscal.view')->group(function () use ($sire) {
+                Route::get('/', [$sire, 'index']);
+                Route::get('/preview', [$sire, 'preview']);
+                Route::get('/download', [$sire, 'download']);
+            });
+            Route::middleware('permission:fiscal.manage')->post('/confirm/{book}', [$sire, 'confirm']);
+        });
+
         // Facturación electrónica: configuración fiscal, series, contingencia y bajas
         Route::middleware('permission:fiscal.view')->group(function () {
             Route::get('/fiscal/summary', [FiscalController::class, 'summary']);
@@ -1040,6 +1058,19 @@ Route::prefix('v1')->group(function () {
                 Route::put('/mapping', [$accountingSync, 'updateMapping']);
                 Route::post('/events/{fact}/resend', [$accountingSync, 'resend'])->whereUuid('fact');
             });
+        });
+
+        // Contabilidad: exportar los asientos al sistema del estudio contable del cliente (CONCAR,
+        // CONTASIS, SISCONT). Va antes del bloque de abajo porque descargar es su propio permiso:
+        // ver los asientos en pantalla no es lo mismo que sacarlos del sistema.
+        Route::prefix('ledger-export')->group(function () {
+            $ledgerExport = \App\Modules\Accounting\Http\Controllers\LedgerExportController::class;
+            Route::middleware('permission:accounting.view')->group(function () use ($ledgerExport) {
+                Route::get('/', [$ledgerExport, 'index']);
+                Route::get('/preview', [$ledgerExport, 'preview']);
+            });
+            Route::middleware('permission:accounting.export')->get('/download', [$ledgerExport, 'download']);
+            Route::middleware('permission:accounting.manage')->put('/formats/{preset}', [$ledgerExport, 'saveFormat']);
         });
 
         // Contabilidad: libro diario, mayor y balance, estados financieros, plan de cuentas y periodos

@@ -1,6 +1,6 @@
 import type { Tone } from "@/components/ui/proto";
 
-export type ReportKey = "ventas" | "pipeline" | "cobranza" | "rentabilidad" | "sla" | "renovaciones" | "operaciones";
+export type ReportKey = "ventas" | "pipeline" | "cobranza" | "rentabilidad" | "sla" | "renovaciones" | "operaciones" | "utilizacion";
 
 export type ReportRow = Record<string, string | number | null>;
 
@@ -28,6 +28,12 @@ export type ReportKpi = {
   format: "money" | "count" | "percent" | "hours";
   previous: number | null;
   hint: string | null;
+  /**
+   * Si subir es lo bueno. Sin valor se decide por el formato, como hasta ahora: en horas bajar es
+   * bueno (tiempo de atención) y en el resto subir. Lo trae explícito el indicador donde esa regla
+   * no aplica, como las horas facturables, que cuantas más, mejor.
+   */
+  higher_is_better?: boolean | null;
 };
 
 /** Ficha que abre una fila (o null si se abre en una ventana de la propia pantalla). */
@@ -39,6 +45,8 @@ export const RECORD_PATHS: Record<ReportKey, ((id: string) => string) | null> = 
   sla: (id) => `/tickets/${id}`,
   renovaciones: (id) => `/recurring/${id}`,
   operaciones: (id) => `/work-orders/${id}`,
+  // Una fila es una persona y no un documento: no hay ficha que abrir desde el reporte.
+  utilizacion: null,
 };
 
 /** "1–15 nov. 2026" o "28 oct.–3 nov. 2026". */
@@ -61,6 +69,8 @@ export const DATED: Partial<Record<ReportKey, string>> = {
   sla: "Apertura del ticket",
   renovaciones: "Fin de vigencia",
   operaciones: "Fecha programada",
+  // El rango no filtra filas: define el periodo sobre el que se calculan las horas de cada persona.
+  utilizacion: "Periodo de las horas",
 };
 
 export const QUOTATION_SOURCES: Record<string, string> = { OPPORTUNITY: "Oportunidad CRM", PORTAL: "Portal" };

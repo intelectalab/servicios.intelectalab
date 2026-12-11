@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDownRight, ArrowUpRight, BarChart3, Clock, Coins, FileDown, FileText, Filter, LifeBuoy, Repeat, TrendingUp, Wrench } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, BarChart3, Clock, Coins, FileDown, FileText, Filter, LifeBuoy, Repeat, TrendingUp, UsersRound, Wrench } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiFetch } from "@/lib/api";
 import { FREQUENCIES, QUOTATION_STATES, excelTone, money, shortDate, stateOf } from "@/lib/commercial";
@@ -63,6 +63,19 @@ function amount(label: string, field: string, sortKey?: string, filter = true): 
     label, sortKey, filter: filter ? "number" : undefined, num: true, kind: "money", width: 16,
     value: (row) => num(row[field]),
     render: (row) => <span className="whitespace-nowrap tabular-nums">{money(num(row[field]), cur(row))}</span>,
+  };
+}
+
+/** Columna de horas: cifra alineada con su unidad, y el total en Excel como número. */
+function hours(label: string, field: string, sortKey?: string, hint?: string): Col {
+  return {
+    label, sortKey, filter: "number", num: true, kind: "number", width: 14, unit: " h",
+    value: (row) => num(row[field]),
+    render: (row) => (
+      <span className="whitespace-nowrap tabular-nums" title={hint}>
+        {num(row[field]).toLocaleString("es-PE")} h
+      </span>
+    ),
   };
 }
 
@@ -202,6 +215,49 @@ const REPORTS: Record<ReportKey, { icon: ReactNode; cols: Col[] }> = {
       { label: "Programada", sortKey: "scheduled", filter: "date", kind: "center", value: (r) => (r.scheduled_at ? dateTime(str(r.scheduled_at)) : "Sin programar"), width: 20 },
     ],
   },
+  utilizacion: {
+    icon: <UsersRound size={16} />,
+    cols: [
+      {
+        label: "Persona", sortKey: "person", filter: "text", width: 30,
+        value: (r) => str(r.person) || "—",
+        render: (r) => (
+          <div className="min-w-[150px] max-w-[260px]">
+            <strong className="font-semibold">{str(r.person) || "—"}</strong>
+            {r.position ? <small className="app-muted block text-xs">{str(r.position)}</small> : null}
+          </div>
+        ),
+      },
+      { label: "Cargo", sortKey: "position", filter: "text", value: (r) => str(r.position) || "—", width: 20 },
+      hours("Disponibles", "available_hours", "available", "Horas semanales por los días contratados, menos las ausencias aprobadas"),
+      hours("Facturables", "billable_hours", "billable"),
+      hours("No facturables", "non_billable_hours"),
+      {
+        label: "Sin aprobar", num: true, kind: "number", width: 14, unit: " h",
+        value: (r) => num(r.pending_hours),
+        render: (r) => {
+          const pending = num(r.pending_hours);
+          return (
+            <span className={`whitespace-nowrap tabular-nums ${pending > 0 ? "text-[color:var(--p-warning-text)]" : "app-muted"}`}>
+              {pending.toLocaleString("es-PE")} h
+            </span>
+          );
+        },
+      },
+      {
+        label: "Utilización", sortKey: "utilization", filter: "number", num: true, kind: "number", width: 16, unit: " %",
+        value: (r) => (r.utilization === null ? "" : num(r.utilization)),
+        render: (r) => {
+          if (r.utilization === null) return <span className="app-muted">—</span>;
+          const rate = num(r.utilization);
+          // Los tramos siguen la referencia del sector: por debajo de 60 % hay banca sin vender,
+          // y por encima de 90 % el equipo está al límite y no queda margen para imprevistos.
+          const tone = rate < 60 ? "danger" : rate < 75 ? "warning" : rate <= 90 ? "success" : "warning";
+          return <Badge tone={tone}>{rate.toLocaleString("es-PE")} %</Badge>;
+        },
+      },
+    ],
+  },
 };
 
 /**
@@ -327,7 +383,9 @@ function deltaOf(kpi: ReportKpi): Delta {
   if (diff === null) return { kind: "nodata" };
   const rounded = Math.round(diff);
   if (rounded === 0) return { kind: "same" };
-  return { kind: "change", amount: Math.abs(rounded), up: rounded > 0, good: kpi.format === "hours" ? rounded < 0 : rounded > 0, unit: kpi.format === "percent" ? " pts" : " %" };
+  // En horas bajar es bueno (tiempo de atención), salvo que el indicador diga lo contrario.
+  const higherIsBetter = kpi.higher_is_better ?? kpi.format !== "hours";
+  return { kind: "change", amount: Math.abs(rounded), up: rounded > 0, good: higherIsBetter ? rounded > 0 : rounded < 0, unit: kpi.format === "percent" ? " pts" : " %" };
 }
 
 function KpiDelta({ kpi }: { kpi: ReportKpi }) {

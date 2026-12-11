@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { ACTOR_ENTITY, DOCUMENT_TYPES, ROLE_LABELS } from "@/lib/actors";
+import { Search } from "lucide-react";
 import { PickSelect } from "@/components/ui/pick-select";
 import { Btn, Field, FormGrid, INPUT, Modal, Notice } from "@/components/ui/proto";
 import type { Actor, ActorDetail, ActorDuplicate, ActorKind, ActorRole } from "@/types/actor";
@@ -17,6 +18,17 @@ const ROLES: ActorRole[] = ["CUSTOMER", "SUPPLIER", "CONTACT", "EMPLOYEE"];
 const CHECK = "h-[17px] w-[17px] accent-[#1B8FC9]";
 
 type Values = Record<string, string>;
+
+/** Respuesta de /v1/party-lookup. `found: null` es «el servicio no respondió». */
+type LookupResponse = {
+  found: boolean | null;
+  identity?: { name?: string; trade_name?: string; address?: string; status?: string; condition?: string; given_names?: string; family_name?: string };
+  warning?: string | null;
+  message?: string;
+};
+
+/** Lo que la pantalla muestra bajo el campo mientras y después de consultar. */
+type LookupState = { busy: boolean; text: string; tone: "info" | "warn" } | null;
 
 function initialValues(kind: ActorKind, actor?: ActorDetail, contactOf?: string): Values {
   const phone_country_code = actor?.phone_country_code || "+51";
@@ -72,6 +84,7 @@ export function ActorForm({
   // Organizaciones para "Contacto de (organización)".
   const [organizations, setOrganizations] = useState<[string, string][]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [lookup, setLookup] = useState<LookupState>(null);
   const [duplicates, setDuplicates] = useState<ActorDuplicate[]>([]);
   const [custom, setCustom] = useState<Record<string, string>>(() => ({ ...customValues }));
   const [saving, setSaving] = useState(false);
@@ -127,6 +140,60 @@ export function ActorForm({
     ...(known && !organizations.some(([id]) => id === known.id) ? [[known.id, known.name] as [string, string]] : []),
     ...organizations.filter(([id]) => id !== actor?.id),
   ];
+
+  /**
+   * Trae del padrón la razón social (RUC) o el nombre (DNI) y rellena los campos vacíos.
+   *
+   * No sobreescribe lo que ya está escrito: si alguien corrigió la razón social a mano, la
+   * consulta no se la pisa. Un RUC de baja o no habido se avisa, pero no bloquea el alta: la
+   * decisión de facturarle es del área contable, no de esta pantalla.
+   */
+  async function runLookup() {
+    const type = isOrg ? "RUC" : values.document_type;
+    const number = (isOrg ? values.tax_identifier : values.document_number).replace(/\D/g, "");
+    if (type !== "RUC" && type !== "DNI") {
+      setLookup({ busy: false, text: "Solo se puede consultar RUC y DNI.", tone: "warn" });
+      return;
+    }
+    if (number.length !== (type === "RUC" ? 11 : 8)) {
+      setLookup({ busy: false, text: type === "RUC" ? "El RUC tiene 11 dígitos." : "El DNI tiene 8 dígitos.", tone: "warn" });
+      return;
+    }
+
+    setLookup({ busy: true, text: "Consultando el padrón…", tone: "info" });
+    try {
+      const found = await apiFetch<LookupResponse>(`/v1/party-lookup?document_type=${type}&document_number=${number}`);
+      const identity = found.identity ?? {};
+      setValues((current) => ({
+        ...current,
+        ...(isOrg
+          ? {
+              legal_name: current.legal_name.trim() || identity.name || current.legal_name,
+              trade_name: current.trade_name.trim() || identity.trade_name || current.trade_name,
+              address: current.address.trim() || identity.address || current.address,
+            }
+          : {
+              given_names: current.given_names.trim() || identity.given_names || current.given_names,
+              family_name: current.family_name.trim() || identity.family_name || current.family_name,
+            }),
+      }));
+      // Un DNI que solo trae el nombre completo no se parte a ciegas: se muestra para copiarlo.
+      const whole = !isOrg && !identity.given_names && !identity.family_name && identity.name;
+      setLookup({
+        busy: false,
+        text: found.warning ?? (whole ? `El padrón devuelve «${identity.name}».` : "Datos traídos del padrón."),
+        tone: found.warning ? "warn" : "info",
+      });
+    } catch (error) {
+      // 404 es «no existe» y 503 es «el servicio no respondió»: son cosas distintas y el
+      // mensaje del servidor ya las distingue.
+      setLookup({
+        busy: false,
+        text: error instanceof ApiError ? (error.message || "No se pudo consultar el padrón.") : "No se pudo consultar el padrón.",
+        tone: "warn",
+      });
+    }
+  }
 
   function validate() {
     const found: Record<string, string> = {};
@@ -260,8 +327,26 @@ export function ActorForm({
               <Field label="Nombre comercial" error={errors.trade_name}>
                 <input className={INPUT} value={values.trade_name} onChange={set("trade_name")} />
               </Field>
-              <Field label="RUC" required error={errors.tax_identifier} hint="Se valida duplicidad por RUC y nombre">
-                <input className={INPUT} value={values.tax_identifier} onChange={set("tax_identifier")} placeholder="20XXXXXXXXX" inputMode="numeric" maxLength={11} />
+              <Field
+                label="RUC"
+                required
+                error={errors.tax_identifier}
+                hint={lookup ? <span className={lookup.tone === "warn" ? "text-[color:var(--p-notice-text)]" : undefined}>{lookup.text}</span> : "Se valida duplicidad por RUC y nombre"}
+              >
+                <div className="flex gap-1.5">
+                  <input
+                    className={INPUT}
+                    value={values.tax_identifier}
+                    onChange={(event) => { setLookup(null); set("tax_identifier")(event); }}
+                    placeholder="20XXXXXXXXX"
+                    inputMode="numeric"
+                    maxLength={11}
+                  />
+                  <Btn variant="ghost" onClick={runLookup} disabled={lookup?.busy} title="Traer la razón social del padrón de SUNAT">
+                    <Search size={15} aria-hidden="true" />
+                    <span className="sr-only">Consultar el RUC en el padrón</span>
+                  </Btn>
+                </div>
               </Field>
               <Field label="Sector" error={errors.sector}>
                 <input className={INPUT} value={values.sector} onChange={set("sector")} />
@@ -317,8 +402,25 @@ export function ActorForm({
                   options={DOCUMENT_TYPES}
                 />
               </Field>
-              <Field label="Número de documento" error={errors.document_number}>
-                <input className={INPUT} value={values.document_number} onChange={set("document_number")} />
+              <Field
+                label="Número de documento"
+                error={errors.document_number}
+                hint={lookup ? <span className={lookup.tone === "warn" ? "text-[color:var(--p-notice-text)]" : undefined}>{lookup.text}</span> : undefined}
+              >
+                <div className="flex gap-1.5">
+                  <input
+                    className={INPUT}
+                    value={values.document_number}
+                    onChange={(event) => { setLookup(null); set("document_number")(event); }}
+                    inputMode={values.document_type === "DNI" ? "numeric" : undefined}
+                  />
+                  {values.document_type === "DNI" || values.document_type === "RUC" ? (
+                    <Btn variant="ghost" onClick={runLookup} disabled={lookup?.busy} title="Traer el nombre del padrón">
+                      <Search size={15} aria-hidden="true" />
+                      <span className="sr-only">Consultar el documento en el padrón</span>
+                    </Btn>
+                  ) : null}
+                </div>
               </Field>
               <Field label="Correo" error={errors.email}>
                 <input className={INPUT} type="email" value={values.email} onChange={set("email")} />

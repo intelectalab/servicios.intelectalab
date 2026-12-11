@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\CheckPermission;
+use App\Modules\Core\Models\Employee;
 use App\Modules\Crm\Models\CrmOpportunity;
 use App\Modules\Finance\Http\Controllers\ReceivableController;
 use App\Modules\Finance\Models\ExchangeRate;
@@ -13,6 +14,7 @@ use App\Modules\Operations\Models\Project;
 use App\Modules\Operations\Models\WorkOrder;
 use App\Modules\Services\Models\Quotation;
 use App\Modules\Support\Models\SupportTicket;
+use App\Services\AccessScope;
 use App\Services\ColumnFilters;
 use App\Services\ListSort;
 use Illuminate\Http\Request;
@@ -37,6 +39,7 @@ class ReportController extends Controller
         'sla' => ['Cumplimiento de SLA', 'tickets.view'],
         'renovaciones' => ['Renovaciones próximas', 'recurring.view'],
         'operaciones' => ['Productividad operativa', 'work_orders.view'],
+        'utilizacion' => ['Utilización del equipo', 'time_entries.view'],
     ];
 
     private const USER = '(SELECT u.name FROM users u WHERE u.id = %s)';
@@ -164,9 +167,15 @@ class ReportController extends Controller
     }
 
     /** Un indicador: cifra, formato y, si se compara, la del periodo anterior. */
-    private static function kpi(string $label, float|int|null $value, string $format, float|int|null $previous = null, ?string $hint = null): array
+    /**
+     * @param  bool|null  $higherIsBetter  si subir es lo bueno. Sin valor la pantalla lo decide por
+     *                                     el formato: en horas bajar es bueno (tiempo de atención) y
+     *                                     en el resto subir. Se pasa explícito donde esa regla no
+     *                                     aplica, como las horas facturables.
+     */
+    private static function kpi(string $label, float|int|null $value, string $format, float|int|null $previous = null, ?string $hint = null, ?bool $higherIsBetter = null): array
     {
-        return ['label' => $label, 'value' => $value, 'format' => $format, 'previous' => $previous, 'hint' => $hint];
+        return ['label' => $label, 'value' => $value, 'format' => $format, 'previous' => $previous, 'hint' => $hint, 'higher_is_better' => $higherIsBetter];
     }
 
     private static function pct(float|int $part, float|int $whole): ?int
@@ -590,6 +599,173 @@ class ReportController extends Controller
             // Órdenes por estado, dentro del alcance y del rango de fechas.
             'summary' => fn ($base) => ['states' => $base->toBase()->select('work_orders.status', DB::raw('count(*) AS total'))
                 ->groupBy('work_orders.status')->pluck('total', 'status')->map(fn ($n) => (int) $n)],
+        ];
+    }
+
+    /**
+     * Utilización del equipo: qué parte de las horas disponibles de cada persona se facturó.
+     *
+     * Es el número con el que se dirige una empresa de servicios, y el que no sale de ningún otro
+     * reporte: rentabilidad mira el proyecto, productividad mira la orden de trabajo, y ninguno
+     * mira a la persona. Una fila por persona, no por registro de horas, para que quien no cargó
+     * nada también aparezca — el equipo desocupado es justo lo que hay que ver.
+     *
+     * Cómo se calcula:
+     *
+     *   disponibles  = (horas semanales / 7) x (días contratado en el periodo - días de ausencia
+     *                  aprobada). Las horas semanales ya traen la semana laboral de la empresa
+     *                  (48 h en el régimen general peruano), así que una semana de calendario
+     *                  completa equivale a esas horas.
+     *   facturables  = horas aprobadas marcadas como facturables en el periodo.
+     *   utilización  = facturables / disponibles.
+     *
+     * Solo cuentan las horas aprobadas, igual que para el costo (ver TimeEntry). Las que están
+     * sin aprobar van en su propia columna, porque son las que todavía pueden mover el número y
+     * quien lee el reporte tiene que saber que falta aprobarlas.
+     *
+     * No descuenta feriados: un feriado sin ausencia registrada sigue contando como disponible,
+     * así que la utilización real es algo mayor que la que muestra el reporte. Los feriados que el
+     * sistema guarda (`support_holidays`) cuelgan de un calendario de SLA, no de la jornada del
+     * equipo: una empresa puede tener varios calendarios o ninguno, y elegir uno aquí sería
+     * suponer cuál manda. Descontarlos pide un calendario laboral propio de la empresa.
+     *
+     * El periodo sale de `request()` y no del parámetro porque `show()` arma la especificación sin
+     * pasarle la petición, y cambiar esa firma tocaría los siete reportes que ya funcionan.
+     */
+    private function utilizacion(): array
+    {
+        $period = $this->period(request());
+        $range = [$period['from'], $period['to']];
+
+        $person = "(SELECT concat_ws(' ', pe.given_names, pe.family_name) FROM persons pe WHERE pe.party_id = employees.person_party_id)";
+
+        // Días del periodo en que la persona estuvo contratada. Sin fecha de ingreso se asume que
+        // ya estaba; sin fecha de cese, que sigue. GREATEST con 0 cubre a quien entró después del
+        // periodo o cesó antes: esa persona tiene 0 disponibles, no días negativos.
+        $employedDays = "GREATEST(0, (LEAST(COALESCE(employees.termination_date, ?::date), ?::date)
+            - GREATEST(COALESCE(employees.hire_date, ?::date), ?::date)) + 1)";
+        $employedBindings = [$period['to'], $period['to'], $period['from'], $period['from']];
+
+        // Días de ausencia aprobada que caen dentro del periodo (una ausencia a caballo entre dos
+        // meses solo aporta los días de este).
+        $leaveDays = "(SELECT COALESCE(SUM(GREATEST(0, (LEAST(l.date_to, ?::date) - GREATEST(l.date_from, ?::date)) + 1)), 0)
+            FROM hr_leave_requests l
+            WHERE l.employee_id = employees.id AND l.status = 'APPROVED'
+              AND l.date_from <= ?::date AND l.date_to >= ?::date)";
+        $leaveBindings = [$period['to'], $period['from'], $period['to'], $period['from']];
+
+        $available = "ROUND((employees.weekly_hours / 7.0) * GREATEST(0, {$employedDays} - {$leaveDays}), 2)";
+        $availableBindings = [...$employedBindings, ...$leaveBindings];
+
+        // Las horas de una persona: por su ficha de empleado, o por su usuario cuando el registro
+        // no quedó atado a la ficha (el alta por usuario deja employee_id en nulo).
+        $hours = fn (string $extra) => "(SELECT COALESCE(SUM(t.hours), 0) FROM time_entries t
+            WHERE (t.employee_id = employees.id OR (t.employee_id IS NULL AND employees.user_id IS NOT NULL AND t.user_id = employees.user_id))
+              AND (t.started_at AT TIME ZONE 'America/Lima')::date BETWEEN ?::date AND ?::date
+              AND {$extra})";
+
+        $billable = $hours("t.status = 'APPROVED' AND t.billable");
+        $nonBillable = $hours("t.status = 'APPROVED' AND NOT t.billable");
+        $pending = $hours("t.status = 'SUBMITTED'");
+
+        $utilization = "CASE WHEN {$available} > 0 THEN ROUND(100.0 * {$billable} / ({$available}), 1) ELSE NULL END";
+        $utilizationBindings = [...$availableBindings, ...$range, ...$availableBindings];
+
+        $query = Employee::query()
+            ->select('employees.id', 'employees.position', 'employees.weekly_hours', 'employees.user_id')
+            ->selectRaw("{$person} AS person_name")
+            ->selectRaw("{$available} AS available_hours", $availableBindings)
+            ->selectRaw("{$billable} AS billable_hours", $range)
+            ->selectRaw("{$nonBillable} AS non_billable_hours", $range)
+            ->selectRaw("{$pending} AS pending_hours", $range)
+            ->selectRaw("{$utilization} AS utilization", $utilizationBindings)
+            // Quien cesó antes del periodo no tiene nada que mostrar; quien cesó dentro, sí.
+            ->where(fn ($q) => $q->whereNull('employees.termination_date')->orWhere('employees.termination_date', '>=', $period['from']))
+            ->where(fn ($q) => $q->whereNull('employees.hire_date')->orWhere('employees.hire_date', '<=', $period['to']));
+
+        // Una persona lista personas, pero los datos son horas: el mismo alcance que el listado
+        // de horas, para que nadie vea la carga de quien no le corresponde.
+        AccessScope::applyByUserColumn($query, 'time_entries', 'employees.user_id', 'employees.branch_id');
+
+        return [
+            'query' => $query,
+            // Sin 'date': el rango no filtra a la persona, entra en el cálculo de sus horas.
+            'filters' => [
+                'person' => ColumnFilters::text($person),
+                'position' => ColumnFilters::text('employees.position'),
+            ],
+            'sorts' => [
+                'person' => $person,
+                'position' => 'employees.position',
+                'available' => 'available_hours',
+                'billable' => 'billable_hours',
+                'utilization' => 'utilization',
+            ],
+            // De menos a más utilización: arriba queda quien está desocupado, que es lo accionable.
+            'default' => fn ($q) => $q->orderByRaw('utilization ASC NULLS LAST'),
+            'tiebreak' => 'employees.id',
+            'row' => fn (Employee $e) => [
+                'id' => $e->id,
+                'person' => $e->person_name,
+                'position' => $e->position,
+                'weekly_hours' => (float) $e->weekly_hours,
+                'available_hours' => (float) $e->available_hours,
+                'billable_hours' => (float) $e->billable_hours,
+                'non_billable_hours' => (float) $e->non_billable_hours,
+                'pending_hours' => (float) $e->pending_hours,
+                'utilization' => $e->utilization === null ? null : (float) $e->utilization,
+            ],
+        ];
+    }
+
+    /**
+     * Utilización del equipo, horas facturables y horas sin aprobar del periodo, contra el periodo
+     * anterior. La utilización del equipo se calcula sobre los totales y no como promedio de los
+     * porcentajes de cada persona: así una persona a media jornada no pesa igual que una completa.
+     */
+    private function kpisUtilizacion($base, array $period): array
+    {
+        $totals = function (string $from, string $to) {
+            $employed = "GREATEST(0, (LEAST(COALESCE(employees.termination_date, ?::date), ?::date)
+                - GREATEST(COALESCE(employees.hire_date, ?::date), ?::date)) + 1)";
+            $leave = "(SELECT COALESCE(SUM(GREATEST(0, (LEAST(l.date_to, ?::date) - GREATEST(l.date_from, ?::date)) + 1)), 0)
+                FROM hr_leave_requests l
+                WHERE l.employee_id = employees.id AND l.status = 'APPROVED'
+                  AND l.date_from <= ?::date AND l.date_to >= ?::date)";
+            $hours = fn (string $extra) => "(SELECT COALESCE(SUM(t.hours), 0) FROM time_entries t
+                WHERE (t.employee_id = employees.id OR (t.employee_id IS NULL AND employees.user_id IS NOT NULL AND t.user_id = employees.user_id))
+                  AND (t.started_at AT TIME ZONE 'America/Lima')::date BETWEEN ?::date AND ?::date
+                  AND {$extra})";
+
+            $query = Employee::query()
+                ->where(fn ($q) => $q->whereNull('employees.termination_date')->orWhere('employees.termination_date', '>=', $from))
+                ->where(fn ($q) => $q->whereNull('employees.hire_date')->orWhere('employees.hire_date', '<=', $to));
+            AccessScope::applyByUserColumn($query, 'time_entries', 'employees.user_id', 'employees.branch_id');
+
+            $row = $query->toBase()->selectRaw(
+                "COALESCE(SUM((employees.weekly_hours / 7.0) * GREATEST(0, {$employed} - {$leave})), 0) AS available,
+                 COALESCE(SUM({$hours("t.status = 'APPROVED' AND t.billable")}), 0) AS billable,
+                 COALESCE(SUM({$hours("t.status = 'SUBMITTED'")}), 0) AS pending",
+                [$to, $to, $from, $from, $to, $from, $to, $from, $from, $to, $from, $to]
+            )->first();
+
+            $available = (float) ($row->available ?? 0);
+            $billable = (float) ($row->billable ?? 0);
+
+            return [
+                $available > 0 ? round(100 * $billable / $available, 1) : null,
+                round($billable, 1),
+                round((float) ($row->pending ?? 0), 1),
+            ];
+        };
+
+        [$rate, $billable, $pending] = $totals($period['from'], $period['to']);
+        [$prevRate, $prevBillable] = $totals($period['prev_from'], $period['prev_to']);
+
+        return [
+            self::kpi('Utilización del equipo', $rate, 'percent', $prevRate, 'Horas facturables sobre horas disponibles'),
+            self::kpi('Horas facturables', $billable, 'hours', $prevBillable, null, true),
+            self::kpi('Horas sin aprobar', $pending, 'hours', null, 'Todavía pueden mover la utilización'),
         ];
     }
 
