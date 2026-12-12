@@ -78,7 +78,8 @@ export default function Header({
   const [changingPassword, setChangingPassword] = useState(false);
   const [darkMode, setDarkMode] = useState(() => {
     if (typeof window === "undefined") return false;
-    const savedTheme = window.localStorage.getItem("theme");
+    // El que eligió la persona; si no, el de su empresa (Apariencia); si no, el del equipo (como layout.tsx).
+    const savedTheme = window.localStorage.getItem("theme") ?? window.localStorage.getItem("erp.company-theme");
     return savedTheme ? savedTheme === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
   });
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -108,7 +109,8 @@ export default function Header({
   }, [darkMode]);
 
   function toggleTheme() {
-    const nextIsDark = !darkMode;
+    // Se parte del tema en pantalla: la empresa pudo fijar otro después de abrir esta barra.
+    const nextIsDark = document.documentElement.dataset.theme !== "dark";
     setDarkMode(nextIsDark);
     window.localStorage.setItem("theme", nextIsDark ? "dark" : "light");
     document.documentElement.dataset.theme = nextIsDark ? "dark" : "light";

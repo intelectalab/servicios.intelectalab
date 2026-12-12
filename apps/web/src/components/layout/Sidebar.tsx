@@ -52,6 +52,8 @@ type SidebarProps = {
   tenantName?: string;
   /** Logo de la empresa (Configuración → Marca de la empresa), si subió uno. */
   tenantLogo?: string | null;
+  /** Logo para fondo oscuro (Apariencia): va sobre la barra, sin la placa blanca. */
+  tenantLogoDark?: string | null;
   /** Si la empresa personalizó su marca (logo o colores), se muestra el sello "Powered by GsCreativas" abajo. */
   tenantCustomized?: boolean;
   /** Ruta de "Mi perfil" (la consola de plataforma usa la suya). */
@@ -128,7 +130,15 @@ function initials(name: string) {
     .join("");
 }
 
-function Logo({ tenantLogo, tenantName }: { tenantLogo?: string | null; tenantName?: string }) {
+function Logo({ tenantLogo, tenantLogoDark, tenantName }: { tenantLogo?: string | null; tenantLogoDark?: string | null; tenantName?: string }) {
+  if (tenantLogoDark) {
+    return (
+      <div className="flex h-11 w-full items-center px-1">
+        {/* eslint-disable-next-line @next/next/no-img-element -- data URL del logo limpio de la empresa. */}
+        <img src={tenantLogoDark} alt={tenantName ? `Logo de ${tenantName}` : "Logo de la empresa"} className="max-h-9 max-w-full object-contain object-left" />
+      </div>
+    );
+  }
   if (tenantLogo) {
     return (
       <div className="flex h-11 w-full items-center justify-center rounded-[10px] bg-[#fff] px-3 py-1.5 shadow-[0_2px_8px_rgba(0,0,0,0.12)]">
@@ -155,6 +165,7 @@ export default function Sidebar({
   user,
   tenantName,
   tenantLogo,
+  tenantLogoDark,
   tenantCustomized = false,
   profileHref = "/profile",
   helpHref = "/help",
@@ -240,7 +251,7 @@ export default function Sidebar({
       style={{ background: SIDEBAR_BACKGROUND }}
     >
       <div className={`flex h-16 shrink-0 items-center ${compact ? "justify-center px-2" : tenantLogo ? "px-3.5 pt-1" : "px-5"}`}>
-        {compact ? <CompactLogo tenantLogo={tenantLogo} tenantName={tenantName} /> : <Logo tenantLogo={tenantLogo} tenantName={tenantName} />}
+        {compact ? <CompactLogo tenantLogo={tenantLogo} tenantLogoDark={tenantLogoDark} tenantName={tenantName} /> : <Logo tenantLogo={tenantLogo} tenantLogoDark={tenantLogoDark} tenantName={tenantName} />}
       </div>
 
       {!compact && user && (
@@ -316,7 +327,7 @@ export default function Sidebar({
                     hasActive || open ? "bg-[var(--side-group-active)] text-white" : "text-white/85 hover:bg-[rgb(255_255_255/0.10)] hover:text-white"
                   }`}
                 >
-                  {hasActive && <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-r bg-[#fff]" />}
+                  {hasActive && <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-r bg-[var(--side-indicator,#fff)]" />}
                   <GroupIcon size={18} strokeWidth={2} />
                 </button>
               );
@@ -382,7 +393,7 @@ export default function Sidebar({
                               : "text-white/80 hover:text-white"
                           }`}
                         >
-                          {active && <span className="absolute inset-y-0 left-0 w-1 bg-[#fff]" />}
+                          {active && <span className="absolute inset-y-0 left-0 w-1 bg-[var(--side-indicator,#fff)]" />}
                           <span className={WRAP}>{label}</span>
 
                           {item.badge && !locked && (
@@ -465,7 +476,7 @@ export default function Sidebar({
                       : "text-white/85 hover:bg-[rgb(255_255_255/0.07)] hover:text-white"
                   }`}
                 >
-                  {active && <span className="absolute inset-y-0 left-0 w-1 bg-[#fff]" />}
+                  {active && <span className="absolute inset-y-0 left-0 w-1 bg-[var(--side-indicator,#fff)]" />}
                   <span className={WRAP}>{label}</span>
                   {locked && (
                     <span className="ml-auto flex shrink-0 items-center gap-1 rounded-[5px] bg-[rgb(255_255_255/0.15)] px-1.5 text-[10px] font-semibold leading-[18px] text-white">
@@ -561,7 +572,7 @@ export default function Sidebar({
               : "text-white/85 hover:bg-[rgb(255_255_255/0.07)]"
           }`}
         >
-          {isActive(helpHref) && !compact && <span className="absolute inset-y-0 left-0 w-1 bg-[#fff]" />}
+          {isActive(helpHref) && !compact && <span className="absolute inset-y-0 left-0 w-1 bg-[var(--side-indicator,#fff)]" />}
           <BookOpen size={18} className="shrink-0 opacity-90" />
           {!compact && "Manual y autoayuda"}
           {compact && (
@@ -584,7 +595,7 @@ export default function Sidebar({
               : "text-white/85 hover:bg-[rgb(255_255_255/0.07)]"
           }`}
         >
-          {isActive(profileHref) && !compact && <span className="absolute inset-y-0 left-0 w-1 bg-[#fff]" />}
+          {isActive(profileHref) && !compact && <span className="absolute inset-y-0 left-0 w-1 bg-[var(--side-indicator,#fff)]" />}
           <UserRound size={18} className="shrink-0 opacity-90" />
           {!compact && "Mi perfil"}
           {compact && (
@@ -623,7 +634,15 @@ export default function Sidebar({
   );
 }
 
-function CompactLogo({ tenantLogo, tenantName }: { tenantLogo?: string | null; tenantName?: string }) {
+function CompactLogo({ tenantLogo, tenantLogoDark, tenantName }: { tenantLogo?: string | null; tenantLogoDark?: string | null; tenantName?: string }) {
+  if (tenantLogoDark) {
+    return (
+      <div className="grid h-9 w-9 place-items-center overflow-hidden">
+        {/* eslint-disable-next-line @next/next/no-img-element -- data URL del logo limpio de la empresa. */}
+        <img src={tenantLogoDark} alt={tenantName ? `Logo de ${tenantName}` : "Logo de la empresa"} className="max-h-8 max-w-9 object-contain" />
+      </div>
+    );
+  }
   if (tenantLogo) {
     return (
       <div className="grid h-9 w-9 place-items-center overflow-hidden rounded-lg bg-[#fff] p-1 shadow-sm">

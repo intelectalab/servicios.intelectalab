@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import { DEFAULT_PRIMARY, hexToRgb, loadBranding, readableOnWhite, textOn, tint } from "@/lib/branding";
+import { DEFAULT_PRIMARY, documentColors, hexToRgb, loadBranding, readableOnWhite, textOn, tint } from "@/lib/branding";
 
 type Rgb = [number, number, number];
 
@@ -99,11 +99,13 @@ export async function downloadDocumentPdf(spec: PdfDocument, options: { asBlob?:
   const initials = companyName.split(" ").filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
 
   // Colores de la marca: el principal para franjas y cabeceras; para textos y líneas, su versión legible sobre blanco.
-  const primaryHex = branding?.primary_color ?? DEFAULT_PRIMARY;
+  // Los colores de los documentos: los propios (Marca) o, si no se eligieron, los de la apariencia.
+  const docColors = documentColors(branding);
+  const primaryHex = branding ? docColors.primary : DEFAULT_PRIMARY;
   const PRIMARY = hexToRgb(primaryHex);
   const ACCENT = readableOnWhite(primaryHex);
   const ON_PRIMARY = textOn(primaryHex);
-  const SECONDARY = branding?.secondary_color ? hexToRgb(branding.secondary_color) : null;
+  const SECONDARY = docColors.secondary ? hexToRgb(docColors.secondary) : null;
   const BOX = tint(primaryHex, 0.07);
   const ROW = tint(primaryHex, 0.035);
 

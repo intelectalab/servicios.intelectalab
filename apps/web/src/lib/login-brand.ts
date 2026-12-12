@@ -12,6 +12,22 @@ export type LoginBrand = {
   logo_height: number | null;
   primary_color: string;
   welcome: string | null;
+  /** Apariencia (las marcas guardadas en caché antes de esta versión pueden no traerla). */
+  logo_dark?: string | null;
+  favicon?: string | null;
+  accent_color?: string | null;
+  font?: string | null;
+  default_theme?: "system" | "light" | "dark";
+  title?: string | null;
+  highlight?: string | null;
+  background?: "lines" | "grid" | "dots" | "waves" | "plain" | "image";
+  background_image?: string | null;
+  panel_side?: "left" | "right";
+  /** Tarjetas informativas del panel (hasta 3). */
+  cards?: import("@/lib/login-cards").LoginCard[];
+  /** Aviso temporal (la API lo quita al llegar su fecha de fin). */
+  notice?: string | null;
+  notice_until?: string | null;
 };
 
 export { loginPath, logoutPath, rememberLoginCompany, withCompany } from "@/lib/login-company";

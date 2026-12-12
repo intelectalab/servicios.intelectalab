@@ -12,6 +12,12 @@ export type Branding = {
   logo_height: number | null;
   primary_color: string;
   secondary_color: string | null;
+  /** Colores propios de los documentos (Marca); null = usan los de la apariencia. */
+  doc_primary_color?: string | null;
+  doc_secondary_color?: string | null;
+  /** Los que usan de verdad los PDF y los Excel (los propios o, si no hay, los de la apariencia). */
+  document_primary_color?: string;
+  document_secondary_color?: string | null;
   /** Colores principales detectados en el logo. */
   palette: string[];
   address: string | null;
@@ -23,10 +29,62 @@ export type Branding = {
   login_slug: string | null;
   /** Texto de bienvenida de esa pantalla. */
   login_welcome: string | null;
+  /** Apariencia (Configuración → Apariencia). */
+  font: FontKey;
+  default_theme: ThemeChoice;
+  /** Logo para fondo oscuro (barra lateral, cabecera del portal, panel del ingreso), o null. */
+  logo_dark: string | null;
+  logo_dark_width: number | null;
+  logo_dark_height: number | null;
+  /** Ícono de la pestaña (PNG 64 × 64), o null. */
+  favicon: string | null;
+  /** Panel de la página de ingreso. */
+  login_title: string | null;
+  login_highlight: string | null;
+  login_background: LoginBackground;
+  login_has_image: boolean;
+  /** Solo si se pidió con ?with_login_image=1 (pesa). */
+  login_bg_image: string | null;
+  login_panel_side: "left" | "right";
+  login_notice: string | null;
+  login_notice_until: string | null;
+  /** Tarjetas informativas del panel de ingreso (hasta 3; las marcas en caché antiguas pueden no traerlas). */
+  login_cards?: import("@/lib/login-cards").LoginCard[];
   updated_at: string | null;
 };
 
+export type FontKey = "poppins" | "inter" | "source_sans" | "nunito_sans" | "system";
+export type ThemeChoice = "system" | "light" | "dark";
+export type LoginBackground = "lines" | "grid" | "dots" | "waves" | "plain" | "image";
+
+/** Tipografías incluidas en el sistema (lib/fonts.ts): su nombre y lo que va en --app-font. */
+export const FONTS: { key: FontKey; label: string; stack: string }[] = [
+  { key: "poppins", label: "Poppins (la de siempre)", stack: "var(--font-poppins)" },
+  { key: "inter", label: "Inter", stack: "var(--font-inter)" },
+  { key: "source_sans", label: "Source Sans 3", stack: "var(--font-source-sans)" },
+  { key: "nunito_sans", label: "Nunito Sans", stack: "var(--font-nunito-sans)" },
+  { key: "system", label: "Fuente del equipo", stack: "system-ui, -apple-system, \"Segoe UI\", Roboto" },
+];
+
+export const fontStack = (key: string | null | undefined) => (FONTS.find((font) => font.key === key) ?? FONTS[0]).stack;
+
+/**
+ * Temas listos: color principal y de acento, elegidos para leerse en claro y en oscuro (el sistema
+ * igual ajusta lo que haga falta). El primero es el diseño de fábrica.
+ */
+export const PRESETS: { key: string; label: string; primary: string; accent: string | null }[] = [
+  { key: "fabrica", label: "IntelectaERP", primary: "#1B8FC9", accent: null },
+  { key: "institucional", label: "Institucional", primary: "#1D4F91", accent: "#D97706" },
+  { key: "esmeralda", label: "Esmeralda", primary: "#0F8A5F", accent: "#F2C14E" },
+  { key: "bosque", label: "Bosque", primary: "#2F6B3B", accent: "#C9A227" },
+  { key: "vino", label: "Vino", primary: "#8E1F3A", accent: "#E0A458" },
+  { key: "terracota", label: "Terracota", primary: "#C2410C", accent: "#0E7490" },
+  { key: "violeta", label: "Violeta", primary: "#6D28D9", accent: "#F59E0B" },
+  { key: "grafito", label: "Grafito", primary: "#374151", accent: "#10B981" },
+];
+
 export type Rgb = [number, number, number];
+
 
 export const DEFAULT_PRIMARY = "#1B8FC9";
 const INK = "#1D1D1B";
@@ -49,12 +107,134 @@ export function loadBranding(): Promise<Branding | null> {
 
 const BRANDING_EVENT = "erp-branding-change";
 
-/** Tras guardar la marca: lo siguiente que se genere ya la usa, y la barra lateral se actualiza al instante. */
+/**
+ * Tras guardar la marca: lo siguiente que se genere ya la usa, y la barra lateral se actualiza al instante.
+ * Con una prueba de apariencia en curso, guardar otra cosa (una imagen, el logo, el ingreso) no la corta:
+ * lo guardado pasa a ser la base de la prueba y la pantalla sigue con los colores que se están probando.
+ */
 export function setBranding(branding: Branding) {
   cache = Promise.resolve(branding);
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent<Branding>(BRANDING_EVENT, { detail: branding }));
+  if (typeof window === "undefined") return;
+  if (trial) {
+    trial = { saved: branding, draft: trial.draft };
+    window.dispatchEvent(new CustomEvent<Branding>(BRANDING_EVENT, { detail: { ...branding, ...trial.draft, customized: true } }));
+    return;
   }
+  window.dispatchEvent(new CustomEvent<Branding>(BRANDING_EVENT, { detail: branding }));
+}
+
+/*
+ * «Probar en el sistema»: la apariencia del formulario se aplica en esta pestaña sin guardarse.
+ * No cambia la marca que usan los documentos (la caché sigue con lo guardado); la barra de prueba
+ * del armazón permite guardarla o descartarla desde cualquier pantalla.
+ */
+/** Colores de los documentos (PDF y Excel): los propios de Marca o, si no se eligieron, los de la apariencia. */
+export function documentColors(b: Branding | null | undefined): { primary: string; secondary: string | null } {
+  if (!b) return { primary: "#1B8FC9", secondary: null };
+  if (b.document_primary_color) return { primary: b.document_primary_color, secondary: b.document_secondary_color ?? null };
+  if (b.doc_primary_color) return { primary: b.doc_primary_color, secondary: b.doc_secondary_color ?? null };
+  return { primary: b.primary_color, secondary: b.secondary_color };
+}
+
+/** Principal y acento sugeridos por la paleta del logo (el primer color con tono y el siguiente). */
+export function logoColors(palette: string[]): { primary: string; accent: string } | null {
+  const sat = (hex: string) => { const rgb = hexToRgb(hex); return (Math.max(...rgb) - Math.min(...rgb)) / 255; };
+  const primary = palette.find((hex) => sat(hex) > 0.18) ?? palette[0];
+  if (!primary) return null;
+  return { primary, accent: palette.find((hex) => hex !== primary && sat(hex) > 0.18) ?? "" };
+}
+
+export type AppearanceDraft = { primary_color: string; secondary_color: string | null; font: FontKey; default_theme: ThemeChoice };
+let trial: { saved: Branding; draft: AppearanceDraft } | null = null;
+const TRIAL_EVENT = "erp-branding-trial";
+
+export function brandingTrial() {
+  return trial;
+}
+
+export function startBrandingTrial(saved: Branding, draft: AppearanceDraft) {
+  trial = { saved, draft };
+  window.dispatchEvent(new CustomEvent<Branding>(BRANDING_EVENT, { detail: { ...saved, ...draft, customized: true } }));
+  window.dispatchEvent(new Event(TRIAL_EVENT));
+}
+
+/** Termina la prueba: vuelve a lo guardado (o a lo recién guardado, si se pasa). */
+export function endBrandingTrial(next?: Branding) {
+  if (!trial) return;
+  const saved = next ?? trial.saved;
+  trial = null;
+  if (next) cache = Promise.resolve(next);
+  window.dispatchEvent(new CustomEvent<Branding>(BRANDING_EVENT, { detail: saved }));
+  window.dispatchEvent(new Event(TRIAL_EVENT));
+}
+
+export function subscribeToTrial(onChange: () => void) {
+  window.addEventListener(TRIAL_EVENT, onChange);
+  return () => window.removeEventListener(TRIAL_EVENT, onChange);
+}
+
+/*
+ * Una pantalla con su propia barra de guardar (Apariencia) se anuncia aquí mientras está abierta:
+ * así la barra de prueba del armazón no se repite encima con los mismos botones.
+ */
+let trialBarHosts = 0;
+
+export function hostTrialBar() {
+  trialBarHosts += 1;
+  window.dispatchEvent(new Event(TRIAL_EVENT));
+  return () => {
+    trialBarHosts -= 1;
+    window.dispatchEvent(new Event(TRIAL_EVENT));
+  };
+}
+
+export function trialBarHosted() {
+  return trialBarHosts > 0;
+}
+
+/**
+ * Lo que la empresa fija para todos en este navegador: el modo con el que abre (si la persona no
+ * eligió uno), la tipografía y el ícono de la pestaña. Devuelve cómo deshacerlo.
+ */
+export function applyCompanyLook(brand: Branding): () => void {
+  const root = document.documentElement;
+  const body = document.body;
+  try {
+    if (brand.default_theme === "light" || brand.default_theme === "dark") window.localStorage.setItem("erp.company-theme", brand.default_theme);
+    else window.localStorage.removeItem("erp.company-theme");
+    const own = window.localStorage.getItem("theme");
+    if (own !== "light" && own !== "dark") {
+      root.dataset.theme = brand.default_theme === "system"
+        ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+        : brand.default_theme;
+    }
+  } catch { /* sin almacenamiento: queda el modo del equipo */ }
+
+  if (brand.font && brand.font !== "poppins") body.style.setProperty("--app-font", fontStack(brand.font));
+  else body.style.removeProperty("--app-font");
+
+  let icon: HTMLLinkElement | null = null;
+  const previous = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel~="icon"]'));
+  if (brand.favicon) {
+    previous.forEach((link) => link.setAttribute("data-erp-hidden", link.getAttribute("href") ?? ""));
+    previous.forEach((link) => link.setAttribute("href", brand.favicon as string));
+    icon = previous[0] ?? null;
+    if (!icon) {
+      icon = document.createElement("link");
+      icon.rel = "icon";
+      icon.href = brand.favicon;
+      icon.setAttribute("data-erp-added", "1");
+      document.head.appendChild(icon);
+    }
+  }
+  return () => {
+    body.style.removeProperty("--app-font");
+    document.querySelectorAll<HTMLLinkElement>("link[data-erp-hidden]").forEach((link) => {
+      link.setAttribute("href", link.getAttribute("data-erp-hidden") ?? "");
+      link.removeAttribute("data-erp-hidden");
+    });
+    document.querySelectorAll("link[data-erp-added]").forEach((link) => link.remove());
+  };
 }
 
 export function subscribeToBranding(onChange: (branding: Branding) => void) {
@@ -104,6 +284,19 @@ export function mix(a: Rgb, b: Rgb, amount: number): Rgb {
   return a.map((v, i) => Math.round(v * amount + b[i] * (1 - amount))) as Rgb;
 }
 
+/** Oscurece el color lo justo para llegar a ese contraste sobre un fondo claro. */
+function darkOn(rgb: Rgb, bg: Rgb, ratio: number): Rgb {
+  let color = rgb;
+  for (let i = 0; i < 30 && contrast(color, bg) < ratio; i++) color = color.map((v) => v * 0.9) as Rgb;
+  return color;
+}
+
+/** Ajusta el color hacia el negro o el blanco (según el fondo) hasta llegar al contraste pedido. */
+export function ensureContrast(rgb: Rgb, bg: Rgb, ratio: number): Rgb {
+  if (contrast(rgb, bg) >= ratio) return rgb;
+  return contrast(bg, [0, 0, 0]) > contrast(bg, [255, 255, 255]) ? darkOn(rgb, bg, ratio) : lightOn(rgb, bg, ratio);
+}
+
 /** Aclara el color hacia el blanco lo justo para leerse sobre ese fondo oscuro. */
 function lightOn(rgb: Rgb, bg: Rgb, ratio: number): Rgb {
   let color = rgb;
@@ -123,7 +316,7 @@ const css = (rgb: Rgb) => `rgb(${rgb.map(Math.round).join(" ")})`;
  * que usan las piezas de interfaz (--p-brand…, --p-accent…, --app-page, --app-surface…),
  * en claro (--bl-…) y en oscuro (--bd-…). La regla `.tenant-brand` de globals.css elige las del tema activo.
  */
-export function brandVars(primaryHex: string): Record<string, string> {
+export function brandVars(primaryHex: string, accentHex?: string | null): Record<string, string> {
   const primary = hexToRgb(primaryHex);
   const accent = readableOnWhite(primaryHex);
   const accentHover = accent.map((v) => v * 0.85) as Rgb;
@@ -176,6 +369,139 @@ export function brandVars(primaryHex: string): Record<string, string> {
     "--p-accent": css(accent),
     "--p-accent-hover": css(accentHover),
     "--p-on-accent": css(textOn(rgbToHex(accent))),
+    ...accentVars(accentHex ?? null, { lightSide: sideMid, darkSide: darkMid, darkSurface }),
+  };
+}
+
+/**
+ * Color de acento: segunda serie de los gráficos y marca del menú activo, ajustado para verse
+ * (3 : 1, el mínimo de iconos y gráficos) en claro, en oscuro y sobre la barra lateral.
+ */
+function accentVars(accentHex: string | null, bg: { lightSide: Rgb; darkSide: Rgb; darkSurface: Rgb }): Record<string, string> {
+  if (!accentHex || !/^#[0-9a-f]{6}$/i.test(accentHex)) return {};
+  const accent = hexToRgb(accentHex);
+  return {
+    "--bl-chart-2": css(ensureContrast(accent, [255, 255, 255], 3)),
+    "--bd-chart-2": css(ensureContrast(accent, bg.darkSurface, 3)),
+    "--bl-side-indicator": css(ensureContrast(accent, bg.lightSide, 3)),
+    "--bd-side-indicator": css(ensureContrast(accent, bg.darkSide, 3)),
+  };
+}
+
+/** El fondo del panel de color de la pantalla de ingreso: el principal oscurecido para el texto blanco. */
+export function loginPanelColor(primaryHex: string): Rgb {
+  return readableOnWhite(primaryHex);
+}
+
+/** El acento como se usa sobre el panel del ingreso (título resaltado): al menos 3 : 1. */
+export function accentOnPanel(primaryHex: string, accentHex: string | null): Rgb {
+  if (!accentHex) return [191, 230, 248];
+  return ensureContrast(hexToRgb(accentHex), loginPanelColor(primaryHex), 3);
+}
+
+export type ContrastRow = {
+  key: string;
+  label: string;
+  hint: string;
+  fg: Rgb;
+  bg: Rgb;
+  ratio: number;
+  min: number;
+  /** Color que el sistema usa en su lugar (ajustado), si es otro. */
+  used?: string;
+  /** Si el elegido no llega: el color a proponer con «Usar …». */
+  suggest?: { field: "primary_color" | "secondary_color"; hex: string };
+};
+
+/**
+ * Contraste de lo que se ve con estos colores (WCAG AA: texto 4.5 : 1, iconos y títulos grandes 3 : 1).
+ * Lo que no llega se ajusta solo en el sistema; aquí se muestra y se puede elegir el ajustado.
+ */
+export function contrastReport(primaryHex: string, accentHex: string | null): ContrastRow[] {
+  const white: Rgb = [255, 255, 255];
+  const vars = brandVars(primaryHex, accentHex);
+  const darkSurface = parseCss(vars["--bd-surface"]);
+  const button = readableOnWhite(primaryHex);
+  const darkText = parseCss(vars["--bd-brand-text"]);
+  const rows: ContrastRow[] = [
+    {
+      key: "button", label: "Botones y enlaces (modo claro)", hint: "Texto blanco sobre el principal, y el principal sobre blanco.",
+      fg: white, bg: button, ratio: contrast(white, button), min: 4.5,
+      used: rgbToHex(button) !== primaryHex.toUpperCase() ? rgbToHex(button) : undefined,
+    },
+    {
+      key: "dark", label: "Enlaces y títulos (modo oscuro)", hint: "El principal, aclarado sobre las tarjetas oscuras.",
+      fg: darkText, bg: darkSurface, ratio: contrast(darkText, darkSurface), min: 4.5, used: rgbToHex(darkText),
+    },
+  ];
+  if (accentHex && /^#[0-9a-f]{6}$/i.test(accentHex)) {
+    const accent = hexToRgb(accentHex);
+    const panel = loginPanelColor(primaryHex);
+    const onLight = ensureContrast(accent, white, 3);
+    const onPanel = ensureContrast(accent, panel, 3);
+    const onDark = ensureContrast(accent, darkSurface, 3);
+    const raw = (fg: Rgb, bg: Rgb) => contrast(fg, bg);
+    // Se propone un color solo si sirve en los tres usos: si no, cada uso se ajusta por su lado
+    // (proponer uno que arregla un uso y rompe otro llevaría a un ida y vuelta).
+    const fitsAll = (hex: string) => {
+      const rgb = hexToRgb(hex);
+      return raw(rgb, white) >= 3 && raw(rgb, panel) >= 3 && raw(rgb, darkSurface) >= 3;
+    };
+    const offer = (hex: string) => (fitsAll(hex) ? { suggest: { field: "secondary_color" as const, hex } } : {});
+    rows.push(
+      {
+        key: "accent-light", label: "Acento sobre fondo claro", hint: "Gráficos y marca del menú activo.",
+        fg: accent, bg: white, ratio: raw(accent, white), min: 3,
+        ...(raw(accent, white) < 3 ? { used: rgbToHex(onLight), ...offer(rgbToHex(onLight)) } : {}),
+      },
+      {
+        key: "accent-panel", label: "Acento sobre el principal", hint: "Título resaltado de la página de ingreso.",
+        fg: accent, bg: panel, ratio: raw(accent, panel), min: 3,
+        ...(raw(accent, panel) < 3 ? { used: rgbToHex(onPanel), ...offer(rgbToHex(onPanel)) } : {}),
+      },
+      {
+        key: "accent-dark", label: "Acento en modo oscuro", hint: "Gráficos sobre las tarjetas oscuras.",
+        fg: accent, bg: darkSurface, ratio: raw(accent, darkSurface), min: 3,
+        ...(raw(accent, darkSurface) < 3 ? { used: rgbToHex(onDark), ...offer(rgbToHex(onDark)) } : {}),
+      },
+    );
+  }
+  return rows;
+}
+
+/** "rgb(1 2 3)" → [1, 2, 3]. */
+function parseCss(value: string): Rgb {
+  const parts = value.match(/\d+(\.\d+)?/g)?.slice(0, 3).map(Number) ?? [0, 0, 0];
+  return [parts[0], parts[1], parts[2]];
+}
+
+/**
+ * Los colores de un tema ya resueltos para claro u oscuro, como variables: para la vista previa
+ * (una caja que no depende del tema de la página).
+ */
+export function themeTokens(primaryHex: string, accentHex: string | null, mode: "light" | "dark"): Record<string, string> {
+  const vars = brandVars(primaryHex, accentHex);
+  const pick = (name: string) => vars[`--${mode === "light" ? "bl" : "bd"}-${name}`];
+  const light = mode === "light";
+  return {
+    "--p-brand": pick("brand"),
+    "--p-brand-text": pick("brand-text"),
+    "--p-brand-soft": pick("brand-soft"),
+    "--p-brand-soft-text": pick("brand-soft-text"),
+    "--p-brand-line": pick("brand-line"),
+    "--app-page": pick("page"),
+    "--app-surface": light ? "#ffffff" : pick("surface"),
+    "--app-surface-muted": pick("surface-muted"),
+    "--app-border": pick("border"),
+    "--app-text": light ? "#171717" : "#f4fbfd",
+    "--app-muted": light ? "#526778" : pick("muted"),
+    "--p-chart-1": pick("chart-1"),
+    "--p-chart-2": pick("chart-2") ?? (light ? "#0B5C92" : "#1E6A9B"),
+    "--side-bg": pick("side-bg"),
+    "--side-active": light ? "rgb(255 255 255 / 0.16)" : pick("side-active"),
+    "--side-indicator": pick("side-indicator") ?? "#fff",
+    "--p-accent": vars["--p-accent"],
+    "--p-on-accent": vars["--p-on-accent"],
   };
 }
 

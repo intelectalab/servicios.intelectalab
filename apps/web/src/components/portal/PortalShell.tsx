@@ -12,7 +12,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { logoutPath } from "@/lib/login-company";
 import { poppins } from "@/lib/fonts";
-import { brandVars, loadBranding, readableOnWhite, type Branding } from "@/lib/branding";
+import { applyCompanyLook, brandVars, loadBranding, readableOnWhite, type Branding } from "@/lib/branding";
 import { PORTAL_NAV, type PortalMe, type PortalSection } from "@/lib/portal";
 import { Btn, Field, INPUT, LoadError, Modal, useToasts } from "@/components/ui/proto";
 import { PortalInstallPrompt } from "./PortalInstallPrompt";
@@ -165,9 +165,15 @@ export default function PortalShell({ children }: { children: ReactNode }) {
   }, [me]);
 
   // Todo el portal (también las ventanas, que se dibujan fuera de esta caja) toma el color de la empresa.
+  // Tipografía, modo con el que abre e ícono de la pestaña de la empresa (Apariencia).
+  useEffect(() => {
+    if (!brand) return;
+    return applyCompanyLook(brand);
+  }, [brand]);
+
   useEffect(() => {
     if (!brand?.customized) return;
-    const vars = brandVars(brand.primary_color);
+    const vars = brandVars(brand.primary_color, brand.secondary_color);
     const body = document.body;
     body.classList.add("tenant-brand");
     Object.entries(vars).forEach(([name, value]) => body.style.setProperty(name, value));
@@ -235,7 +241,12 @@ export default function PortalShell({ children }: { children: ReactNode }) {
         >
           <div className="flex min-w-0 items-center gap-2.5">
             {/* La marca es la de la empresa (su logo, o sus iniciales si no subió uno), no la de la plataforma. */}
-            {brand?.logo ? (
+            {brand?.logo_dark ? (
+              <span className="grid h-10 max-w-[150px] shrink-0 place-items-center">
+                {/* eslint-disable-next-line @next/next/no-img-element -- data URL del logo limpio (versión para fondo oscuro). */}
+                <img src={brand.logo_dark} alt={`Logo de ${me.company_name}`} className="max-h-9 max-w-full object-contain" />
+              </span>
+            ) : brand?.logo ? (
               <span className="grid h-10 max-w-[150px] shrink-0 place-items-center rounded-[10px] bg-[#fff] px-2 py-1">
                 {/* eslint-disable-next-line @next/next/no-img-element -- data URL del logo limpio. */}
                 <img src={brand.logo} alt={`Logo de ${me.company_name}`} className="max-h-8 max-w-full object-contain" />

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { fontVariables } from "@/lib/fonts";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -20,7 +21,8 @@ export const metadata: Metadata = {
 };
 
 // El tema (claro u oscuro) se aplica antes de pintar en todo el sitio, incluida la página pública (/):
-const THEME_BOOT = `(function(){try{if(!document.title)document.title="IntelectaERP";var t=localStorage.getItem("theme");if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;if(t==="dark")document.documentElement.classList.add("dark");else document.documentElement.classList.remove("dark");document.documentElement.classList.add("ms-ok")}catch(e){}})()`;
+// el que eligió la persona; si no eligió, el que fijó su empresa (Apariencia); si tampoco, el del equipo.
+const THEME_BOOT = `(function(){try{if(!document.title)document.title="IntelectaERP";var t=localStorage.getItem("theme");if(t!=="dark"&&t!=="light")t=localStorage.getItem("erp.company-theme");if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;if(t==="dark")document.documentElement.classList.add("dark");else document.documentElement.classList.remove("dark");document.documentElement.classList.add("ms-ok")}catch(e){}})()`;
 
 export default function RootLayout({
   children,
@@ -30,16 +32,13 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased ms-ok`}
+      className={`${geistSans.variable} ${geistMono.variable} ${fontVariables} h-full antialiased ms-ok`}
       suppressHydrationWarning
     >
       <head>
+        {/* Las tipografías del sistema vienen incluidas (lib/fonts.ts); la landing carga las suyas en landing.css. Quedan los íconos de la landing. */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@500;600&display=swap"
-        />
         <link
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..500,0..1,0..1&display=swap"

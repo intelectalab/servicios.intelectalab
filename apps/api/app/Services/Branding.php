@@ -18,6 +18,20 @@ class Branding
 {
     public const DEFAULT_PRIMARY = '#1B8FC9';
 
+    /** Tipografías incluidas en el sistema (no se descargan de internet). */
+    public const FONTS = ['poppins', 'inter', 'source_sans', 'nunito_sans', 'system'];
+
+    public const DEFAULT_FONT = 'poppins';
+
+    /** Fondos del panel de la página de ingreso: «lines» es el de siempre. */
+    public const LOGIN_BACKGROUNDS = ['lines', 'grid', 'dots', 'waves', 'plain', 'image'];
+
+    /** Íconos que puede llevar una tarjeta informativa del ingreso (la web tiene la misma lista). */
+    public const LOGIN_CARD_ICONS = [
+        'layers', 'file-check', 'award', 'shield', 'clock', 'calendar', 'users', 'wrench', 'truck', 'receipt',
+        'chart', 'headset', 'check', 'star', 'map-pin', 'lightbulb', 'graduation', 'heart', 'package', 'sparkles',
+    ];
+
     /** Tamaño máximo del archivo que se recibe y de la imagen que se guarda. */
     public const MAX_UPLOAD_KB = 2048;
 
@@ -26,7 +40,7 @@ class Branding
     private const MAX_HEIGHT = 400;
 
     /** Datos de marca de la empresa (para la web, el portal y los correos). */
-    public static function of(string $tenantId, bool $withLogo = true): array
+    public static function of(string $tenantId, bool $withLogo = true, bool $withLoginImage = false): array
     {
         $row = DB::table('company_branding')->where('tenant_id', $tenantId)->first();
         $company = DB::table('companies')->where('tenant_id', $tenantId)->orderBy('created_at')
@@ -50,17 +64,109 @@ class Branding
             'logo_height' => $row?->logo_height,
             'primary_color' => $primary,
             'secondary_color' => $row?->secondary_color,
+            // Colores propios de los documentos (PDF y Excel); null = usan los de la apariencia.
+            'doc_primary_color' => $row?->doc_primary_color,
+            'doc_secondary_color' => $row?->doc_primary_color ? $row?->doc_secondary_color : null,
+            'document_primary_color' => $row?->doc_primary_color ?? $primary,
+            'document_secondary_color' => $row?->doc_primary_color ? $row?->doc_secondary_color : $row?->secondary_color,
             'palette' => json_decode((string) ($row?->palette ?? '[]'), true) ?: [],
             'address' => $row?->address ?: ($fallbackAddress ?: null),
             'phone' => $row?->phone ?: ($address['telefono'] ?? null),
             'email' => $row?->email,
             'website' => $row?->website,
             'customized' => $hasLogo || strtoupper($primary) !== self::DEFAULT_PRIMARY || $row?->secondary_color !== null,
+            // Apariencia: tipografía, modo con el que abre, logo para fondo oscuro e ícono de la pestaña.
+            'font' => $row?->font ?? self::DEFAULT_FONT,
+            'default_theme' => $row?->default_theme ?? 'system',
+            'logo_dark' => $withLogo && $row?->logo_dark ? 'data:image/png;base64,'.base64_encode(self::bytes($row->logo_dark)) : null,
+            'logo_dark_width' => $row?->logo_dark_width,
+            'logo_dark_height' => $row?->logo_dark_height,
+            'favicon' => $withLogo && $row?->favicon ? 'data:image/png;base64,'.base64_encode(self::bytes($row->favicon)) : null,
             // Página de ingreso propia: /e/{login_slug} con su bienvenida.
             'login_slug' => DB::table('tenants')->where('id', $tenantId)->value('login_slug'),
             'login_welcome' => $row?->login_welcome,
+            'login_title' => $row?->login_title,
+            'login_highlight' => $row?->login_highlight,
+            'login_background' => $row?->login_background ?? 'lines',
+            'login_has_image' => (bool) ($row?->login_bg_sha256 ?? null),
+            // La imagen de fondo pesa: solo la piden la pantalla de Configuración y la de ingreso.
+            'login_bg_image' => $withLoginImage && $row?->login_bg_image ? 'data:image/jpeg;base64,'.base64_encode(self::bytes($row->login_bg_image)) : null,
+            'login_panel_side' => $row?->login_panel_side ?? 'left',
+            'login_cards' => $row?->login_cards ? json_decode($row->login_cards, true) : [],
+            'login_notice' => $row?->login_notice,
+            'login_notice_until' => $row?->login_notice_until ? \Illuminate\Support\Carbon::parse($row->login_notice_until)->toIso8601String() : null,
             'updated_at' => $row?->updated_at,
         ];
+    }
+
+    /**
+     * Logo para fondo oscuro: el mismo proceso que el logo (se vuelve a dibujar como PNG acotado).
+     *
+     * @return array{0: string, 1: int, 2: int}
+     */
+    public static function cleanDarkLogo(string $raw): array
+    {
+        [$png, $width, $height] = self::cleanLogo($raw);
+
+        return [$png, $width, $height];
+    }
+
+    /** Ícono de la pestaña: imagen cuadrada redibujada como PNG de 64 × 64 (si no es cuadrada, se centra). */
+    public static function cleanFavicon(string $raw): string
+    {
+        $source = self::open($raw, 'favicon', 16, 2000);
+        [$width, $height] = [imagesx($source), imagesy($source)];
+        $side = min($width, $height);
+        $icon = imagecreatetruecolor(64, 64);
+        imagealphablending($icon, false);
+        imagesavealpha($icon, true);
+        imagefill($icon, 0, 0, imagecolorallocatealpha($icon, 0, 0, 0, 127));
+        imagecopyresampled($icon, $source, 0, 0, (int) (($width - $side) / 2), (int) (($height - $side) / 2), 64, 64, $side, $side);
+        ob_start();
+        imagepng($icon, null, 9);
+
+        return (string) ob_get_clean();
+    }
+
+    /** Fondo del panel de ingreso: redibujado como JPEG de hasta 1600 × 1000 (sin metadatos). */
+    public static function cleanBackground(string $raw): string
+    {
+        $source = self::open($raw, 'image', 320, 8000);
+        [$width, $height] = [imagesx($source), imagesy($source)];
+        $scale = min(1, 1600 / $width, 1000 / $height);
+        $newWidth = max(1, (int) round($width * $scale));
+        $newHeight = max(1, (int) round($height * $scale));
+        $clean = imagecreatetruecolor($newWidth, $newHeight);
+        // Las zonas transparentes quedan en blanco (el JPEG no tiene transparencia).
+        imagefill($clean, 0, 0, imagecolorallocate($clean, 255, 255, 255));
+        imagecopyresampled($clean, $source, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
+        foreach ([80, 70, 60, 50] as $quality) {
+            ob_start();
+            imagejpeg($clean, null, $quality);
+            $jpeg = (string) ob_get_clean();
+            if (strlen($jpeg) <= 600 * 1024) {
+                return $jpeg;
+            }
+        }
+        throw ValidationException::withMessages(['image' => ['La imagen es demasiado pesada aun reducida. Prueba con otra más simple.']]);
+    }
+
+    /** Abre una imagen PNG, JPG o WEBP recibida y comprueba su tamaño en píxeles. */
+    private static function open(string $raw, string $field, int $min, int $max): GdImage
+    {
+        $info = @getimagesizefromstring($raw);
+        if (! $info || ! in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_WEBP], true)) {
+            throw ValidationException::withMessages([$field => ['La imagen debe ser PNG, JPG o WEBP.']]);
+        }
+        if ($info[0] < $min || $info[1] < $min || $info[0] > $max || $info[1] > $max) {
+            throw ValidationException::withMessages([$field => ["La imagen debe medir entre {$min} y {$max} píxeles por lado."]]);
+        }
+        $source = @imagecreatefromstring($raw);
+        if (! $source instanceof GdImage) {
+            throw ValidationException::withMessages([$field => ['No se pudo leer la imagen.']]);
+        }
+
+        return $source;
     }
 
     /**
@@ -85,6 +191,14 @@ class Branding
             'accent' => self::readable($row->primary_color),
             'soft' => self::tint($row->primary_color, 0.1),
         ];
+    }
+
+    /** Color principal de los documentos (PDF y Excel): el propio si se eligió, si no el de la apariencia. null sin marca. */
+    public static function documentPrimary(string $tenantId): ?string
+    {
+        $row = DB::table('company_branding')->where('tenant_id', $tenantId)->first(['primary_color', 'doc_primary_color']);
+
+        return $row ? ($row->doc_primary_color ?? $row->primary_color) : null;
     }
 
     /** El color oscurecido lo justo para leerse sobre blanco (contraste 4.5:1), como en la web. */

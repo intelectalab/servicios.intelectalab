@@ -292,7 +292,7 @@ class PayrollExportController extends Controller
 
     private function workbook(string $tenantId, object $row, array $payload): Spreadsheet
     {
-        $brand = DB::table('company_branding')->where('tenant_id', $tenantId)->value('primary_color');
+        $brand = Branding::documentPrimary($tenantId);
         $dark = 'FF'.substr($brand ? Branding::readable($brand) : '#1B8FC9', 1);
         $company = DB::table('companies')->where('tenant_id', $tenantId)->orderBy('created_at')->first(['legal_name', 'tax_identifier']);
         $book = new Spreadsheet();

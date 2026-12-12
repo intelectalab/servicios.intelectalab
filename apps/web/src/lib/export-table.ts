@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import { loadBranding, readableOnWhite, rgbToHex, textOn, tint, type Rgb } from "@/lib/branding";
+import { documentColors, loadBranding, readableOnWhite, rgbToHex, textOn, tint, type Rgb } from "@/lib/branding";
 import type { PaginatedResponse } from "@/types/customer";
 
 type CellTone = "success" | "danger" | "warning" | "info" | "neutral";
@@ -28,7 +28,7 @@ const argb = (rgb: Rgb) => `FF${rgbToHex(rgb).slice(1)}`;
 /** Paleta de la hoja según la marca de la empresa. */
 async function sheetColors() {
   const brand = await loadBranding();
-  const primary = brand?.primary_color ?? "#1B8FC9";
+  const primary = documentColors(brand).primary;
   const deep = readableOnWhite(primary).map((v) => v * 0.78) as Rgb;
   return {
     company: brand?.name ?? null,

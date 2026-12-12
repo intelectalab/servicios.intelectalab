@@ -41,7 +41,10 @@ class TenantLoginPageTest extends TestCase
         DB::table('companies')->where('tenant_id', $this->tenantId)->update(['trade_name' => 'Minera Prueba']);
 
         $brand = $this->getJson("/api/v1/public/login-brand/{$slug}")->assertOk()->json();
-        $this->assertEqualsCanonicalizing(['slug', 'name', 'logo', 'logo_width', 'logo_height', 'primary_color', 'welcome'], array_keys($brand));
+        $this->assertEqualsCanonicalizing([
+            'slug', 'name', 'logo', 'logo_width', 'logo_height', 'logo_dark', 'favicon', 'primary_color', 'accent_color', 'font', 'default_theme',
+            'welcome', 'title', 'highlight', 'background', 'background_image', 'panel_side', 'cards', 'notice', 'notice_until',
+        ], array_keys($brand));
         $this->assertSame([$slug, 'Minera Prueba', '#C2410C', 'Bienvenido al sistema de Minera'], [$brand['slug'], $brand['name'], $brand['primary_color'], $brand['welcome']]);
         // Mayúsculas en el enlace: la misma empresa.
         $this->getJson('/api/v1/public/login-brand/'.strtoupper($slug))->assertOk()->assertJsonPath('slug', $slug);
@@ -114,6 +117,43 @@ class TenantLoginPageTest extends TestCase
         $this->getJson("/api/v1/public/login-brand/{$slug}")->assertOk()->assertJsonPath('welcome', 'Bienvenidos al equipo');
         $this->putJson('/api/v1/branding/login-page', ['login_slug' => $slug, 'login_welcome' => '   '])->assertOk()->assertJsonPath('login_welcome', null);
         $this->getJson("/api/v1/public/login-brand/{$slug}")->assertOk()->assertJsonPath('welcome', null);
+    }
+
+    public function test_the_login_panel_takes_up_to_three_info_cards(): void
+    {
+        Cache::flush();
+        $this->makeTenant(['SERVICIOS']);
+        $slug = $this->slug('tarjetas');
+        DB::table('tenants')->where('id', $this->tenantId)->update(['login_slug' => $slug]);
+        $this->as($this->makeUser('Administración', ['tenant.manage']));
+
+        // Reglas: hasta 3, ícono de la lista, título obligatorio y corto, texto corto; nada de claves de más.
+        $card = ['icon' => 'layers', 'title' => 'Fases', 'text' => 'Seguimiento por fases'];
+        foreach ([
+            'login_cards' => [$card, $card, $card, $card],
+            'login_cards.0.icon' => [['icon' => 'bomba', 'title' => 'Fases']],
+            'login_cards.0.title' => [['icon' => 'layers', 'title' => str_repeat('a', 41)]],
+            'login_cards.0.text' => [['icon' => 'layers', 'title' => 'Fases', 'text' => str_repeat('a', 121)]],
+            'login_cards.0' => [['icon' => 'layers', 'title' => 'Fases', 'html' => '<b>x</b>']],
+        ] as $field => $cards) {
+            $this->putJson('/api/v1/branding/login-page', ['login_slug' => $slug, 'login_cards' => $cards])
+                ->assertStatus(422)->assertJsonValidationErrors($field);
+        }
+
+        // Guarda limpias (sin espacios, texto vacío = null) y la consulta pública las entrega enseguida.
+        $this->getJson("/api/v1/public/login-brand/{$slug}")->assertOk()->assertJsonPath('cards', []);
+        $this->putJson('/api/v1/branding/login-page', ['login_slug' => $slug, 'login_cards' => [
+            ['icon' => 'layers', 'title' => '  Fases ', 'text' => 'Seguimiento por fases'],
+            ['icon' => 'award', 'title' => 'Constancias', 'text' => '  '],
+        ]])->assertOk()->assertJsonPath('login_cards.0.title', 'Fases')->assertJsonPath('login_cards.1.text', null);
+        $this->getJson("/api/v1/public/login-brand/{$slug}")->assertOk()
+            ->assertJsonCount(2, 'cards')->assertJsonPath('cards.1.icon', 'award');
+        $this->assertDatabaseHas('audit_logs', ['tenant_id' => $this->tenantId, 'action' => 'branding.login_page']);
+
+        // Sin tarjetas: se quitan; si no llegan, quedan como están.
+        $this->putJson('/api/v1/branding/login-page', ['login_slug' => $slug, 'login_welcome' => 'Hola'])->assertOk()->assertJsonCount(2, 'login_cards');
+        $this->putJson('/api/v1/branding/login-page', ['login_slug' => $slug, 'login_cards' => []])->assertOk()->assertJsonPath('login_cards', []);
+        $this->assertNull(DB::table('company_branding')->where('tenant_id', $this->tenantId)->value('login_cards'));
     }
 
     public function test_logout_returns_the_current_link_of_the_session_company(): void

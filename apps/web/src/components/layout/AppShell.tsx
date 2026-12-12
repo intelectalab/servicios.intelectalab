@@ -20,7 +20,8 @@ import { leaveSupervision, rememberSupervision, type SupervisionInfo } from "@/l
 import { SupervisionBar } from "@/components/layout/SupervisionBar";
 import { SupervisedNotice } from "@/components/layout/SupervisedNotice";
 import { AccessProvider, type Scope } from "@/lib/access-context";
-import { brandVars, loadBranding, subscribeToBranding, type Branding } from "@/lib/branding";
+import { applyCompanyLook, brandVars, loadBranding, subscribeToBranding, type Branding } from "@/lib/branding";
+import { BrandingTrialBar } from "@/components/layout/BrandingTrialBar";
 import Header, { type UserProfile } from "@/components/layout/Header";
 import { HelpDrawer } from "@/components/help/HelpDrawer";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
@@ -301,8 +302,13 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
 
   // La barra lateral y el sistema usan el color principal de la empresa (si personalizó su marca).
   useEffect(() => {
+    if (!brand) return;
+    return applyCompanyLook(brand);
+  }, [brand]);
+
+  useEffect(() => {
     if (!brand?.customized) return;
-    const vars = brandVars(brand.primary_color);
+    const vars = brandVars(brand.primary_color, brand.secondary_color);
     const body = document.body;
     body.classList.add("tenant-brand");
     Object.entries(vars).forEach(([name, value]) => body.style.setProperty(name, value));
@@ -444,6 +450,7 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
           user={sessionUser}
           tenantName={tenantName}
           tenantLogo={brand?.logo}
+          tenantLogoDark={brand?.logo_dark}
           tenantCustomized={brand?.customized}
         />
       </aside>
@@ -464,6 +471,7 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
               user={sessionUser}
               tenantName={tenantName}
               tenantLogo={brand?.logo}
+              tenantLogoDark={brand?.logo_dark}
               tenantCustomized={brand?.customized}
             />
           </aside>
@@ -572,6 +580,7 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
 
         {/* Vigencia: a quien administra la empresa, cuando faltan 7 días o menos. Colores de aviso del sistema. */}
         {supervision && <SupervisionBar info={supervision} tenantName={tenantName} />}
+        <BrandingTrialBar />
         {/* A quien administra: la plataforma está viendo la empresa, con el botón para cortar el acceso. */}
         {accessLoaded && !supervision && permissions.includes("tenant.manage") && <SupervisedNotice />}
 

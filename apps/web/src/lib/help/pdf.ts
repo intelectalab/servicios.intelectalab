@@ -1,4 +1,4 @@
-import { DEFAULT_PRIMARY, hexToRgb, loadBranding, readableOnWhite, textOn, tint, type Branding } from "@/lib/branding";
+import { DEFAULT_PRIMARY, documentColors, hexToRgb, loadBranding, readableOnWhite, textOn, tint, type Branding } from "@/lib/branding";
 import { plain } from "@/lib/document-pdf";
 import { HELP_ROLE_LABELS, type HelpSection } from "./types";
 
@@ -35,7 +35,7 @@ export async function downloadHelpPdf(options: HelpPdfOptions): Promise<void> {
     options.brand === "tenant" ? loadBranding() : Promise.resolve<Branding | null>(null),
   ]);
   const companyName = options.brand === "platform" ? "IntelectaERP" : branding?.trade_name || branding?.name || options.companyName || "Empresa";
-  const primaryHex = branding?.primary_color ?? DEFAULT_PRIMARY;
+  const primaryHex = branding ? documentColors(branding).primary : DEFAULT_PRIMARY;
   const PRIMARY = hexToRgb(primaryHex);
   const ACCENT = readableOnWhite(primaryHex);
   const ON_PRIMARY = textOn(primaryHex);

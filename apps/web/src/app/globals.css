@@ -141,6 +141,9 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+/* Tipografía del sistema: la de la empresa (Configuración → Apariencia) o Poppins, la del prototipo. */
+.app-font { font-family: var(--app-font, var(--font-poppins)), ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+
 .app-page { background-color: var(--app-page); color: var(--app-text); }
 .app-surface { background-color: var(--app-surface); }
 .app-surface-muted { background-color: var(--app-surface-muted); }
@@ -214,6 +217,7 @@ body {
   --app-border: var(--bl-border); --app-brand: var(--bl-brand-text); --app-brand-deep: var(--bl-brand-soft-text);
   --app-brand-soft: var(--bl-brand-soft); --p-chart-1: var(--bl-chart-1); --p-chart-2: var(--bl-chart-2);
   --side-bg: var(--bl-side-bg); --side-flyout: var(--bl-side-flyout); --side-ring: var(--bl-side-ring);
+  --side-indicator: var(--bl-side-indicator, #fff);
 }
 [data-theme="dark"] .tenant-brand {
   --p-brand: var(--bd-brand); --p-brand-text: var(--bd-brand-text); --p-brand-soft: var(--bd-brand-soft);
@@ -225,6 +229,7 @@ body {
   --p-chart-1: var(--bd-chart-1); --p-chart-2: var(--bd-chart-2);
   --side-bg: var(--bd-side-bg); --side-flyout: var(--bd-side-flyout);
   --side-active: var(--bd-side-active); --side-group-active: var(--bd-side-group-active); --side-ring: var(--bd-side-ring);
+  --side-indicator: var(--bd-side-indicator, #fff);
 }
 /* Piezas que tenían el azul #1B8FC9 fijo (selectores Tabla/Kanban, avatar, casillas, bordes, contadores)
    toman automáticamente el color de la empresa cuando hay marca activa. */

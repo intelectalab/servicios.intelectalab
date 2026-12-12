@@ -150,7 +150,7 @@ class SpreadsheetImport
     private static function colors(): array
     {
         $tenantId = (string) request()->attributes->get('tenant_id');
-        $primary = $tenantId ? \Illuminate\Support\Facades\DB::table('company_branding')->where('tenant_id', $tenantId)->value('primary_color') : null;
+        $primary = $tenantId ? Branding::documentPrimary($tenantId) : null;
         if (! $primary) {
             return ['brand' => self::BRAND, 'dark' => self::BRAND_DARK, 'soft' => self::SOFT, 'border' => self::BORDER];
         }

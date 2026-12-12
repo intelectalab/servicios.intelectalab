@@ -3086,6 +3086,35 @@ CREATE TABLE public.company_branding (
     updated_by uuid,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     login_welcome character varying(240),
+    font character varying(16) DEFAULT 'poppins'::character varying NOT NULL,
+    default_theme character varying(8) DEFAULT 'system'::character varying NOT NULL,
+    logo_dark bytea,
+    logo_dark_width integer,
+    logo_dark_height integer,
+    logo_dark_sha256 character(64),
+    favicon bytea,
+    favicon_sha256 character(64),
+    login_background character varying(8) DEFAULT 'lines'::character varying NOT NULL,
+    login_bg_image bytea,
+    login_bg_sha256 character(64),
+    login_panel_side character varying(5) DEFAULT 'left'::character varying NOT NULL,
+    login_title character varying(80),
+    login_highlight character varying(80),
+    login_notice character varying(240),
+    login_notice_until timestamp with time zone,
+    doc_primary_color character(7),
+    doc_secondary_color character(7),
+    login_cards jsonb,
+    CONSTRAINT company_branding_default_theme CHECK (((default_theme)::text = ANY ((ARRAY['system'::character varying, 'light'::character varying, 'dark'::character varying])::text[]))),
+    CONSTRAINT company_branding_doc_primary CHECK (((doc_primary_color IS NULL) OR (doc_primary_color ~ '^#[0-9A-F]{6}$'::text))),
+    CONSTRAINT company_branding_doc_secondary CHECK (((doc_secondary_color IS NULL) OR ((doc_primary_color IS NOT NULL) AND (doc_secondary_color ~ '^#[0-9A-F]{6}$'::text)))),
+    CONSTRAINT company_branding_favicon CHECK ((((favicon IS NULL) = (favicon_sha256 IS NULL)) AND ((favicon IS NULL) OR (octet_length(favicon) <= 65536)))),
+    CONSTRAINT company_branding_font CHECK (((font)::text = ANY ((ARRAY['poppins'::character varying, 'inter'::character varying, 'source_sans'::character varying, 'nunito_sans'::character varying, 'system'::character varying])::text[]))),
+    CONSTRAINT company_branding_login_background CHECK ((((login_background)::text = ANY ((ARRAY['lines'::character varying, 'grid'::character varying, 'dots'::character varying, 'waves'::character varying, 'plain'::character varying, 'image'::character varying])::text[])) AND (((login_background)::text <> 'image'::text) OR (login_bg_image IS NOT NULL)))),
+    CONSTRAINT company_branding_login_bg_image CHECK ((((login_bg_image IS NULL) = (login_bg_sha256 IS NULL)) AND ((login_bg_image IS NULL) OR (octet_length(login_bg_image) <= 786432)))),
+    CONSTRAINT company_branding_login_cards CHECK (((login_cards IS NULL) OR ((jsonb_typeof(login_cards) = 'array'::text) AND ((jsonb_array_length(login_cards) >= 1) AND (jsonb_array_length(login_cards) <= 3))))),
+    CONSTRAINT company_branding_login_panel_side CHECK (((login_panel_side)::text = ANY ((ARRAY['left'::character varying, 'right'::character varying])::text[]))),
+    CONSTRAINT company_branding_logo_dark CHECK ((((logo_dark IS NULL) = (logo_dark_sha256 IS NULL)) AND ((logo_dark IS NULL) OR (octet_length(logo_dark) <= 524288)))),
     CONSTRAINT company_branding_logo_data CHECK (((logo IS NULL) = (logo_sha256 IS NULL))),
     CONSTRAINT company_branding_logo_size CHECK (((logo IS NULL) OR (octet_length(logo) <= 524288))),
     CONSTRAINT company_branding_palette CHECK (((jsonb_typeof(palette) = 'array'::text) AND (jsonb_array_length(palette) <= 8))),
@@ -24387,6 +24416,9 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 112	2026_12_11_000100_assistant	99
 113	2026_12_11_000200_restore_requests_and_backup_hash	100
 114	2026_12_10_000100_landing_sections	101
+115	2026_12_11_000300_company_appearance	102
+116	2026_12_11_000400_company_document_colors	103
+117	2026_12_11_000500_company_login_cards	104
 \.
 
 
@@ -24657,7 +24689,7 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AG
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 114, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 117, true);
 
 
 --

@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import { DEFAULT_PRIMARY, hexToRgb, loadBranding, readableOnWhite, textOn, tint } from "@/lib/branding";
+import { DEFAULT_PRIMARY, documentColors, hexToRgb, loadBranding, readableOnWhite, textOn, tint } from "@/lib/branding";
 import { plain } from "@/lib/document-pdf";
 
 type Rgb = [number, number, number];
@@ -48,11 +48,13 @@ export async function downloadReportPdf(spec: ReportPdf, options: { asBlob?: boo
   const companyName = branding?.name || company?.company?.legal_name || company?.tenant?.legal_name || company?.tenant?.name || "Empresa";
   const ruc = branding?.tax_identifier ?? company?.company?.tax_identifier ?? null;
 
-  const primaryHex = branding?.primary_color ?? DEFAULT_PRIMARY;
+  // Los colores de los documentos: los propios (Marca) o, si no se eligieron, los de la apariencia.
+  const docColors = documentColors(branding);
+  const primaryHex = branding ? docColors.primary : DEFAULT_PRIMARY;
   const PRIMARY = hexToRgb(primaryHex);
   const ACCENT = readableOnWhite(primaryHex);
   const ON_PRIMARY = textOn(primaryHex);
-  const SECONDARY = branding?.secondary_color ? hexToRgb(branding.secondary_color) : null;
+  const SECONDARY = docColors.secondary ? hexToRgb(docColors.secondary) : null;
   const BOX = tint(primaryHex, 0.07);
   const ROW = tint(primaryHex, 0.035);
 

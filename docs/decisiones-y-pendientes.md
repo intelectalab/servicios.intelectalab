@@ -189,6 +189,7 @@ Detalle en [cambios/2026-10-23_panel-de-control-y-notificaciones.md](cambios/202
 - Cada empresa define su marca en Configuración → Marca de la empresa (`tenant.manage`): logo, color principal y secundario y contacto del pie. Detalle en [cambios/2026-10-23_marca-de-la-empresa-y-documentos-corporativos.md](cambios/2026-10-23_marca-de-la-empresa-y-documentos-corporativos.md).
 - El logo nunca se guarda como llegó: el servidor lo vuelve a dibujar como PNG acotado; SVG no se acepta. Los colores se proponen desde el logo y se pueden cambiar.
 - La marca va en todos los PDF, en los Excel exportados, en la barra del portal y en los correos que recibe el cliente. Un color claro se oscurece donde hace falta para que se lea. Sin marca, todo sigue con el azul de siempre.
+- Apariencia (2026-12-11): Configuración queda con General · Logos e íconos · Apariencia · Documentos · Página de ingreso · Respaldo, una pregunta por pestaña. Los colores se eligen en «Apariencia» (temas listos, acento en la interfaz, contraste AA, tipografía incluida en la app, modo por omisión que no pisa la elección de cada persona, logo oscuro e ícono). El panel de `/e/<empresa>` se edita en «Página de ingreso» (título resaltado, fondo, lado, aviso que se apaga solo). No se traen esquinas, densidad, tarjetas de portada ni elección de perfil. El logo no cambia los colores (subirlo, cambiarlo o quitarlo); sus colores se ofrecen con «Usar los colores del logo». Los documentos (PDF y Excel) usan los colores de la apariencia o, si se elige en Marca, unos propios; los correos siguen la apariencia. Detalle en [cambios/2026-12-11_apariencia-por-empresa.md](cambios/2026-12-11_apariencia-por-empresa.md).
 
 ### Seguridad y aislamiento (2026-11-01)
 
@@ -343,6 +344,7 @@ Revisados el 2026-11-02 contra el prototipo, el código y la base. Del menú del
 - **Alcance:** a qué sede pertenecen los documentos anteriores (todos sin sede; solo importa con el alcance Sede); mostrar la sede en las fichas.
 - **Auditoría:** guardar antes y después en más movimientos; mostrar el número del registro en vez de su identificador; decidir cuánto tiempo se conserva.
 - **Sesiones:** cerrar una sesión concreta (hoy, en Mi perfil, solo todas las demás).
+- **Apariencia:** cabeceras contra marcos (`frame-ancestors 'self'`; hoy ninguna, y `/login-preview` se abre en marco); la tipografía elegida no llega a los PDF; la landing aún carga sus fuentes de Google; «Desarrollado por GSCREATIVAS» del ingreso con 3.1 : 1 en claro. Botones de fábrica: blanco sobre #1B8FC9 da 3.6 : 1 en todo el sistema.
 
 ### Orden y limpieza
 - Identidades repetidas en Tenant A: 5 documentos con dos registros cada uno, de los módulos separados. Lista en [cambios/2026-10-08_desconectar-clientes-proveedores-empleados.md](cambios/2026-10-08_desconectar-clientes-proveedores-empleados.md).

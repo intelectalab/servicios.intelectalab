@@ -78,8 +78,7 @@ class LoginSlug
             // La marca está aislada por empresa: se lee dentro de su contexto, y solo lo público.
             return DB::transaction(function () use ($tenant, $slug) {
                 DB::statement("SELECT set_config('app.tenant_id', ?, true)", [(string) $tenant->id]);
-                $brand = Branding::of((string) $tenant->id);
-                $welcome = DB::table('company_branding')->where('tenant_id', $tenant->id)->value('login_welcome');
+                $brand = Branding::of((string) $tenant->id, true, true);
 
                 return [
                     'slug' => $slug,
@@ -87,13 +86,38 @@ class LoginSlug
                     'logo' => $brand['logo'],
                     'logo_width' => $brand['logo_width'],
                     'logo_height' => $brand['logo_height'],
+                    'logo_dark' => $brand['logo_dark'],
+                    'favicon' => $brand['favicon'],
                     'primary_color' => $brand['primary_color'],
-                    'welcome' => $welcome,
+                    'accent_color' => $brand['secondary_color'],
+                    'font' => $brand['font'],
+                    'default_theme' => $brand['default_theme'],
+                    'welcome' => $brand['login_welcome'],
+                    'title' => $brand['login_title'],
+                    'highlight' => $brand['login_highlight'],
+                    'background' => $brand['login_background'],
+                    'background_image' => $brand['login_bg_image'],
+                    'panel_side' => $brand['login_panel_side'],
+                    'cards' => $brand['login_cards'],
+                    'notice' => $brand['login_notice'],
+                    'notice_until' => $brand['login_notice_until'],
                 ];
             });
         });
 
-        return $brand ?: null;
+        return $brand ? self::withCurrentNotice($brand) : null;
+    }
+
+    /** El aviso temporal se muestra solo hasta su fecha de fin (se decide en cada consulta, no en la caché). */
+    private static function withCurrentNotice(array $brand): array
+    {
+        $until = $brand['notice_until'] ?? null;
+        if (! ($brand['notice'] ?? null) || ($until && now()->greaterThanOrEqualTo($until))) {
+            $brand['notice'] = null;
+            $brand['notice_until'] = null;
+        }
+
+        return $brand;
     }
 
     /** Al cambiar la marca o el enlace de una empresa: la pantalla de ingreso lo toma enseguida. */

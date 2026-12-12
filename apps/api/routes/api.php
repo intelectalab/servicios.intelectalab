@@ -215,6 +215,11 @@ Route::prefix('v1')->group(function () {
             Route::post('/branding/logo', [\App\Http\Controllers\BrandingController::class, 'uploadLogo'])->middleware('throttle:20,1,branding');
             Route::delete('/branding/logo', [\App\Http\Controllers\BrandingController::class, 'removeLogo']);
             Route::put('/branding/login-page', [\App\Http\Controllers\BrandingController::class, 'updateLoginPage']);
+            Route::put('/branding/appearance', [\App\Http\Controllers\BrandingController::class, 'updateAppearance']);
+            Route::post('/branding/images/{kind}', [\App\Http\Controllers\BrandingController::class, 'uploadImage'])
+                ->whereIn('kind', ['logo-dark', 'favicon', 'login-background'])->middleware('throttle:20,1,branding');
+            Route::delete('/branding/images/{kind}', [\App\Http\Controllers\BrandingController::class, 'removeImage'])
+                ->whereIn('kind', ['logo-dark', 'favicon', 'login-background']);
         });
 
         // Configuración → Respaldo y mantenimiento: la pestaña con tenant.manage; las copias, con tenant.backup.
