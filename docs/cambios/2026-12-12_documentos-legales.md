@@ -88,6 +88,8 @@ un aviso de seguridad, «escritura de archivos fuera del proyecto». Se actualiz
 `composer.lock`, y `composer audit` ya no encuentra nada. Las pruebas de ese CI no llegaron a correr
 porque el paso anterior falló.
 
+Con Pint ya corregido, las pruebas corrieron por primera vez en el CI de la empresa (commit beed3d4). Fallaron dos, las mismas que en Windows: `ClamAvScannerTest`, limpio e infectado. La causa estaba en la prueba, no en el escáner. El mensaje de error de una comprobación se armaba siempre, aunque la comprobación pasara, y armarlo leía la salida de errores del clamd de prueba. Esa lectura bloqueaba hasta que el proceso terminaba, a los 10 segundos sin conexiones, y la prueba encontraba el puerto ya cerrado. Ahora esa salida se lee solo si el clamd no avisa «listo». Resultado: 548 de 548 en una base armada como la del CI.
+
 ## Pendiente
 
 - **Revisión de un abogado:** completar los [corchetes], publicar una versión nueva y marcarla revisada.

@@ -30,7 +30,11 @@ class ClamAvScannerTest extends TestCase
 
         // Espera el "listo": sin eso, el cliente se conectaría antes de que escuche.
         $ready = fgets($pipes[1]);
-        $this->assertSame("listo\n", $ready, 'El clamd de prueba no llegó a escuchar: '.stream_get_contents($pipes[2]));
+        // Su salida de errores se lee solo si falló: leerla antes bloquea hasta que el proceso
+        // termina (a los 10 s, sin que nadie se conecte) y la prueba encuentra el puerto cerrado.
+        if ($ready !== "listo\n") {
+            $this->fail('El clamd de prueba no llegó a escuchar: '.stream_get_contents($pipes[2]));
+        }
 
         return [$process, $pipes, "tcp://127.0.0.1:{$port}"];
     }
