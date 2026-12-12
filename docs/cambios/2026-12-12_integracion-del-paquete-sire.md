@@ -63,7 +63,8 @@ Había además errores de la propia prueba:
 - **Antivirus:** sus dos pruebas fallan en Windows porque el puerto de prueba rechaza la conexión. El mismo
   código, corrido por fuera de las pruebas, responde bien («stream: OK»). Falta confirmarlo en el CI de
   Linux.
-- **Idioma en producción:** los mensajes salen en castellano solo si el `.env` del servidor tiene
-  `APP_LOCALE=es`. Si dice `en`, siguen en inglés.
+- **Idioma en producción:** el `.env` del servidor dice hoy `APP_LOCALE=en` (revisado el 12/12). Está
+  aprobado cambiarlo a `APP_LOCALE=es` en el mismo despliegue, con copia previa del `.env`.
+  `APP_FALLBACK_LOCALE` se queda en `en`.
 - **Despliegue:** corre dos migraciones nuevas, y el cobro por pasarela no se activa hasta que una empresa
   conecte la suya.
