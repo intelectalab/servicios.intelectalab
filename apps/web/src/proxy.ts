@@ -19,6 +19,8 @@ const TENANT_HOME = "/dashboard";
 // Para reconectarlos, vaciar esta lista y devolver sus ítems al menú (AppShell.tsx).
 const RETIRED_PREFIXES = ["/customers", "/suppliers", "/employees"];
 const PLATFORM_HOME = "/superadmin/dashboard";
+// Términos, privacidad, cookies y nivel de servicio: públicos, en el dominio de la página.
+const LEGAL_PAGES = ["/terminos", "/privacidad", "/cookies", "/nivel-de-servicio"];
 
 // Dos dominios, como "midominio.com" (página pública) y "app.midominio.com" (el sistema).
 // Se activa al definir SITE_URL y APP_URL; sin ellas todo vive en un solo dominio.
@@ -36,8 +38,9 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const host = SPLIT_DOMAINS ? request.headers.get("host")?.toLowerCase() : null;
 
-  // En el dominio público viven la landing, el blog, Nosotros y Contacto: lo demás se abre en el del sistema.
-  const isPublicSite = pathname === "/" || pathname === "/blog" || pathname.startsWith("/blog/") || pathname === "/nosotros" || pathname === "/contacto";
+  // En el dominio público viven la landing, el blog, Nosotros, Contacto y los documentos legales: lo demás se abre en el del sistema.
+  const isPublicSite = pathname === "/" || pathname === "/blog" || pathname.startsWith("/blog/") || pathname === "/nosotros" || pathname === "/contacto"
+    || LEGAL_PAGES.includes(pathname);
   if (SPLIT_DOMAINS && host === SITE_HOST && !isPublicSite) {
     return NextResponse.redirect(new URL(`${pathname}${search}`, APP_URL));
   }

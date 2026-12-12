@@ -30,11 +30,16 @@ class StoreTenantRequest extends FormRequest
             'email' => ['required', 'email', 'unique:users,email'],
             'celular' => ['nullable', 'string', 'max:100'],
             'password' => ['required', 'string', 'min:8'],
+            // Términos y política de privacidad publicados: queda guardado qué versión se aceptó.
+            'accept_terms' => ['accepted'],
         ];
     }
 
     public function messages(): array
     {
-        return ['plan_id.exists' => 'Ese plan no está disponible. Elige uno de los planes de la página.'];
+        return [
+            'plan_id.exists' => 'Ese plan no está disponible. Elige uno de los planes de la página.',
+            'accept_terms.accepted' => 'Para crear la cuenta tienes que aceptar los términos y condiciones y la política de privacidad.',
+        ];
     }
 }

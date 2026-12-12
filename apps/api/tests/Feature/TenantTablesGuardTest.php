@@ -115,7 +115,7 @@ class TenantTablesGuardTest extends TestCase
         $email = 'roles-'.Str::lower(Str::random(8)).'@erp-saas.test';
         $this->postJson('/api/v1/tenants/register', [
             'plan_id' => $planId, 'billing_period' => 'MONTHLY', 'ruc' => '20'.random_int(100000000, 999999999),
-            'razon_social' => 'Roles Base SAC', 'nombres' => 'Ana', 'apellidos' => 'Prueba', 'email' => $email, 'password' => 'password123',
+            'razon_social' => 'Roles Base SAC', 'nombres' => 'Ana', 'apellidos' => 'Prueba', 'email' => $email, 'password' => 'password123', 'accept_terms' => true,
         ])->assertCreated();
 
         $tenantId = (string) DB::table('tenants')->where('legal_name', 'Roles Base SAC')->value('id');

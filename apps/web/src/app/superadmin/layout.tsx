@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Building2, CreditCard, Eye, Globe, Home, LayoutDashboard, Plus, Receipt, Settings, ShieldCheck, Newspaper, BookOpen, CalendarCheck2, Quote, UserCog, HardDriveDownload } from "lucide-react";
+import { Building2, CreditCard, Eye, Globe, Home, LayoutDashboard, Plus, Receipt, Settings, ShieldCheck, Newspaper, BookOpen, CalendarCheck2, Quote, UserCog, HardDriveDownload, Scale } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { PROFILE_NAME_EVENT, clearSession } from "@/lib/auth";
 import Header, { type UserProfile } from "@/components/layout/Header";
@@ -37,6 +37,7 @@ const ADMIN_MENU_ITEMS: BuiltMenuItem[] = [
   { href: "/superadmin/reclamaciones", label: "Libro de Reclamaciones", icon: BookOpen, superModule: LANDING, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/casos", label: "Casos", icon: Quote, superModule: LANDING, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/blog", label: "Blog", icon: Newspaper, superModule: LANDING, module: "PLATAFORMA", requiredPermission: "platform" },
+  { href: "/superadmin/legal", label: "Documentos legales", icon: Scale, superModule: LANDING, module: "PLATAFORMA", requiredPermission: "platform" },
 
   { href: "/superadmin/users", label: "Usuarios SuperAdmin", icon: UserCog, superModule: PLATAFORMA, module: "PLATAFORMA", requiredPermission: "platform" },
   { href: "/superadmin/settings", label: "Configuración", icon: Settings, superModule: PLATAFORMA, module: "PLATAFORMA", requiredPermission: "platform" },

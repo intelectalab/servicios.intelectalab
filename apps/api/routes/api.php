@@ -105,6 +105,15 @@ Route::prefix('v1')->group(function () {
     Route::get('/public/landing-cases', [\App\Modules\Subscription\Http\Controllers\LandingCaseController::class, 'published'])->middleware('throttle:60,1,landing-cases');
     // «Solicitar demo» de la landing, sin sesión.
     Route::post('/public/demo-requests', [\App\Modules\Subscription\Http\Controllers\DemoRequestController::class, 'store'])->middleware('throttle:5,10,demo-requests');
+    // Documentos legales publicados (/terminos, /privacidad, /cookies, /nivel-de-servicio), sin sesión.
+    Route::get('/public/legal/{page}', function (string $page) {
+        $doc = \App\Modules\Subscription\Support\LegalDocuments::published($page);
+
+        return $doc ? response()->json($doc) : response()->json(['message' => 'Documento no encontrado.'], 404);
+    })->where('page', 'terminos|privacidad|cookies|nivel-de-servicio')->middleware('throttle:120,1,legal-read');
+    Route::get('/public/legal-signup', fn () => response()->json(\App\Modules\Subscription\Support\LegalDocuments::signupVersions()))
+        ->middleware('throttle:60,1,legal-read');
+
     // Blog de la landing (/blog y cada artículo) y boletín, sin sesión.
     Route::prefix('public/blog')->group(function () {
         $blog = \App\Modules\Subscription\Http\Controllers\BlogPublicController::class;
@@ -1486,6 +1495,20 @@ Route::prefix('v1')->group(function () {
         Route::get('/demo-requests', [\App\Modules\Subscription\Http\Controllers\DemoRequestController::class, 'index']);
         Route::put('/demo-requests/{demo}', [\App\Modules\Subscription\Http\Controllers\DemoRequestController::class, 'update'])->middleware('throttle:60,1,demo-requests-update');
         // Blog de la landing y suscriptores del boletín.
+        // Documentos legales: versiones, revisión legal y aceptaciones del registro.
+        Route::prefix('legal')->group(function () {
+            $legal = \App\Modules\Subscription\Http\Controllers\SuperAdmin\LegalDocumentsController::class;
+            $pages = 'terminos|privacidad|cookies|nivel-de-servicio';
+            Route::get('/versions/{document}', [$legal, 'show'])->whereUuid('document');
+            Route::put('/versions/{document}', [$legal, 'update'])->whereUuid('document');
+            Route::delete('/versions/{document}', [$legal, 'destroy'])->whereUuid('document');
+            Route::post('/versions/{document}/publish', [$legal, 'publish'])->whereUuid('document');
+            Route::post('/versions/{document}/reviewed', [$legal, 'reviewed'])->whereUuid('document');
+            Route::get('/{page}', [$legal, 'index'])->where('page', $pages);
+            Route::post('/{page}/versions', [$legal, 'store'])->where('page', $pages);
+            Route::get('/{page}/acceptances', [$legal, 'acceptances'])->where('page', $pages);
+        });
+
         Route::prefix('blog')->group(function () {
             $blog = \App\Modules\Subscription\Http\Controllers\SuperAdmin\BlogController::class;
             Route::get('/posts', [$blog, 'index']);

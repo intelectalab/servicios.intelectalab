@@ -1168,6 +1168,33 @@ CREATE FUNCTION public.isolation_probe_targets() RETURNS TABLE(resource text, re
 ALTER FUNCTION public.isolation_probe_targets() OWNER TO erp_user;
 
 --
+-- Name: legal_documents_immutable(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.legal_documents_immutable() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        IF OLD.status <> 'DRAFT' THEN
+            RAISE EXCEPTION 'Un documento legal publicado no se borra: se reemplaza por una versión nueva.' USING ERRCODE = 'P0001';
+        END IF;
+        RETURN OLD;
+    END IF;
+    IF OLD.status <> 'DRAFT' AND (NEW.title IS DISTINCT FROM OLD.title OR NEW.body_html IS DISTINCT FROM OLD.body_html
+            OR NEW.kind IS DISTINCT FROM OLD.kind OR NEW.version IS DISTINCT FROM OLD.version) THEN
+        RAISE EXCEPTION 'Un documento legal publicado no se modifica: crea una versión nueva.' USING ERRCODE = 'P0001';
+    END IF;
+    IF (OLD.status = 'REPLACED' AND NEW.status <> 'REPLACED') OR (OLD.status = 'PUBLISHED' AND NEW.status = 'DRAFT') THEN
+        RAISE EXCEPTION 'Una versión publicada o reemplazada no vuelve atrás.' USING ERRCODE = 'P0001';
+    END IF;
+    RETURN NEW;
+END $$;
+
+
+ALTER FUNCTION public.legal_documents_immutable() OWNER TO erp_user;
+
+--
 -- Name: message_opened(text); Type: FUNCTION; Schema: public; Owner: erp_user
 --
 
@@ -5295,6 +5322,66 @@ CREATE TABLE public.landing_sections (
 
 
 ALTER TABLE public.landing_sections OWNER TO erp_user;
+
+--
+-- Name: legal_acceptances; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.legal_acceptances (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    document_id uuid NOT NULL,
+    kind character varying(12) NOT NULL,
+    version integer NOT NULL,
+    registered_tenant_id uuid,
+    company_name character varying(255),
+    ruc character varying(50),
+    email character varying(255) NOT NULL,
+    ip character varying(45),
+    user_agent character varying(200),
+    context character varying(20) DEFAULT 'SIGNUP'::character varying NOT NULL,
+    accepted_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT legal_acceptances_context_check CHECK (((context)::text = 'SIGNUP'::text))
+);
+
+
+ALTER TABLE public.legal_acceptances OWNER TO erp_user;
+
+--
+-- Name: legal_documents; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.legal_documents (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    kind character varying(12) NOT NULL,
+    version integer NOT NULL,
+    title character varying(160) NOT NULL,
+    body_html text DEFAULT ''::text NOT NULL,
+    change_summary character varying(300),
+    status character varying(12) DEFAULT 'DRAFT'::character varying NOT NULL,
+    legal_reviewed boolean DEFAULT false NOT NULL,
+    reviewed_at timestamp with time zone,
+    reviewed_by uuid,
+    reviewed_by_name character varying(255),
+    published_at timestamp with time zone,
+    published_by uuid,
+    published_by_name character varying(255),
+    replaced_at timestamp with time zone,
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_by uuid,
+    updated_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT legal_documents_kind_check CHECK (((kind)::text = ANY ((ARRAY['TERMS'::character varying, 'PRIVACY'::character varying, 'COOKIES'::character varying, 'SLA'::character varying])::text[]))),
+    CONSTRAINT legal_documents_published_check CHECK ((((status)::text = 'DRAFT'::text) OR (published_at IS NOT NULL))),
+    CONSTRAINT legal_documents_replaced_check CHECK ((((status)::text <> 'REPLACED'::text) OR (replaced_at IS NOT NULL))),
+    CONSTRAINT legal_documents_reviewed_check CHECK (((NOT legal_reviewed) OR (reviewed_at IS NOT NULL))),
+    CONSTRAINT legal_documents_status_check CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'PUBLISHED'::character varying, 'REPLACED'::character varying])::text[]))),
+    CONSTRAINT legal_documents_title_check CHECK ((btrim((title)::text) <> ''::text)),
+    CONSTRAINT legal_documents_version_check CHECK ((version >= 1))
+);
+
+
+ALTER TABLE public.legal_documents OWNER TO erp_user;
 
 --
 -- Name: message_templates; Type: TABLE; Schema: public; Owner: erp_user
@@ -9822,6 +9909,30 @@ ALTER TABLE ONLY public.landing_sections
 
 
 --
+-- Name: legal_acceptances legal_acceptances_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.legal_acceptances
+    ADD CONSTRAINT legal_acceptances_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: legal_documents legal_documents_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.legal_documents
+    ADD CONSTRAINT legal_documents_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: legal_documents legal_documents_version_unique; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.legal_documents
+    ADD CONSTRAINT legal_documents_version_unique UNIQUE (kind, version);
+
+
+--
 -- Name: message_templates message_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -12760,6 +12871,34 @@ CREATE INDEX jobs_queue_index ON public.jobs USING btree (queue);
 
 
 --
+-- Name: legal_acceptances_document; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX legal_acceptances_document ON public.legal_acceptances USING btree (document_id, accepted_at DESC);
+
+
+--
+-- Name: legal_acceptances_tenant; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX legal_acceptances_tenant ON public.legal_acceptances USING btree (registered_tenant_id);
+
+
+--
+-- Name: legal_documents_one_draft; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE UNIQUE INDEX legal_documents_one_draft ON public.legal_documents USING btree (kind) WHERE ((status)::text = 'DRAFT'::text);
+
+
+--
+-- Name: legal_documents_one_published; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE UNIQUE INDEX legal_documents_one_published ON public.legal_documents USING btree (kind) WHERE ((status)::text = 'PUBLISHED'::text);
+
+
+--
 -- Name: outgoing_messages_tenant; Type: INDEX; Schema: public; Owner: erp_user
 --
 
@@ -13247,6 +13386,13 @@ CREATE INDEX workflow_definitions_trigger_idx ON public.workflow_definitions USI
 --
 
 CREATE INDEX workflow_runs_recent_idx ON public.workflow_runs USING btree (tenant_id, started_at DESC);
+
+
+--
+-- Name: legal_documents legal_documents_immutable; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER legal_documents_immutable BEFORE DELETE OR UPDATE ON public.legal_documents FOR EACH ROW EXECUTE FUNCTION public.legal_documents_immutable();
 
 
 --
@@ -17546,6 +17692,14 @@ ALTER TABLE ONLY public.invoices
 
 ALTER TABLE ONLY public.invoices
     ADD CONSTRAINT invoices_withholding_registered_by_fkey FOREIGN KEY (withholding_registered_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: legal_acceptances legal_acceptances_document_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.legal_acceptances
+    ADD CONSTRAINT legal_acceptances_document_id_fkey FOREIGN KEY (document_id) REFERENCES public.legal_documents(id) ON DELETE RESTRICT;
 
 
 --
@@ -24066,6 +24220,20 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.landing_sections TO erp_platfo
 
 
 --
+-- Name: TABLE legal_acceptances; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT ON TABLE public.legal_acceptances TO erp_platform;
+
+
+--
+-- Name: TABLE legal_documents; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.legal_documents TO erp_platform;
+
+
+--
 -- Name: TABLE message_templates; Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -24967,6 +25135,18 @@ SET client_min_messages = warning;
 SET row_security = off;
 
 --
+-- Data for Name: legal_documents; Type: TABLE DATA; Schema: public; Owner: erp_user
+--
+
+COPY public.legal_documents (id, kind, version, title, body_html, change_summary, status, legal_reviewed, reviewed_at, reviewed_by, reviewed_by_name, published_at, published_by, published_by_name, replaced_at, lock_version, created_by, updated_by, created_at, updated_at) FROM stdin;
+01669dfa-3533-497f-b3eb-a3e9eaa3a02f	TERMS	1	Términos y condiciones del servicio	<p>GRUPO DE SOLUCIONES CREATIVAS S.A.C., RUC 20607431117, con domicilio en [DIRECCIÓN], Perú («IntelectaERP», «nosotros»).</p>\n<h2>1. El servicio</h2>\n<p>IntelectaERP es un software de gestión en línea para empresas de servicios (CRM, cotizaciones, contratos, proyectos, órdenes de trabajo, soporte, finanzas, compras, inventario, contabilidad, personal y portal de clientes), que se usa por internet mediante una suscripción. Estos términos se aplican a la empresa que crea la cuenta («el Cliente») y a las personas a quienes el Cliente da acceso («Usuarios»).</p>\n<h2>2. Cuenta y acceso</h2>\n<ul>\n<li>Quien crea la cuenta declara tener facultades para obligar a la empresa titular del RUC registrado.</li>\n<li>El Cliente es responsable de quiénes tienen acceso, de los roles y permisos que asigna y de que cada Usuario cuide su contraseña. Recomendamos el segundo factor de autenticación para los roles de administración y finanzas.</li>\n<li>Podemos suspender un acceso si detectamos uso indebido, intentos de vulnerar la seguridad o riesgo para otros clientes.</li>\n</ul>\n<h2>3. Prueba gratuita</h2>\n<p>Los planes que la ofrecen incluyen un periodo de prueba, cuya duración se indica al elegir el plan. Al terminar, la cuenta necesita un plan pagado para seguir registrando operaciones.</p>\n<h2>4. Planes, precios y pago</h2>\n<ul>\n<li>Los planes, sus límites y precios se muestran en la página y en «Módulos y plan». Los precios se expresan en dólares más IGV, salvo que se indique otra cosa.</li>\n<li>La suscripción es mensual o anual y se renueva automáticamente al final de cada periodo, salvo aviso de baja. Emitimos el comprobante electrónico de cada pago.</li>\n<li>Podemos cambiar los precios avisando con al menos [30] días de anticipación. El cambio se aplica desde el siguiente periodo.</li>\n</ul>\n<h2>5. Cancelación</h2>\n<p>El Cliente puede pedir la baja en cualquier momento. El plan sigue activo hasta el final del periodo pagado; no hay reembolsos por periodos parciales, salvo lo que disponga la ley. Tras la baja conservamos los datos [90] días para que el Cliente pueda exportarlos o reactivar la cuenta; luego se eliminan, salvo lo que debamos guardar por obligación legal.</p>\n<h2>6. Datos del Cliente</h2>\n<ul>\n<li>Los datos que el Cliente registra (clientes, cotizaciones, contratos, personal, comprobantes, etc.) son del Cliente. Los tratamos solo para prestar el servicio, según la <a href="/privacidad">Política de privacidad</a> y, para los datos personales de terceros, como encargado del tratamiento por cuenta del Cliente.</li>\n<li>Cada empresa ve solo su información. Hacemos copias de seguridad periódicas.</li>\n<li>El Cliente puede exportar sus datos en cualquier momento.</li>\n</ul>\n<h2>7. Comprobantes electrónicos y obligaciones tributarias</h2>\n<p>El Cliente es el emisor de sus comprobantes ante SUNAT y responsable de la veracidad de su información y de sus obligaciones tributarias, incluidos los registros que presente en el SIRE. IntelectaERP envía los comprobantes al proveedor de facturación electrónica que configure el Cliente y muestra su respuesta. Sin un proveedor configurado, los envíos son simulados y no tienen validez tributaria.</p>\n<h2>8. Disponibilidad y soporte</h2>\n<p>El nivel de servicio se describe en <a href="/nivel-de-servicio">Nivel de servicio</a>.</p>\n<h2>9. Uso aceptable</h2>\n<p>No está permitido usar el servicio para actividades ilícitas, cargar software malicioso, intentar acceder a datos de otras empresas, hacer pruebas de carga o de seguridad sin autorización escrita, ni revender el servicio sin acuerdo previo.</p>\n<h2>10. Propiedad intelectual</h2>\n<p>El software, su diseño y su documentación son de IntelectaERP. La suscripción da al Cliente un derecho de uso no exclusivo e intransferible mientras esté vigente.</p>\n<h2>11. Responsabilidad</h2>\n<p>El servicio se presta con diligencia razonable. En la medida permitida por la ley, nuestra responsabilidad total frente al Cliente se limita al monto pagado por el Cliente en los [12] meses anteriores al hecho. No respondemos por lucro cesante ni por daños causados por información incorrecta registrada por el Cliente, por fallas de terceros (proveedor de facturación electrónica, SUNAT, pasarelas de pago, proveedores de internet) o por accesos con credenciales del Cliente.</p>\n<h2>12. Cambios a estos términos</h2>\n<p>Podemos actualizar estos términos. Avisaremos con al menos [15] días de anticipación cuando el cambio sea relevante. Cada versión queda numerada y con su fecha de publicación.</p>\n<h2>13. Ley y jurisdicción</h2>\n<p>Estos términos se rigen por las leyes de la República del Perú. Las controversias se someterán a [los jueces y tribunales de Lima / arbitraje].</p>\n<h2>14. Contacto</h2>\n<p>ventas@intelectaerp.com · [TELÉFONO] · [DIRECCIÓN]. Libro de Reclamaciones virtual en la página principal.</p>	Primera versión, ampliada del resumen que tenía la landing. Pendiente de revisión legal.	PUBLISHED	f	\N	\N	\N	2026-12-12 20:40:15+00	\N	Sistema	\N	0	\N	\N	2026-12-12 20:40:15+00	2026-12-12 20:40:15+00
+6957270c-fb36-4b62-8a3a-f75d47350656	PRIVACY	1	Política de privacidad	<p>Conforme a la Ley N.º 29733, Ley de Protección de Datos Personales, y su Reglamento.</p>\n<h2>1. Quién es responsable</h2>\n<p>GRUPO DE SOLUCIONES CREATIVAS S.A.C., RUC 20607431117, domicilio en [DIRECCIÓN] («IntelectaERP»). Contacto para datos personales: privacidad@intelectaerp.com.</p>\n<h2>2. Dos tipos de datos</h2>\n<ul>\n<li><strong>Datos de la cuenta</strong> (responsable: IntelectaERP): nombre, correo, cargo y empresa de quienes crean la cuenta o reciben acceso; datos de facturación de la suscripción; registros de acceso y seguridad.</li>\n<li><strong>Datos que registra el Cliente</strong> (responsable: la empresa Cliente; IntelectaERP actúa como <em>encargado del tratamiento</em>): datos de sus clientes, contactos, proveedores, personal y usuarios del portal. Los tratamos solo para prestar el servicio y según las instrucciones del Cliente.</li>\n</ul>\n<h2>3. Para qué usamos los datos de la cuenta</h2>\n<ul>\n<li>Crear y administrar la cuenta, autenticar a los Usuarios y proteger el acceso.</li>\n<li>Cobrar la suscripción y emitir los comprobantes del servicio.</li>\n<li>Dar soporte y enviar avisos del servicio (seguridad, cambios, vencimientos).</li>\n<li>Con consentimiento separado y revocable: enviar novedades comerciales de IntelectaERP.</li>\n</ul>\n<h2>4. Bancos de datos</h2>\n<p>Los bancos de datos personales de IntelectaERP se inscriben en el Registro Nacional de Protección de Datos Personales: [NOMBRE Y CÓDIGO DE INSCRIPCIÓN].</p>\n<h2>5. Con quién compartimos datos</h2>\n<p>Solo con proveedores necesarios para prestar el servicio, bajo contrato y con obligación de confidencialidad:</p>\n<ul>\n<li>Alojamiento y copias de seguridad: [PROVEEDOR, PAÍS].</li>\n<li>Envío de correos: [PROVEEDOR, PAÍS].</li>\n<li>Cobros en línea: la pasarela que use cada Cliente (por ejemplo Izipay, Mercado Pago o PayPal).</li>\n<li>Comprobantes electrónicos: el proveedor que configure el Cliente (por ejemplo Nubefact) y SUNAT.</li>\n</ul>\n<p>Si un proveedor está fuera del Perú, se trata de un flujo transfronterizo de datos que se realiza con las garantías que exige la ley. No vendemos datos personales.</p>\n<h2>6. Cuánto tiempo los guardamos</h2>\n<p>Mientras la cuenta esté vigente y hasta [90] días después de la baja, salvo la información que debamos conservar por obligaciones tributarias o legales.</p>\n<h2>7. Seguridad</h2>\n<p>Contraseñas cifradas, segundo factor de autenticación, conexión cifrada (HTTPS), separación de datos por empresa en la base de datos, permisos por rol, auditoría de las acciones y copias de seguridad.</p>\n<h2>8. Tus derechos</h2>\n<p>Puedes ejercer tus derechos de acceso, rectificación, cancelación y oposición (ARCO) escribiendo a privacidad@intelectaerp.com con tu nombre, copia de tu documento de identidad y el pedido. Responderemos en los plazos de ley. Si no estás conforme, puedes acudir a la Autoridad Nacional de Protección de Datos Personales.</p>\n<h2>9. Cookies</h2>\n<p>Ver la <a href="/cookies">Política de cookies</a>.</p>\n<h2>10. Cambios</h2>\n<p>Publicaremos aquí cualquier cambio, con su número de versión y su fecha, y avisaremos cuando sea relevante.</p>	Primera versión, ampliada del resumen que tenía la landing. Pendiente de revisión legal.	PUBLISHED	f	\N	\N	\N	2026-12-12 20:40:15+00	\N	Sistema	\N	0	\N	\N	2026-12-12 20:40:15+00	2026-12-12 20:40:15+00
+b34b3081-3ec6-4b5b-9cce-6f67fb56b0a2	COOKIES	1	Política de cookies	<p>Una cookie es un pequeño archivo que el navegador guarda para recordar datos entre una visita y otra.</p>\n<h2>1. Cookies necesarias</h2>\n<p>Mantienen la sesión iniciada, protegen los formularios y recuerdan la preferencia de idioma y de tema. Sin ellas el sistema no funciona, por eso no requieren consentimiento.</p>\n<h2>2. Cookies de analítica</h2>\n<p>Miden de forma anónima las visitas a la página pública. Solo se activan si las aceptas en el aviso de cookies.</p>\n<h2>3. Publicidad</h2>\n<p>No usamos cookies de publicidad.</p>\n<h2>4. Cómo cambiar tu elección</h2>\n<p>Puedes cambiar tu elección en cualquier momento desde el pie de la página, o borrar las cookies desde la configuración de tu navegador.</p>	Primera versión, ampliada del resumen que tenía la landing. Pendiente de revisión legal.	PUBLISHED	f	\N	\N	\N	2026-12-12 20:40:15+00	\N	Sistema	\N	0	\N	\N	2026-12-12 20:40:15+00	2026-12-12 20:40:15+00
+51db226b-52dd-4e14-9e7e-f5febafec06e	SLA	1	Nivel de servicio	<h2>1. Disponibilidad</h2>\n<p>Buscamos que el servicio esté disponible el [99,5 %] del tiempo de cada mes, sin contar los mantenimientos programados.</p>\n<h2>2. Mantenimientos</h2>\n<p>Los mantenimientos programados se avisan con anticipación y, en lo posible, se hacen fuera del horario laboral.</p>\n<h2>3. Soporte</h2>\n<p>El soporte se atiende por los canales y en los tiempos de respuesta del plan contratado: [CORREO DE SOPORTE], [HORARIO].</p>\n<h2>4. Copias de seguridad</h2>\n<p>Hacemos copias de seguridad periódicas de la información de cada empresa, que se pueden restaurar a pedido del Cliente.</p>	Primera versión, ampliada del resumen que tenía la landing. Pendiente de revisión legal.	PUBLISHED	f	\N	\N	\N	2026-12-12 20:40:15+00	\N	Sistema	\N	0	\N	\N	2026-12-12 20:40:15+00	2026-12-12 20:40:15+00
+\.
+
+
+--
 -- Data for Name: migrations; Type: TABLE DATA; Schema: public; Owner: erp_user
 --
 
@@ -25083,6 +25263,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 118	2026_12_12_000100_person_name_parts	105
 119	2026_12_11_000300_accounting_sync	106
 121	2026_12_11_000400_payment_gateways	107
+123	2026_12_12_000200_legal_documents	108
 \.
 
 
@@ -25358,7 +25539,7 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AG
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 121, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 123, true);
 
 
 --

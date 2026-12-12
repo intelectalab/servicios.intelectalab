@@ -35,6 +35,7 @@ class TenantRegisterMailsTest extends TestCase
             'apellidos' => 'Prueba',
             'email' => 'registro-'.Str::lower(Str::random(8)).'@erp-saas.test',
             'password' => 'password123',
+            'accept_terms' => true,
         ];
     }
 

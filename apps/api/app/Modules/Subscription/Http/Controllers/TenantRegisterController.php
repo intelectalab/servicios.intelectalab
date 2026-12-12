@@ -7,8 +7,9 @@ use App\Mail\NewSubscriptionMail;
 use App\Mail\TenantWelcomeMail;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Modules\Subscription\Models\SaasPlan;
 use App\Modules\Subscription\Http\Requests\StoreTenantRequest;
+use App\Modules\Subscription\Models\SaasPlan;
+use App\Modules\Subscription\Support\LegalDocuments;
 use App\Modules\Subscription\Support\TenantProvisioner;
 use Illuminate\Mail\Mailable;
 use Illuminate\Support\Carbon;
@@ -23,25 +24,34 @@ class TenantRegisterController extends Controller
     {
         $validated = $request->validated();
 
-        $created = DB::transaction(fn () => TenantProvisioner::create([
-            'name' => $validated['razon_social'],
-            'legal_name' => $validated['razon_social'],
-            'trade_name' => $validated['nombre_comercial'] ?? null,
-            'ruc' => $validated['ruc'],
-            'address' => [
-                'direccion' => $validated['direccion'] ?? '',
-                'departamento' => $validated['departamento'] ?? '',
-                'distrito' => $validated['distrito'] ?? '',
-                'telefono' => $validated['telefono'] ?? '',
-            ],
-            'admin_name' => $validated['nombres'].' '.$validated['apellidos'],
-            'admin_email' => $validated['email'],
-            'password_hash' => Hash::make($validated['password']),
-            'plan' => $plan = SaasPlan::findOrFail($validated['plan_id']),
-            'billing_period' => $validated['billing_period'],
-            'trial' => (bool) ($plan->has_trial ?? false),
-            'status' => 'ACTIVE',
-        ]));
+        $created = LegalDocuments::inTransaction(function () use ($validated, $request) {
+            $created = TenantProvisioner::create([
+                'name' => $validated['razon_social'],
+                'legal_name' => $validated['razon_social'],
+                'trade_name' => $validated['nombre_comercial'] ?? null,
+                'ruc' => $validated['ruc'],
+                'address' => [
+                    'direccion' => $validated['direccion'] ?? '',
+                    'departamento' => $validated['departamento'] ?? '',
+                    'distrito' => $validated['distrito'] ?? '',
+                    'telefono' => $validated['telefono'] ?? '',
+                ],
+                'admin_name' => $validated['nombres'].' '.$validated['apellidos'],
+                'admin_email' => $validated['email'],
+                'password_hash' => Hash::make($validated['password']),
+                'plan' => $plan = SaasPlan::findOrFail($validated['plan_id']),
+                'billing_period' => $validated['billing_period'],
+                'trial' => (bool) ($plan->has_trial ?? false),
+                'status' => 'ACTIVE',
+            ]);
+            // Qué versión de los términos y de la privacidad aceptó (si no hay vigente, no se registra).
+            LegalDocuments::acceptOnSignup(
+                (string) $created['tenant']->id, $validated['razon_social'], $validated['ruc'], $validated['email'],
+                $request->ip(), $request->userAgent(),
+            );
+
+            return $created;
+        });
         unset($created['modules']);
 
         // Los correos van después de confirmar el registro: si el servidor de correo falla, la empresa ya quedó creada.

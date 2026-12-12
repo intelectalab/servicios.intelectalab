@@ -33,6 +33,8 @@ export function TenantRegisterModal({ isOpen, onClose, selectedPlan }: TenantReg
     password: "",
     password_confirmation: "",
   });
+  // Términos y privacidad: la API guarda qué versión se aceptó, cuándo y desde dónde.
+  const [acceptTerms, setAcceptTerms] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdTenantCode, setCreatedTenantCode] = useState("");
@@ -59,6 +61,10 @@ export function TenantRegisterModal({ isOpen, onClose, selectedPlan }: TenantReg
       setErrorMessage("Las contraseñas no coinciden.");
       return;
     }
+    if (!acceptTerms) {
+      setErrorMessage("Para crear la cuenta acepta los términos y condiciones y la política de privacidad.");
+      return;
+    }
 
     setIsSubmitting(true);
     setErrorMessage("");
@@ -71,6 +77,7 @@ export function TenantRegisterModal({ isOpen, onClose, selectedPlan }: TenantReg
           plan_id: selectedPlan?.id,
           billing_period: selectedPlan?.billingPeriod || "MONTHLY",
           is_trial: isTrial,
+          accept_terms: acceptTerms,
         }),
       });
 
@@ -312,13 +319,24 @@ export function TenantRegisterModal({ isOpen, onClose, selectedPlan }: TenantReg
                 <div className="flex justify-between"><span>Plan:</span><strong>{planName} {isTrial ? `(${trialDays} días gratis)` : ""}</strong></div>
               </div>
 
+              <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer">
+                <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--app-brand-deep)]" />
+                <span>
+                  He leído y acepto los{" "}
+                  <a href="/terminos" target="_blank" rel="noopener noreferrer" className="font-semibold text-[var(--app-brand-deep)] underline">términos y condiciones</a>{" "}
+                  y la{" "}
+                  <a href="/privacidad" target="_blank" rel="noopener noreferrer" className="font-semibold text-[var(--app-brand-deep)] underline">política de privacidad</a>{" "}
+                  de IntelectaERP.
+                </span>
+              </label>
+
               <div className="flex justify-between pt-4 border-t border-slate-100">
                 <button onClick={() => setStep(1)} className="px-5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">
                   Atrás
                 </button>
                 <button
                   onClick={handleRegister}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !acceptTerms}
                   className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[var(--app-brand-deep)] text-white text-xs font-bold hover:bg-[var(--app-brand)] cursor-pointer shadow-sm disabled:opacity-50"
                 >
                   {isSubmitting && <Loader2 size={14} className="animate-spin" />} Crear cuenta

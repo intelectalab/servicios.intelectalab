@@ -61,3 +61,10 @@ export function blogDate(iso: string): string {
 export function fetchLandingContent(): Promise<LandingData | null> {
   return get<LandingData>("/v1/public/landing", 30);
 }
+
+/** Documento legal publicado (términos, privacidad, cookies, nivel de servicio). Se guarda 60 s. */
+export interface PublicLegalDocument { page: string; kind: string; title: string; version: number; body_html: string; published_at: string; legal_reviewed: boolean }
+
+export function fetchLegalDocument(page: string): Promise<PublicLegalDocument | null> {
+  return get<PublicLegalDocument>(`/v1/public/legal/${page}`);
+}
