@@ -71,13 +71,18 @@ class SireTest extends TestCase
     /** Un comprobante de proveedor del periodo. El IGV va en su propia columna. */
     private function supplierInvoice(string $supplierId, array $overrides = []): void
     {
+        // Toda compra lleva su centro de costo (la base lo exige).
+        $center = DB::table('cost_centers')->where('tenant_id', $this->tenantId)->value('id');
+        if (! $center) {
+            DB::table('cost_centers')->insert(['id' => $center = (string) Str::uuid(), 'tenant_id' => $this->tenantId, 'code' => 'CC-ADM', 'name' => 'Administración', 'active' => true]);
+        }
         DB::table('supplier_invoices')->insert([
             'id' => (string) Str::uuid(), 'tenant_id' => $this->tenantId, 'supplier_id' => $supplierId,
             'supplier_name' => 'PROVEEDOR EJEMPLO S.A.C.', 'supplier_tax_id' => '20512333797',
             'doc_type' => 'FACTURA', 'doc_number' => 'E001-456',
             'issue_date' => '2026-11-12', 'due_date' => '2026-12-12', 'currency' => 'PEN',
             'subtotal' => 500, 'tax' => 90, 'total' => 590, 'status' => 'APPROVED',
-            'cost_center_id' => null, 'expense_account' => '6391',
+            'cost_center_id' => $center, 'expense_account' => '6391',
             ...$overrides,
         ]);
     }
@@ -345,8 +350,8 @@ class SireTest extends TestCase
 
     public function test_un_comprobante_de_otro_periodo_no_entra(): void
     {
-        $this->invoice(['issue_date' => '2026-10-31']);
-        $this->invoice(['issue_date' => '2026-12-01']);
+        $this->invoice(['issue_date' => '2026-10-31', 'invoice_number' => 'F001-00000121', 'number' => 121]);
+        $this->invoice(['issue_date' => '2026-12-01', 'invoice_number' => 'F001-00000122', 'number' => 122]);
 
         $this->assertCount(0, $this->build()['rows']);
     }

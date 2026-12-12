@@ -27,7 +27,11 @@ class PartyIdentity
         public readonly ?string $condition = null,
         /** Nombres y apellidos por separado, solo para DNI (el alta de persona los pide así). */
         public readonly ?string $givenNames = null,
+        /** Los dos apellidos juntos («Paterno Materno»). */
         public readonly ?string $familyName = null,
+        /** Cada apellido en su caja, como la ficha de persona. */
+        public readonly ?string $paternalSurname = null,
+        public readonly ?string $maternalSurname = null,
     ) {}
 
     /**
@@ -45,6 +49,8 @@ class PartyIdentity
             'condition' => $this->condition,
             'given_names' => $this->givenNames,
             'family_name' => $this->familyName,
+            'paternal_surname' => $this->paternalSurname,
+            'maternal_surname' => $this->maternalSurname,
         ], fn ($v) => $v !== null && $v !== '');
     }
 

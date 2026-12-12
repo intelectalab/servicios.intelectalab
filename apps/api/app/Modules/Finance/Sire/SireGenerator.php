@@ -383,12 +383,19 @@ class SireGenerator
         if ($freeText) {
             // La tabla 12 prohíbe estas dos barras en el texto.
             $text = str_replace(['/', '\\'], ['-', '-'], $text);
-            // Tildes y Ñ a su letra, carácter por carácter, para no perder la letra entera.
-            $folded = @iconv('UTF-8', 'ASCII//TRANSLIT', $text);
-            if (is_string($folded)) {
-                // Algunas versiones de iconv escriben "N~" o "'O": se queda solo la letra.
-                $text = preg_replace('/[^\x20-\x7E]/', '', str_replace(['~', '`', '^', '"'], '', $folded)) ?? $text;
+            // Tildes y Ñ a su letra: se separa la letra de su tilde (forma NFD) y se quita la tilde.
+            // No se usa iconv para esto porque según el servidor escribe "'O" o "N~" en vez de la letra.
+            $decomposed = class_exists(\Normalizer::class) ? \Normalizer::normalize($text, \Normalizer::FORM_D) : false;
+            if (is_string($decomposed)) {
+                $text = preg_replace('/\p{Mn}+/u', '', $decomposed) ?? $text;
+            } else {
+                $folded = @iconv('UTF-8', 'ASCII//TRANSLIT', $text);
+                if (is_string($folded)) {
+                    $text = str_replace(['~', '`', '^', '"'], '', $folded);
+                }
             }
+            // Lo que no sea ASCII imprimible se descarta.
+            $text = preg_replace('/[^\x20-\x7E]/', '', $text) ?? $text;
         }
 
         return trim(preg_replace('/\s+/', ' ', $text) ?? $text);

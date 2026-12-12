@@ -58,6 +58,8 @@ class LedgerExportTest extends TestCase
     /** Una factura de venta emitida, con su asiento. */
     private function sale(string $customerId, string $partyId): void
     {
+        // El cliente de prueba nace con un RUC al azar; en la vida real el comprobante lleva el de su ficha.
+        DB::table('organizations')->where('party_id', $partyId)->update(['tax_identifier' => '20100070970']);
         $invoiceId = (string) Str::uuid();
         DB::table('invoices')->insert([
             'id' => $invoiceId, 'tenant_id' => $this->tenantId, 'customer_id' => $customerId,
@@ -94,7 +96,7 @@ class LedgerExportTest extends TestCase
         $reversalId = (string) Str::uuid();
         $original = $this->entry('A-000003', '2026-11-15', 'Venta mal emitida', 'INVOICE', null, [
             ['1212', 118, 0], ['7041', 0, 118],
-        ], status: 'REVERSED', reversedBy: $reversalId);
+        ]);
         DB::table('acc_journal_entries')->insert([
             'id' => $reversalId, 'tenant_id' => $this->tenantId, 'entry_number' => 'A-000004',
             'entry_date' => '2026-11-16', 'period' => '2026-11', 'description' => 'Extorno de A-000003',
@@ -106,6 +108,10 @@ class LedgerExportTest extends TestCase
                 'position' => $position + 1, 'account_code' => $line[0], 'debit' => $line[1], 'credit' => $line[2],
             ]);
         }
+        // Como lo hace el sistema: el original pasa a extornado cuando su extorno ya existe.
+        DB::table('acc_journal_entries')->where('id', $original)->update([
+            'status' => 'REVERSED', 'reversed_by' => $reversalId, 'reason' => 'Se emitió con el cliente equivocado',
+        ]);
 
         $built = $this->build();
 
@@ -229,8 +235,8 @@ class LedgerExportTest extends TestCase
         $response = $this->actingAs($user)->getJson('/api/v1/ledger-export/preview?format=generico&from='.self::FROM.'&to='.self::TO);
 
         $response->assertOk();
-        $this->assertSame(1180.0, $response->json('totals.debit'));
-        $this->assertSame(1180.0, $response->json('totals.credit'));
+        $this->assertEquals(1180, $response->json('totals.debit'));
+        $this->assertEquals(1180, $response->json('totals.credit'));
         $this->assertSame(1, $response->json('totals.entries'));
         $this->assertTrue($response->json('balanced'));
     }
@@ -241,10 +247,17 @@ class LedgerExportTest extends TestCase
         // (`trg_acc_journal_lines_balanced`) que no deja confirmar un asiento que no cuadre, y la
         // exportación siempre trae asientos completos. La bandera `balanced` de la pantalla es
         // una red, no algo de lo que dependa el resultado.
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        // La prueba corre dentro de una transacción que nunca se confirma, así que el disparador
+        // diferido no llegaría a correr: SET CONSTRAINTS ALL IMMEDIATE lo hace revisar en ese momento.
+        // Primero un asiento que cuadra, para mostrar que no es el SET lo que falla.
+        $this->entry('A-000008', '2026-11-10', 'Cuadrado', 'INVOICE', null, [['1212', 100, 0], ['7041', 0, 100]]);
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        DB::statement('SET CONSTRAINTS ALL DEFERRED');
 
-        DB::transaction(fn () => $this->entry('A-000009', '2026-11-10', 'Descuadrado', 'INVOICE', null, [
+        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->entry('A-000009', '2026-11-10', 'Descuadrado', 'INVOICE', null, [
             ['1212', 100, 0], ['7041', 0, 90],
-        ]));
+        ]);
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
     }
 }

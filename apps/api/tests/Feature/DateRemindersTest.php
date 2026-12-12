@@ -43,7 +43,7 @@ class DateRemindersTest extends TestCase
     {
         $id = (string) Str::uuid();
         DB::table('crm_activities')->insert([
-            'id' => $id, 'tenant_id' => $this->tenantId, 'activity_type' => 'LLAMADA',
+            'id' => $id, 'tenant_id' => $this->tenantId, 'activity_type' => 'CALL',
             'subject' => 'Llamar para confirmar la propuesta',
             'due_at' => now()->addDays($daysFromNow), 'completed_at' => $completedAt,
             'owner_user_id' => $ownerId,
@@ -52,8 +52,22 @@ class DateRemindersTest extends TestCase
         return $id;
     }
 
+    /**
+     * Corre la tarea como la corre el programador: sin nadie conectado. Notifier no avisa a quien
+     * hizo la acción, y en la prueba el usuario conectado es justamente el que debe recibir el aviso.
+     */
+    private function runReminders(array $options = []): \Illuminate\Testing\PendingCommand
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->artisan('reminders:run', $options);
+    }
+
     private function notifications(string $event): \Illuminate\Support\Collection
     {
+        // La tarea deja la empresa activa en blanco al terminar; sin volver a ponerla, RLS no deja ver nada.
+        DB::statement("SELECT set_config('app.tenant_id', ?, false)", [$this->tenantId]);
+
         return DB::table('notifications')->where('tenant_id', $this->tenantId)->where('event', $event)->get();
     }
 
@@ -65,7 +79,7 @@ class DateRemindersTest extends TestCase
         $customer = $this->makeCustomer('Minera Los Andes SAC');
         $contract = $this->contract($customer, 10);
 
-        $this->artisan('reminders:run')->assertSuccessful();
+        $this->runReminders([])->assertSuccessful();
 
         $sent = $this->notifications('contract.expiring');
         $this->assertCount(1, $sent, 'Tenía que salir un aviso para quien gestiona contratos.');
@@ -75,7 +89,7 @@ class DateRemindersTest extends TestCase
         $this->assertStringContainsString('vence en 10 días', $sent->first()->body);
 
         // Al día siguiente el contrato sigue por vencer, pero el aviso ya salió: no se repite.
-        $this->artisan('reminders:run')->assertSuccessful();
+        $this->runReminders([])->assertSuccessful();
         $this->assertCount(1, $this->notifications('contract.expiring'));
     }
 
@@ -91,12 +105,12 @@ class DateRemindersTest extends TestCase
         $this->contract($customer, 10, 'DRAFT');         // borrador
         $this->contract($customer, 10, 'TERMINATED');    // terminado
 
-        $this->artisan('reminders:run')->assertSuccessful();
+        $this->runReminders([])->assertSuccessful();
 
         $this->assertCount(0, $this->notifications('contract.expiring'));
 
         // Con una ventana más amplia, el de 90 días sí entra.
-        $this->artisan('reminders:run', ['--days' => 120])->assertSuccessful();
+        $this->runReminders(['--days' => 120])->assertSuccessful();
         $this->assertCount(1, $this->notifications('contract.expiring'));
     }
 
@@ -109,7 +123,7 @@ class DateRemindersTest extends TestCase
 
         $this->activity($owner->id, -2);
 
-        $this->artisan('reminders:run')->assertSuccessful();
+        $this->runReminders([])->assertSuccessful();
 
         $sent = $this->notifications('activity.due');
         $this->assertCount(1, $sent, 'El aviso es solo para quien la tiene a su cargo.');
@@ -128,7 +142,7 @@ class DateRemindersTest extends TestCase
         $this->activity($owner->id, 5);                             // vence en 5 días
         $this->activity(null, -1);                                  // sin responsable a quien avisar
 
-        $this->artisan('reminders:run')->assertSuccessful();
+        $this->runReminders([])->assertSuccessful();
 
         $this->assertCount(0, $this->notifications('activity.due'));
     }
@@ -142,12 +156,12 @@ class DateRemindersTest extends TestCase
 
         // Dentro de hoy, pero más tarde.
         DB::table('crm_activities')->insert([
-            'id' => (string) Str::uuid(), 'tenant_id' => $this->tenantId, 'activity_type' => 'REUNION',
+            'id' => (string) Str::uuid(), 'tenant_id' => $this->tenantId, 'activity_type' => 'MEETING',
             'subject' => 'Reunión de cierre', 'due_at' => now()->endOfDay()->subMinute(),
             'owner_user_id' => $owner->id,
         ]);
 
-        $this->artisan('reminders:run')->assertSuccessful();
+        $this->runReminders([])->assertSuccessful();
 
         $sent = $this->notifications('activity.due');
         $this->assertCount(1, $sent);
@@ -168,9 +182,10 @@ class DateRemindersTest extends TestCase
         $this->as($second);
         $this->contract($this->makeCustomer('Cliente de la segunda'), 7);
 
-        $this->artisan('reminders:run')->assertSuccessful();
+        $this->runReminders([])->assertSuccessful();
 
         foreach ([[$firstTenant, $first->id], [$this->tenantId, $second->id]] as [$tenantId, $userId]) {
+            DB::statement("SELECT set_config('app.tenant_id', ?, false)", [$tenantId]);
             $rows = DB::table('notifications')->where('tenant_id', $tenantId)->where('event', 'contract.expiring')->get();
             $this->assertCount(1, $rows);
             $this->assertSame($userId, $rows->first()->user_id);

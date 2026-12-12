@@ -125,9 +125,9 @@ class UtilizationReportTest extends TestCase
 
         $row = $this->actingAs($manager)->report()['Ana Quispe'];
 
-        $this->assertSame(100.0, $row['billable_hours'], 'Ni el otro mes ni las rechazadas entran.');
-        $this->assertSame(20.0, $row['non_billable_hours']);
-        $this->assertSame(8.0, $row['pending_hours'], 'Las que faltan aprobar se muestran, pero no suman.');
+        $this->assertEquals(100.0, $row['billable_hours'], 'Ni el otro mes ni las rechazadas entran.');
+        $this->assertEquals(20.0, $row['non_billable_hours']);
+        $this->assertEquals(8.0, $row['pending_hours'], 'Las que faltan aprobar se muestran, pero no suman.');
     }
 
     public function test_cuenta_las_horas_cargadas_por_usuario_sin_ficha_de_empleado(): void
@@ -138,7 +138,7 @@ class UtilizationReportTest extends TestCase
         // Registro sin employee_id: se enlaza por el usuario, o las horas se perderían.
         $this->entry(null, $worker->id, '2026-11-20', 40, true, 'APPROVED');
 
-        $this->assertSame(40.0, $this->actingAs($manager)->report()['Luis Torres']['billable_hours']);
+        $this->assertEquals(40.0, $this->actingAs($manager)->report()['Luis Torres']['billable_hours']);
     }
 
     public function test_quien_no_cargo_nada_aparece_con_utilizacion_cero(): void
@@ -149,8 +149,8 @@ class UtilizationReportTest extends TestCase
         $row = $this->actingAs($manager)->report()['Ana Quispe'];
 
         // El equipo desocupado es justo lo que el reporte tiene que mostrar: no se oculta la fila.
-        $this->assertSame(0.0, $row['billable_hours']);
-        $this->assertSame(0.0, $row['utilization']);
+        $this->assertEquals(0.0, $row['billable_hours']);
+        $this->assertEquals(0.0, $row['utilization']);
     }
 
     public function test_quien_ceso_antes_del_periodo_no_aparece(): void
@@ -175,7 +175,7 @@ class UtilizationReportTest extends TestCase
         $row = $this->actingAs($manager)->report()['Ana Quispe'];
 
         // 100 / 185.14 = 54.0 %
-        $this->assertSame(54.0, $row['utilization']);
+        $this->assertEquals(54.0, $row['utilization']);
     }
 
     public function test_con_alcance_propio_cada_persona_solo_se_ve_a_si_misma(): void

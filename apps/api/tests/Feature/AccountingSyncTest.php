@@ -60,7 +60,7 @@ class AccountingSyncTest extends TestCase
         $event = $this->postJson('/api/v1/billable-events', [
             'customer_id' => $customerId, 'description' => 'Servicio de consultoría', 'base' => $base, 'currency' => 'PEN',
         ])->assertCreated()->json();
-        $draft = $this->postJson('/api/v1/invoices/from-events', ['event_ids' => [$event['id']]])->assertCreated()->json();
+        $draft = $this->postJson('/api/v1/invoices/from-events', ['event_ids' => [$event['id']], 'type' => 'INVOICE'])->assertCreated()->json();
 
         return $this->postJson("/api/v1/invoices/{$draft['id']}/issue")->assertOk()->json();
     }
@@ -169,9 +169,10 @@ class AccountingSyncTest extends TestCase
         $this->assertSame('SENT', $row->status);
         $this->assertNotNull($row->sent_at);
         $this->assertNull($row->last_error);
-        $this->assertCount(2, FakeAccountingSaasGateway::$sent, 'El reenvío debe volver a entregar el mismo hecho.');
+        // El falso anota cada intento: los fallidos más el reenvío, y todos son el mismo hecho.
+        $this->assertCount(AccountingSync::MAX_ATTEMPTS + 1, FakeAccountingSaasGateway::$sent, 'El reenvío debe volver a entregar el mismo hecho.');
         // Y el sobre lleva el event_id que hace idempotente al otro lado.
-        $this->assertSame($row->event_id, FakeAccountingSaasGateway::$sent[1]['event_id']);
+        $this->assertSame([$row->event_id], array_values(array_unique(array_column(FakeAccountingSaasGateway::$sent, 'event_id'))));
     }
 
     public function test_el_mapeo_de_cuentas_traduce_lo_que_se_envia(): void

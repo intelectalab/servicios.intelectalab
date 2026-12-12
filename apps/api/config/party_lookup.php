@@ -36,7 +36,9 @@ return [
         'status' => env('PARTY_LOOKUP_FIELD_STATUS', 'estado'),
         'condition' => env('PARTY_LOOKUP_FIELD_CONDITION', 'condicion'),
         'given_names' => env('PARTY_LOOKUP_FIELD_GIVEN_NAMES', 'nombres'),
-        'family_name' => env('PARTY_LOOKUP_FIELD_FAMILY_NAME', 'apellidoPaterno'),
+        // Los dos apellidos por separado, como los guarda la ficha de persona.
+        'paternal_surname' => env('PARTY_LOOKUP_FIELD_PATERNAL_SURNAME', 'apellidoPaterno,apellido_paterno'),
+        'maternal_surname' => env('PARTY_LOOKUP_FIELD_MATERNAL_SURNAME', 'apellidoMaterno,apellido_materno'),
     ],
 
     /*

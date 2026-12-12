@@ -19,11 +19,11 @@ class ReportsTest extends TestCase
     use DatabaseTransactions;
     use OperationsFixtures;
 
-    private const MODULES = ['COTIZACIONES', 'CRM', 'FINANZAS', 'PROYECTOS', 'SOPORTE', 'ORDENES_TRABAJO', 'CONTRATOS'];
+    private const MODULES = ['COTIZACIONES', 'CRM', 'FINANZAS', 'PROYECTOS', 'SOPORTE', 'ORDENES_TRABAJO', 'CONTRATOS', 'TIMESHEETS'];
 
     private const ALL = [
         'reports.view', 'reports.export', 'quotations.view', 'opportunities.view', 'receivables.view', 'projects.view',
-        'tickets.view', 'recurring.view', 'work_orders.view',
+        'tickets.view', 'recurring.view', 'work_orders.view', 'time_entries.view',
     ];
 
     private function quotation(?User $by, string $created, float $total, string $currency = 'PEN', string $status = 'SUBMITTED'): string

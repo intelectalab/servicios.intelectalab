@@ -63,7 +63,8 @@ class FinanceFiscalTest extends TestCase
         $this->assertSame([false, null, 'ONLINE', false, '037'], [$initial['provider']['connected'], $initial['provider']['code'], $initial['mode'], $initial['detraction']['enabled'], $initial['detraction']['code']]);
         $this->assertSame(['F001', 'B001', 'FC01', 'BC01'], array_column($initial['series'], 'series'));
         $this->assertSame(['0001', '0002', null, null], array_column($initial['series'], 'contingency_series'));
-        $this->assertSame([], $initial['provider']['available']);
+        // Nubefact es el proveedor que ya trae el sistema; ninguno está conectado todavía.
+        $this->assertSame([['code' => 'nubefact', 'name' => 'Nubefact']], $initial['provider']['available']);
 
         $this->putJson('/api/v1/fiscal/settings', [...self::SETTINGS, 'tax_identifier' => '123'])->assertStatus(422)->assertJsonValidationErrors('tax_identifier');
         $this->putJson('/api/v1/fiscal/settings', [...self::SETTINGS, 'detraction_account' => '123456'])->assertStatus(422)->assertJsonValidationErrors('detraction_account');

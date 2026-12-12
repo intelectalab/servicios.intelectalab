@@ -22,7 +22,7 @@ type Values = Record<string, string>;
 /** Respuesta de /v1/party-lookup. `found: null` es «el servicio no respondió». */
 type LookupResponse = {
   found: boolean | null;
-  identity?: { name?: string; trade_name?: string; address?: string; status?: string; condition?: string; given_names?: string; family_name?: string };
+  identity?: { name?: string; trade_name?: string; address?: string; status?: string; condition?: string; given_names?: string; paternal_surname?: string; maternal_surname?: string; family_name?: string };
   warning?: string | null;
   message?: string;
 };
@@ -174,11 +174,12 @@ export function ActorForm({
             }
           : {
               given_names: current.given_names.trim() || identity.given_names || current.given_names,
-              family_name: current.family_name.trim() || identity.family_name || current.family_name,
+              paternal_surname: current.paternal_surname.trim() || identity.paternal_surname || current.paternal_surname,
+              maternal_surname: current.maternal_surname.trim() || identity.maternal_surname || current.maternal_surname,
             }),
       }));
-      // Un DNI que solo trae el nombre completo no se parte a ciegas: se muestra para copiarlo.
-      const whole = !isOrg && !identity.given_names && !identity.family_name && identity.name;
+      // Un DNI que no trae las partes por separado no se parte a ciegas: se muestra para copiarlo.
+      const whole = !isOrg && !identity.given_names && !identity.paternal_surname && identity.name;
       setLookup({
         busy: false,
         text: found.warning ?? (whole ? `El padrón devuelve «${identity.name}».` : "Datos traídos del padrón."),

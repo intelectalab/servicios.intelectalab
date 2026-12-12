@@ -76,7 +76,7 @@ class FinanceNubefactTest extends TestCase
 
     private function issue(string $customerId, float $base = 1000): array
     {
-        $draft = $this->postJson('/api/v1/invoices/from-events', ['event_ids' => [$this->event($customerId, $base)['id']]])->assertCreated()->json();
+        $draft = $this->postJson('/api/v1/invoices/from-events', ['event_ids' => [$this->event($customerId, $base)['id']], 'type' => 'INVOICE'])->assertCreated()->json();
 
         return $this->postJson("/api/v1/invoices/{$draft['id']}/issue")->assertOk()->json();
     }
@@ -120,7 +120,9 @@ class FinanceNubefactTest extends TestCase
         $this->assertSame(1, $sent['numero']);
         $this->assertSame(1, $sent['sunat_transaction'], '1 = venta interna');
         $this->assertSame(6, $sent['cliente_tipo_de_documento'], '6 = RUC');
-        $this->assertSame('20123456789', $sent['cliente_numero_de_documento']);
+        $ruc = DB::table('organizations')->join('customers', 'customers.party_id', '=', 'organizations.party_id')
+            ->where('customers.id', $customer)->value('organizations.tax_identifier');
+        $this->assertSame($ruc, $sent['cliente_numero_de_documento']);
         $this->assertSame('Minera Los Andes SAC', $sent['cliente_denominacion']);
         $this->assertSame(1, $sent['moneda'], '1 = soles');
         $this->assertSame('', $sent['tipo_de_cambio'], 'En soles no viaja tipo de cambio');
@@ -197,6 +199,8 @@ class FinanceNubefactTest extends TestCase
         $this->assertSame('ISSUED', $detail['status']);
 
         // Reintento con respuesta buena: queda aceptado y sin duplicar su fila.
+        // Http::fake acumula: la primera respuesta simulada gana. Se empieza de cero para que la nueva valga.
+        Http::swap(new \Illuminate\Http\Client\Factory(app('events')));
         Http::fake(fn () => Http::response($this->accepted('F001-00000001')));
         $this->postJson("/api/v1/invoices/{$invoice['id']}/fiscal-retry")->assertOk();
         $this->getJson("/api/v1/invoices/{$invoice['id']}")->assertOk()->assertJsonPath('fiscal_status', 'ACCEPTED');
@@ -246,6 +250,8 @@ class FinanceNubefactTest extends TestCase
         $this->assertNotNull($sentAt, 'Un pendiente del proveedor sí deja su fila, con la hora de envío.');
 
         // Ahora SUNAT ya resolvió: la tarea lo cierra.
+        // Http::fake acumula: la primera respuesta simulada gana. Se empieza de cero para que la nueva valga.
+        Http::swap(new \Illuminate\Http\Client\Factory(app('events')));
         $operations = [];
         Http::fake(function ($request) use (&$operations) {
             $operations[] = json_decode($request->body(), true)['operacion'];

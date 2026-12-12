@@ -5797,7 +5797,7 @@ ALTER TABLE public.payment_intents OWNER TO erp_user;
 
 CREATE TABLE public.payment_webhook_events (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    tenant_id uuid,
+    tenant_id uuid NOT NULL,
     provider character varying(20) NOT NULL,
     external_id character varying(200) NOT NULL,
     intent_id uuid,
@@ -21097,6 +21097,12 @@ ALTER TABLE public.payment_gateway_connections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payment_intents ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: payment_webhook_events; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.payment_webhook_events ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: payments; Type: ROW SECURITY; Schema: public; Owner: erp_user
 --
 
@@ -22315,6 +22321,13 @@ CREATE POLICY tenant_isolation ON public.payment_gateway_connections USING ((ten
 --
 
 CREATE POLICY tenant_isolation ON public.payment_intents USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: payment_webhook_events tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.payment_webhook_events USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
 
 
 --
@@ -25069,7 +25082,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 117	2026_12_11_000500_company_login_cards	104
 118	2026_12_12_000100_person_name_parts	105
 119	2026_12_11_000300_accounting_sync	106
-120	2026_12_11_000400_payment_gateways	107
+121	2026_12_11_000400_payment_gateways	107
 \.
 
 
@@ -25323,8 +25336,8 @@ ddd0283d-be4b-4306-85ff-1ba8c270ea88	payment_batches.confirm	Confirmar lotes de 
 c2be2d75-ba33-4cca-92a4-06a796ade528	accounting_sync.view	Ver el envío contable	Ver los hechos contables enviados al SaaS contable y los que fallaron.	2026-12-12 19:39:54.033971+00
 5d42f0bc-5057-46f9-bb95-d6387f06bd8a	accounting_sync.manage	Gestionar el envío contable	Configurar la conexión con el SaaS contable, el mapeo de cuentas y reenviar hechos.	2026-12-12 19:39:54.033971+00
 efe3df5e-5dc2-46ac-ac35-fc4727e9311e	accounting_sync.export	Exportar el envío contable	Exportar la lista de hechos contables enviados.	2026-12-12 19:39:54.033971+00
-efd215ae-e362-4ecc-ade8-f7aea2452507	payment_gateways.view	Ver las pasarelas de pago	Ver qué pasarelas están conectadas y los intentos de pago del portal.	2026-12-12 19:39:54.485181+00
-a4b13553-f633-4466-852f-272d78c5c793	payment_gateways.manage	Gestionar las pasarelas de pago	Conectar, activar y desactivar Izipay, Mercado Pago o PayPal y sus credenciales.	2026-12-12 19:39:54.485181+00
+2af7ecde-0a9a-435a-b7d0-b5110f81f236	payment_gateways.view	Ver las pasarelas de pago	Ver qué pasarelas están conectadas y los intentos de pago del portal.	2026-12-12 19:58:53.003291+00
+3570ce51-fd9d-4d16-bd74-9a2147fb52ff	payment_gateways.manage	Gestionar las pasarelas de pago	Conectar, activar y desactivar Izipay, Mercado Pago o PayPal y sus credenciales.	2026-12-12 19:58:53.003291+00
 \.
 
 
@@ -25345,7 +25358,7 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AG
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 120, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 121, true);
 
 
 --

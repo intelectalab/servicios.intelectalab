@@ -82,12 +82,11 @@ class HttpPartyLookupProvider implements PartyLookupProvider
         }
 
         $givenNames = $value('given_names');
-        $familyName = $value('family_name');
-        // Un DNI que solo trae el nombre completo: la pantalla igual necesita las dos partes, pero
-        // partir un nombre peruano a ciegas se equivoca seguido, así que no lo adivinamos.
-        if ($documentType === 'DNI' && $familyName === null && $givenNames === null) {
-            $givenNames = null;
-        }
+        $paternal = $value('paternal_surname');
+        $maternal = $value('maternal_surname');
+        // Un DNI que solo trae el nombre completo no se parte: partir un nombre peruano a ciegas
+        // se equivoca seguido. La pantalla muestra el nombre completo para copiarlo.
+        $familyName = trim(($paternal ?? '').' '.($maternal ?? '')) ?: null;
 
         return new PartyIdentity(
             documentNumber: $documentNumber,
@@ -99,6 +98,8 @@ class HttpPartyLookupProvider implements PartyLookupProvider
             condition: $value('condition'),
             givenNames: $givenNames,
             familyName: $familyName,
+            paternalSurname: $paternal,
+            maternalSurname: $maternal,
         );
     }
 

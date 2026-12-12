@@ -81,7 +81,7 @@ class PaymentGatewayTest extends TestCase
         $event = $this->postJson('/api/v1/billable-events', [
             'customer_id' => $customerId, 'description' => 'Servicio de consultoría', 'base' => $base, 'currency' => $currency,
         ])->assertCreated()->json();
-        $draft = $this->postJson('/api/v1/invoices/from-events', ['event_ids' => [$event['id']]])->assertCreated()->json();
+        $draft = $this->postJson('/api/v1/invoices/from-events', ['event_ids' => [$event['id']], 'type' => 'INVOICE'])->assertCreated()->json();
 
         return $this->postJson("/api/v1/invoices/{$draft['id']}/issue")->assertOk()->json();
     }

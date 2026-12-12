@@ -16,7 +16,7 @@ class FakePartyLookupProvider implements PartyLookupProvider
         'RUC:20100070970' => ['name' => 'SUPERINTENDENCIA NACIONAL DE ADUANAS Y DE ADMINISTRACION TRIBUTARIA', 'address' => 'AV. GARCILASO DE LA VEGA NRO. 1472 LIMA - LIMA - LIMA', 'status' => 'ACTIVO', 'condition' => 'HABIDO'],
         'RUC:20607431117' => ['name' => 'GRUPO DE SOLUCIONES CREATIVAS S.A.C.', 'trade_name' => 'GRUPO DE SOLUCIONES CREATIVAS', 'status' => 'ACTIVO', 'condition' => 'HABIDO'],
         'RUC:20512333797' => ['name' => 'EMPRESA DE PRUEBA DE BAJA S.A.C.', 'status' => 'BAJA DE OFICIO', 'condition' => 'NO HABIDO'],
-        'DNI:12345678' => ['name' => 'PEREZ QUISPE, JUAN CARLOS', 'given_names' => 'JUAN CARLOS', 'family_name' => 'PEREZ QUISPE'],
+        'DNI:12345678' => ['name' => 'PEREZ QUISPE, JUAN CARLOS', 'given_names' => 'JUAN CARLOS', 'family_name' => 'PEREZ QUISPE', 'paternal_surname' => 'PEREZ', 'maternal_surname' => 'QUISPE'],
     ];
 
     /** Si se pone en true, cada consulta falla: así se prueba la ruta de «no responde». */
@@ -43,6 +43,8 @@ class FakePartyLookupProvider implements PartyLookupProvider
             condition: $row['condition'] ?? null,
             givenNames: $row['given_names'] ?? null,
             familyName: $row['family_name'] ?? null,
+            paternalSurname: $row['paternal_surname'] ?? null,
+            maternalSurname: $row['maternal_surname'] ?? null,
         );
     }
 }

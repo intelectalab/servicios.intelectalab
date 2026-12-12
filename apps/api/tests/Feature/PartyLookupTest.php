@@ -101,6 +101,38 @@ class PartyLookupTest extends TestCase
         $this->assertFalse($identity->hasTaxWarning());
     }
 
+    public function test_un_dni_trae_los_dos_apellidos_por_separado(): void
+    {
+        // La ficha de persona guarda paterno y materno en cajas distintas: el materno no se pierde.
+        Http::fake(['*' => Http::response([
+            'nombreCompleto' => 'QUISPE MAMANI, ROSA ELENA',
+            'nombres' => 'ROSA ELENA',
+            'apellidoPaterno' => 'QUISPE',
+            'apellidoMaterno' => 'MAMANI',
+        ], 200)]);
+
+        $identity = $this->httpProvider()->lookup('DNI', '87654321');
+
+        $this->assertNotNull($identity);
+        $this->assertSame('ROSA ELENA', $identity->givenNames);
+        $this->assertSame('QUISPE', $identity->paternalSurname);
+        $this->assertSame('MAMANI', $identity->maternalSurname);
+        $this->assertSame('QUISPE MAMANI', $identity->familyName);
+        $this->assertSame('MAMANI', $identity->toArray()['maternal_surname']);
+    }
+
+    public function test_un_dni_sin_partes_no_se_parte_a_ciegas(): void
+    {
+        Http::fake(['*' => Http::response(['nombreCompleto' => 'QUISPE MAMANI, ROSA ELENA'], 200)]);
+
+        $identity = $this->httpProvider()->lookup('DNI', '87654321');
+
+        $this->assertNotNull($identity);
+        $this->assertNull($identity->givenNames);
+        $this->assertNull($identity->paternalSurname);
+        $this->assertNull($identity->familyName);
+    }
+
     public function test_una_respuesta_sin_razon_social_es_no_encontrado(): void
     {
         // 200 con el cuerpo vacío: sin nombre no hay nada que rellenar, y tratarlo como

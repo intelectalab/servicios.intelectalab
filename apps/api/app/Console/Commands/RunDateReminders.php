@@ -90,7 +90,7 @@ class RunDateReminders extends Command
             ->whereNotNull('c.end_date')
             ->whereBetween('c.end_date', [now()->toDateString(), now()->addDays($days)->toDateString()])
             ->orderBy('c.end_date')
-            ->get(['c.id', 'c.contract_number', 'c.end_date', 'o.legal_name', 'pe.given_names', 'pe.family_name']);
+            ->get(['c.id', 'c.contract_number', 'c.end_date', 'o.legal_name', 'pe.display_name']);
 
         $sent = 0;
         foreach ($rows as $contract) {
@@ -99,7 +99,7 @@ class RunDateReminders extends Command
                 continue;
             }
 
-            $customer = $contract->legal_name ?: trim(($contract->given_names ?? '').' '.($contract->family_name ?? ''));
+            $customer = $contract->legal_name ?: (string) ($contract->display_name ?? '');
             $remaining = (int) now()->startOfDay()->diffInDays($contract->end_date, false);
             $when = match (true) {
                 $remaining <= 0 => 'vence hoy',

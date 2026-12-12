@@ -94,7 +94,7 @@ return new class extends Migration
             -- 3. Avisos ya recibidos, para que un reintento del proveedor no cobre dos veces.
             CREATE TABLE IF NOT EXISTS payment_webhook_events (
                 id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-                tenant_id uuid REFERENCES tenants(id) ON DELETE CASCADE,
+                tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
                 provider varchar(20) NOT NULL,
                 external_id varchar(200) NOT NULL,
                 intent_id uuid,
@@ -104,25 +104,26 @@ return new class extends Migration
                 CONSTRAINT payment_webhook_events_provider_check CHECK (provider IN ('izipay', 'mercadopago', 'paypal'))
             );
 
-            -- 4. Aislamiento por empresa y permisos de la app.
-            --    `payment_webhook_events` queda fuera de RLS a propósito: el aviso de la pasarela
-            --    llega sin sesión y hay que reconocer el duplicado antes de saber de qué empresa es.
-            --    Solo guarda el identificador del aviso, nunca datos de negocio.
+            -- 4. Aislamiento por empresa y permisos de la app. Las tres tablas van con RLS: el aviso
+            --    de la pasarela llega sin sesión, pero la empresa se conoce por la conexión de la URL
+            --    (payment_connection_tenant) antes de guardar nada. La clave única de
+            --    `payment_webhook_events` sigue frenando el duplicado aunque RLS oculte la fila.
             DO $$
             DECLARE t text;
             BEGIN
-                FOREACH t IN ARRAY ARRAY['payment_gateway_connections', 'payment_intents'] LOOP
+                FOREACH t IN ARRAY ARRAY['payment_gateway_connections', 'payment_intents', 'payment_webhook_events'] LOOP
                     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
                     EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON %I', t);
                     EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = app_tenant_id()) WITH CHECK (tenant_id = app_tenant_id())', t);
                     EXECUTE format('REVOKE ALL ON %I FROM erp_app', t);
                     EXECUTE format('GRANT SELECT, INSERT, UPDATE ON %I TO erp_app', t);
-                    EXECUTE format('DROP TRIGGER IF EXISTS trg_%s_updated_at ON %I', t, t);
-                    EXECUTE format('CREATE TRIGGER trg_%s_updated_at BEFORE UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION set_updated_at()', t, t);
+                    -- payment_webhook_events no tiene updated_at.
+                    IF t <> 'payment_webhook_events' THEN
+                        EXECUTE format('DROP TRIGGER IF EXISTS trg_%s_updated_at ON %I', t, t);
+                        EXECUTE format('CREATE TRIGGER trg_%s_updated_at BEFORE UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION set_updated_at()', t, t);
+                    END IF;
                 END LOOP;
             END $$;
-            REVOKE ALL ON payment_webhook_events FROM erp_app;
-            GRANT SELECT, INSERT, UPDATE ON payment_webhook_events TO erp_app;
 
             -- 5. El aviso llega sin sesión: solo así se sabe de qué empresa es (y nada más).
             CREATE OR REPLACE FUNCTION payment_connection_tenant(p_provider varchar, p_connection uuid) RETURNS uuid
