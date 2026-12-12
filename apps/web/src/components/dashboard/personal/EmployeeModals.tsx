@@ -45,7 +45,7 @@ export function EmployeeFormModal({
 
   const [personMode, setPersonMode] = useState<PersonMode>("existing");
   const [partyId, setPartyId] = useState("");
-  const [person, setPerson] = useState({ given_names: "", family_name: "", document_type: "DNI", document_number: "", email: "", phone: "" });
+  const [person, setPerson] = useState({ given_names: "", paternal_surname: "", maternal_surname: "", document_type: "DNI", document_number: "", email: "", phone: "" });
   const [form, setForm] = useState({
     position_id: employee?.position?.id ?? "",
     branch_id: employee?.branch?.id ?? "",
@@ -103,7 +103,7 @@ export function EmployeeFormModal({
       };
       if (!editing) {
         if (effectiveMode === "existing") body.party_id = partyId || null;
-        else Object.assign(body, { ...person, email: person.email.trim() || null, phone: person.phone.trim() || null });
+        else Object.assign(body, { ...person, maternal_surname: person.maternal_surname.trim() || null, email: person.email.trim() || null, phone: person.phone.trim() || null });
       }
     }
     try {
@@ -180,8 +180,11 @@ export function EmployeeFormModal({
                 <Field label="Nombres" required error={errors.given_names}>
                   <input className={INPUT} value={person.given_names} onChange={(e) => setP("given_names", e.target.value)} maxLength={255} autoComplete="off" />
                 </Field>
-                <Field label="Apellidos" required error={errors.family_name}>
-                  <input className={INPUT} value={person.family_name} onChange={(e) => setP("family_name", e.target.value)} maxLength={255} autoComplete="off" />
+                <Field label="Apellido paterno" required error={errors.paternal_surname}>
+                  <input className={INPUT} value={person.paternal_surname} onChange={(e) => setP("paternal_surname", e.target.value)} maxLength={255} autoComplete="off" />
+                </Field>
+                <Field label="Apellido materno" error={errors.maternal_surname}>
+                  <input className={INPUT} value={person.maternal_surname} onChange={(e) => setP("maternal_surname", e.target.value)} maxLength={255} autoComplete="off" />
                 </Field>
                 <Field label="Tipo de documento" required error={errors.document_type}>
                   <select className={INPUT} value={person.document_type} onChange={(e) => setP("document_type", e.target.value)}>

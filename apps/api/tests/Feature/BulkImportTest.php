@@ -83,6 +83,11 @@ class BulkImportTest extends TestCase
         $this->assertCount(2, $leads);
         $this->assertSame(['NEW', $user->id], [$leads[0]->status, $leads[0]->owner_user_id]);
         $this->assertNotNull($leads[0]->score);
+        // Nombres y apellidos llegan en sus columnas: el contacto queda «Paterno Materno, Nombres».
+        $this->assertSame(['Rosa', 'Medina', 'Quispe', 'Medina Quispe, Rosa', false],
+            [$leads[0]->given_names, $leads[0]->paternal_surname, $leads[0]->maternal_surname, $leads[0]->person_name, $leads[0]->names_need_review]);
+        $this->assertSame(['Hugo', 'de la Cruz', null, 'de la Cruz, Hugo'],
+            [$leads[1]->given_names, $leads[1]->paternal_surname, $leads[1]->maternal_surname, $leads[1]->person_name]);
 
         // Fuente que no existe, sin empresa ni contacto, y correo con un lead abierto: no entran.
         $source = DB::table('crm_sources')->where('tenant_id', $this->tenantId)->value('name');
@@ -97,6 +102,15 @@ class BulkImportTest extends TestCase
         $this->assertStringContainsString('«Volante» no existe', $check->json('rows.1.message'));
         $this->assertStringContainsString('lead abierto', $check->json('rows.3.message'));
         $this->assertSame(2, DB::table('crm_leads')->where('tenant_id', $this->tenantId)->count());
+
+        // Un archivo con la columna antigua «contacto» (todo junto) también entra, por revisar.
+        $this->post('/api/v1/crm/leads/import', $this->csv('antiguo.csv', [
+            'empresa;contacto;correo;fuente',
+            "Antigua SAC;Carla Rojas Díaz;carla@antigua.pe;{$source}",
+        ]), ['Accept' => 'application/json'])->assertOk()->assertJsonPath('imported', 1);
+        $old = DB::table('crm_leads')->where('email', 'carla@antigua.pe')->first();
+        $this->assertSame([null, 'Carla Rojas Díaz', 'Carla Rojas Díaz', true],
+            [$old->given_names, $old->paternal_surname, $old->person_name, $old->names_need_review]);
     }
 
     public function test_importing_needs_its_permission_and_history_follows_the_scope(): void

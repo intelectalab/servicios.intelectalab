@@ -12,7 +12,13 @@ export interface Lead {
   id: string;
   lead_number: string;
   organization_name: string | null;
+  /** Contacto como «Paterno Materno, Nombres» (lo arma la base a partir de las tres cajas). */
   person_name: string | null;
+  given_names: string | null;
+  paternal_surname: string | null;
+  maternal_surname: string | null;
+  /** El contacto venía en una sola caja y falta separarlo en nombres y apellidos. */
+  names_need_review: boolean;
   position: string | null;
   email: string | null;
   phone: string | null;

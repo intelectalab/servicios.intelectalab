@@ -211,7 +211,7 @@ class HrSyncController extends Controller
         $candidates = DB::table('employees as e')->join('persons as p', 'p.party_id', '=', 'e.person_party_id')
             ->whereIn('e.person_party_id', $page->getCollection()->flatMap(fn ($m) => json_decode((string) $m->candidate_ids, true) ?: [])->unique()->all())
             ->orWhereIn('e.id', $page->getCollection()->flatMap(fn ($m) => json_decode((string) $m->candidate_ids, true) ?: [])->unique()->all())
-            ->get(['e.id', 'e.person_party_id', 'e.employee_code', DB::raw("btrim(p.given_names || ' ' || p.family_name) as name")]);
+            ->get(['e.id', 'e.person_party_id', 'e.employee_code', DB::raw("p.display_name as name")]);
         $page->getCollection()->transform(function ($m) use ($candidates) {
             $ids = json_decode((string) $m->candidate_ids, true) ?: [];
             $payload = json_decode((string) $m->payload, true) ?: [];

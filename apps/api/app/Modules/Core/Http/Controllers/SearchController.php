@@ -64,7 +64,7 @@ class SearchController extends Controller
                 'id' => $row->id,
                 'title' => $row->party_type === 'ORGANIZATION'
                     ? $row->legal_name
-                    : trim("{$row->given_names} {$row->family_name}"),
+                    : \App\Modules\Core\Models\Person::formalName($row->given_names, $row->family_name),
                 'subtitle' => $row->party_type === 'ORGANIZATION'
                     ? ($row->tax_identifier ? "RUC {$row->tax_identifier}" : null)
                     : ($row->document_number ? trim(($row->document_type ?: 'DNI').' '.$row->document_number) : null),
@@ -92,7 +92,7 @@ class SearchController extends Controller
             ->map(fn ($row) => [
                 'type' => 'employee',
                 'id' => $row->id,
-                'title' => trim("{$row->given_names} {$row->family_name}"),
+                'title' => \App\Modules\Core\Models\Person::formalName($row->given_names, $row->family_name),
                 'subtitle' => $row->position ?: $row->employee_code,
             ]);
     }

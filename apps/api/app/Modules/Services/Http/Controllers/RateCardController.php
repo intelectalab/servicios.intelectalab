@@ -25,7 +25,7 @@ class RateCardController extends Controller
 {
     public const STATES = ['DRAFT' => 'Borrador', 'ACTIVE' => 'Vigente', 'EXPIRED' => 'Vencido'];
 
-    private const CUSTOMER = "(SELECT COALESCE(o.trade_name, o.legal_name, concat_ws(' ', p.given_names, p.family_name)) FROM customers c
+    private const CUSTOMER = "(SELECT COALESCE(o.trade_name, o.legal_name, p.display_name) FROM customers c
         LEFT JOIN organizations o ON o.party_id = c.party_id LEFT JOIN persons p ON p.party_id = c.party_id WHERE c.id = rate_cards.customer_id)";
 
     private const LINES = '(SELECT count(*) FROM rate_card_lines l WHERE l.rate_card_id = rate_cards.id)';
@@ -87,8 +87,8 @@ class RateCardController extends Controller
             'customers' => DB::table('customers')->join('parties', 'parties.id', '=', 'customers.party_id')
                 ->leftJoin('organizations as o', 'o.party_id', '=', 'customers.party_id')->leftJoin('persons as p', 'p.party_id', '=', 'customers.party_id')
                 ->where('customers.tenant_id', $tenantId)->where('customers.status', 'ACTIVE')
-                ->orderByRaw("COALESCE(o.trade_name, o.legal_name, concat_ws(' ', p.given_names, p.family_name))")->limit(1000)
-                ->get(['customers.id', DB::raw("COALESCE(o.trade_name, o.legal_name, concat_ws(' ', p.given_names, p.family_name)) AS name")]),
+                ->orderByRaw("COALESCE(o.trade_name, o.legal_name, p.display_name)")->limit(1000)
+                ->get(['customers.id', DB::raw("COALESCE(o.trade_name, o.legal_name, p.display_name) AS name")]),
             'services' => DB::table('services')->where('tenant_id', $tenantId)->whereIn('status', ['ACTIVE', 'DRAFT'])->orderBy('name')
                 ->get(['id', 'code', 'name', 'unit', 'status'])
                 ->map(fn ($s) => [...(array) $s, 'catalog_price' => self::catalog($s->id)]),

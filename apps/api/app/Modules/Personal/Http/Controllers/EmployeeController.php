@@ -28,7 +28,11 @@ use Illuminate\Validation\ValidationException;
  */
 class EmployeeController extends Controller
 {
-    private const NAME = "btrim(persons.given_names || ' ' || persons.family_name)";
+    /** «Paterno Materno, Nombres». */
+    private const NAME = 'persons.display_name';
+
+    /** Para buscar también en el orden de siempre («Rosa Quispe»). */
+    private const NAME_NATURAL = "btrim(persons.given_names || ' ' || persons.family_name)";
 
     public function index(Request $request)
     {
@@ -45,7 +49,7 @@ class EmployeeController extends Controller
             ->when(in_array($request->query('source'), ['LOCAL', 'HR_SAAS'], true), fn ($q) => $q->where('employees.source', $request->query('source')))
             ->when($search !== '', function ($q) use ($search) {
                 $like = '%'.addcslashes($search, '%_\\').'%';
-                $q->where(fn ($w) => $w->whereRaw(self::NAME.' ILIKE ?', [$like])
+                $q->where(fn ($w) => $w->whereRaw(self::NAME.' ILIKE ?', [$like])->orWhereRaw(self::NAME_NATURAL.' ILIKE ?', [$like])
                     ->orWhere('employees.employee_code', 'ILIKE', $like)
                     ->orWhere('persons.document_number', 'ILIKE', $like)
                     ->orWhere('employees.payroll_external_id', 'ILIKE', $like));
@@ -156,7 +160,8 @@ class EmployeeController extends Controller
                     $partyId = (string) Str::uuid();
                     DB::table('parties')->insert(['id' => $partyId, 'tenant_id' => $tenantId, 'party_type' => 'PERSON', 'status' => 'ACTIVE', 'created_at' => now(), 'updated_at' => now()]);
                     DB::table('persons')->insert([
-                        'party_id' => $partyId, 'given_names' => $data['given_names'], 'family_name' => $data['family_name'],
+                        'party_id' => $partyId, 'given_names' => $data['given_names'],
+                        'paternal_surname' => $data['paternal_surname'], 'maternal_surname' => $data['maternal_surname'] ?? null,
                         'document_type' => $data['document_type'], 'document_number' => $data['document_number'], 'metadata' => '{}',
                     ]);
                     foreach (['email' => 'EMAIL', 'phone' => 'PHONE'] as $field => $type) {
@@ -199,7 +204,7 @@ class EmployeeController extends Controller
                 'user_id' => ['sometimes', 'nullable', 'uuid'],
                 'branch_id' => ['sometimes', 'nullable', 'uuid'],
             ]);
-            $protected = ['given_names', 'family_name', 'document_type', 'document_number', 'position_id', 'hire_date', 'contract_type',
+            $protected = ['given_names', 'paternal_surname', 'maternal_surname', 'family_name', 'document_type', 'document_number', 'position_id', 'hire_date', 'contract_type',
                 'weekly_hours', 'hourly_cost', 'currency', 'payroll_external_id'];
             if ($request->hasAny($protected)) {
                 Personal::mastered();
@@ -465,7 +470,8 @@ class EmployeeController extends Controller
         return $request->validate([
             'party_id' => ['nullable', 'uuid'],
             'given_names' => [$newPerson ? 'required' : 'nullable', 'string', 'max:255'],
-            'family_name' => [$newPerson ? 'required' : 'nullable', 'string', 'max:255'],
+            'paternal_surname' => [$newPerson ? 'required' : 'nullable', 'string', 'max:255'],
+            'maternal_surname' => ['nullable', 'string', 'max:255'],
             'document_type' => [$newPerson ? 'required' : 'nullable', Rule::in(['DNI', 'CE', 'PASSPORT'])],
             'document_number' => [$newPerson ? 'required' : 'nullable', 'string', 'max:30',
                 function ($attribute, $value, $fail) use ($request) {
@@ -486,7 +492,7 @@ class EmployeeController extends Controller
             'payroll_external_id' => ['sometimes', 'nullable', 'string', 'max:100'],
         ], [
             'given_names.required' => 'Escribe los nombres.',
-            'family_name.required' => 'Escribe los apellidos.',
+            'paternal_surname.required' => 'Escribe el apellido paterno.',
             'document_type.required' => 'Elige el tipo de documento.',
             'document_number.required' => 'Escribe el número de documento.',
             'hire_date.required' => 'Indica la fecha de ingreso.',
@@ -556,7 +562,7 @@ class EmployeeController extends Controller
     private function auditData(array $data): array
     {
         return array_filter(array_intersect_key($data, array_flip([
-            'given_names', 'family_name', 'document_type', 'document_number', 'position_id', 'branch_id', 'user_id', 'hire_date',
+            'given_names', 'paternal_surname', 'maternal_surname', 'document_type', 'document_number', 'position_id', 'branch_id', 'user_id', 'hire_date',
             'contract_type', 'weekly_hours', 'hourly_cost', 'currency', 'payroll_external_id', 'status',
         ])), fn ($value) => $value !== null);
     }

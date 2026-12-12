@@ -159,10 +159,18 @@ export default function LeadDetail() {
             id: "data",
             node: (
               <Card title="Datos del prospecto">
+                {lead.names_need_review && lead.person_name && (
+                  <div className="mb-3">
+                    <Notice tone="warn">El contacto venía en una sola caja. Sepáralo en nombres y apellidos en «Editar».</Notice>
+                  </div>
+                )}
                 <Kv
                   rows={[
                     ["Empresa", lead.organization_name || "—"],
                     ["Contacto", lead.person_name || "—"],
+                    lead.names_need_review ? null : ["Nombres", lead.given_names || "—"],
+                    lead.names_need_review ? null : ["Apellido paterno", lead.paternal_surname || "—"],
+                    lead.names_need_review ? null : ["Apellido materno", lead.maternal_surname || "—"],
                     ["Cargo", lead.position || "—"],
                     ["Correo", lead.email || "—"],
                     ["Teléfono", lead.phone || "—"],

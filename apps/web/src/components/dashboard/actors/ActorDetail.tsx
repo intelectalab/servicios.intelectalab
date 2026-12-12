@@ -322,10 +322,17 @@ export default function ActorDetail() {
               id: "identity",
               node: (
                 <Card title="Identidad canónica">
+                  {!isOrg && actor.person?.names_need_review && (
+                    <div className="mb-3">
+                      <Notice tone="warn">Los nombres y apellidos venían juntos y no se pudo separarlos con seguridad. Revísalos en «Editar».</Notice>
+                    </div>
+                  )}
                   <Kv
                     rows={[
                       ["Tipo", kindLabel(actor)],
-                      isOrg ? ["Razón social", actor.organization?.legal_name ?? "—"] : ["Nombre", actor.name],
+                      isOrg ? ["Razón social", actor.organization?.legal_name ?? "—"] : ["Nombres", actor.person?.given_names || "—"],
+                      isOrg ? null : ["Apellido paterno", actor.person?.paternal_surname || "—"],
+                      isOrg ? null : ["Apellido materno", actor.person?.maternal_surname || "—"],
                       isOrg && actor.organization?.trade_name ? ["Nombre comercial", actor.organization.trade_name] : null,
                       isOrg
                         ? ["RUC", <code key="ruc">{actor.organization?.tax_identifier || "—"}</code>]

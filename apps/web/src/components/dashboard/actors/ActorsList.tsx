@@ -244,6 +244,9 @@ export default function ActorsList() {
       const columns: ExportColumn<Actor>[] = [
         { label: "Tipo", value: (actor) => kindLabel(actor), width: 15, kind: "center" },
         { label: "Nombre", value: (actor) => actor.name, width: 34 },
+        { label: "Nombres", value: (actor) => actor.person?.given_names ?? "", width: 20 },
+        { label: "Apellido paterno", value: (actor) => actor.person?.paternal_surname ?? "", width: 18 },
+        { label: "Apellido materno", value: (actor) => actor.person?.maternal_surname ?? "", width: 18 },
         { label: "Razón social", value: (actor) => actor.organization?.legal_name ?? "", width: 34 },
         { label: "Documento", value: (actor) => actorDocument(actor), width: 20, kind: "center" },
         { label: "Roles", value: (actor) => rolesText(actor), width: 26 },

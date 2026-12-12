@@ -151,7 +151,7 @@ class PartyController extends Controller
                 Person::create([
                     'party_id' => $party->id,
                     'given_names' => $data['given_names'],
-                    'family_name' => $data['family_name'],
+                    ...self::surnames($data),
                     'document_type' => $data['document_type'] ?? 'DNI',
                     'document_number' => $data['document_number'] ?? null,
                     'metadata' => array_filter([
@@ -236,7 +236,8 @@ class PartyController extends Controller
                     }
                 }
                 $party->person->update([
-                    ...array_intersect_key($data, array_flip(['given_names', 'family_name', 'document_type', 'document_number'])),
+                    ...array_intersect_key($data, array_flip(['given_names', 'document_type', 'document_number'])),
+                    ...self::surnames($data),
                     'metadata' => array_filter($metadata),
                 ]);
             }
@@ -402,7 +403,7 @@ class PartyController extends Controller
         $has = fn (string $table, string $key, string $label) => "CASE WHEN EXISTS (SELECT 1 FROM {$table} r WHERE r.{$key} = parties.id) THEN '{$label}' END";
 
         $columns = [
-            'name' => 'lower(COALESCE('.$organization('COALESCE(o.trade_name, o.legal_name)').', '.$person("concat_ws(' ', p.given_names, p.family_name)").'))',
+            'name' => 'lower(COALESCE('.$organization('COALESCE(o.trade_name, o.legal_name)').', '.$person('p.display_name').'))',
             'document' => 'COALESCE('.$organization('o.tax_identifier').', '.$person('p.document_number').')',
             'roles' => "NULLIF(concat_ws(', ', ".$has('customers', 'party_id', 'Cliente').', '.$has('suppliers', 'party_id', 'Proveedor').', '
                 .$person("CASE WHEN p.metadata->>'contact' = 'true' THEN 'Contacto' END").', '.$has('employees', 'person_party_id', 'Empleado')."), '')",
@@ -536,7 +537,7 @@ class PartyController extends Controller
             'kind' => $party->party_type,
             'status' => $party->effective_status ?? $party->status,
             'name' => $party->display_name,
-            'person' => $party->person?->only(['given_names', 'family_name', 'document_type', 'document_number']),
+            'person' => $party->person?->only(self::PERSON_FIELDS),
             'organization' => $party->organization?->only(['legal_name', 'trade_name', 'tax_identifier']),
             'roles' => $this->rolesOf($party),
             // Los roles dados de baja por separado en Clientes, Proveedores o Empleados.
@@ -690,7 +691,11 @@ class PartyController extends Controller
         } else {
             $rules += [
                 'given_names' => [$need, 'string', 'max:255'],
-                'family_name' => [$need, 'string', 'max:255'],
+                // Apellidos por separado. family_name (los dos juntos) solo lo usan la importación con
+                // la columna antigua «apellidos» y los clientes anteriores: se reparte en la base.
+                'paternal_surname' => [$creating ? 'required_without:family_name' : 'sometimes', 'string', 'max:255'],
+                'maternal_surname' => ['sometimes', 'nullable', 'string', 'max:255'],
+                'family_name' => ['sometimes', 'string', 'max:255'],
                 'document_type' => ['sometimes', 'nullable', 'in:DNI,CE,PASSPORT'],
                 'document_number' => ['sometimes', 'nullable', 'string', 'max:20'],
                 'position' => ['sometimes', 'nullable', 'string', 'max:255'],
@@ -704,7 +709,8 @@ class PartyController extends Controller
             'tax_identifier.required' => 'Indica el RUC.',
             'tax_identifier.regex' => 'RUC inválido (11 dígitos).',
             'given_names.required' => 'Indica los nombres.',
-            'family_name.required' => 'Indica los apellidos.',
+            'paternal_surname.required_without' => 'Indica el apellido paterno.',
+            'paternal_surname.required' => 'Indica el apellido paterno.',
             'email.email' => 'Correo inválido.',
             'sla_level.in' => 'nivel_sla debe ser ESTANDAR o PREMIUM.',
             'document_type.in' => 'tipo_documento debe ser DNI, CE o PASAPORTE.',
@@ -725,10 +731,31 @@ class PartyController extends Controller
         return $data;
     }
 
+    /** Lo que se devuelve de una persona. display_name: «Paterno Materno, Nombres». */
+    private const PERSON_FIELDS = ['given_names', 'paternal_surname', 'maternal_surname', 'family_name', 'display_name', 'names_need_review', 'document_type', 'document_number'];
+
+    /**
+     * Los apellidos que se guardan. Con apellido paterno se guardan las partes y la persona deja de
+     * estar «por revisar» (alguien los escribió por separado); con solo family_name (plantilla
+     * anterior) se manda tal cual y la base lo reparte.
+     */
+    private static function surnames(array $data): array
+    {
+        if (array_key_exists('paternal_surname', $data)) {
+            return [
+                'paternal_surname' => trim((string) $data['paternal_surname']),
+                'maternal_surname' => trim((string) ($data['maternal_surname'] ?? '')) ?: null,
+                'names_need_review' => false,
+            ];
+        }
+
+        return array_key_exists('family_name', $data) ? ['family_name' => trim((string) $data['family_name'])] : [];
+    }
+
     // --- Importación ---------------------------------------------------------------
 
     private const IMPORT_HEADERS = [
-        'tipo', 'razon_social', 'nombre_comercial', 'nombres', 'apellidos', 'tipo_documento', 'numero_documento', 'roles',
+        'tipo', 'razon_social', 'nombre_comercial', 'nombres', 'apellido_paterno', 'apellido_materno', 'tipo_documento', 'numero_documento', 'roles',
         'sector', 'nivel_sla', 'correo', 'prefijo', 'telefono', 'direccion', 'cargo', 'contacto_de',
         'dias_credito', 'limite_credito', 'moneda',
     ];
@@ -737,6 +764,8 @@ class PartyController extends Controller
         'tipo_persona' => 'tipo', 'tipo_actor' => 'tipo', 'tipo_cliente' => 'tipo',
         'nombre_o_razon_social' => 'razon_social', 'razon_social_o_nombre' => 'razon_social', 'empresa' => 'razon_social',
         'trade_name' => 'nombre_comercial', 'nombre' => 'nombres', 'apellido' => 'apellidos',
+        'paterno' => 'apellido_paterno', 'primer_apellido' => 'apellido_paterno',
+        'materno' => 'apellido_materno', 'segundo_apellido' => 'apellido_materno',
         'tipo_doc' => 'tipo_documento', 'documento_tipo' => 'tipo_documento',
         'numero_doc' => 'numero_documento', 'documento_numero' => 'numero_documento', 'documento' => 'numero_documento',
         'ruc' => 'numero_documento', 'dni' => 'numero_documento',
@@ -767,17 +796,17 @@ class PartyController extends Controller
             'Plantilla de importación de clientes y actores',
             [...self::IMPORT_HEADERS, ...$custom->pluck('label')->all()],
             [
-                ['ORGANIZACION', 'Corporación Ejemplo S.A.C.', 'Ejemplo', '', '', 'RUC', '20123456789', 'Cliente, Proveedor',
+                ['ORGANIZACION', 'Corporación Ejemplo S.A.C.', 'Ejemplo', '', '', '', 'RUC', '20123456789', 'Cliente, Proveedor',
                     'Tecnología', 'PREMIUM', 'contacto@ejemplo.pe', '+51', '999888777', 'Av. Principal 123, Lima', '', '',
                     '45', '5000', 'USD', ...$sample('Norte')],
-                ['PERSONA', '', '', 'Juan Carlos', 'Pérez Gómez', 'DNI', '12345678', 'Contacto',
+                ['PERSONA', '', '', 'Juan Carlos', 'Pérez', 'Gómez', 'DNI', '12345678', 'Contacto',
                     '', '', 'juan.perez@ejemplo.pe', '+51', '987654321', '', 'Jefe de compras', '20123456789',
                     '', '', '', ...$sample('Sur')],
-                ['PERSONA', '', '', 'Ana', 'Torres Silva', 'DNI', '87654321', 'Empleado',
+                ['PERSONA', '', '', 'Ana', 'de la Cruz', 'Silva', 'DNI', '87654321', 'Empleado',
                     '', '', '', '', '', '', 'Técnica', '', '', '', '', ...$sample('Norte')],
             ],
             [
-                'tipo: ORGANIZACION o PERSONA. Una organización lleva razon_social y su RUC (11 dígitos) en numero_documento; una persona, nombres y apellidos.',
+                'tipo: ORGANIZACION o PERSONA. Una organización lleva razon_social y su RUC (11 dígitos) en numero_documento; una persona, nombres y apellido_paterno (apellido_materno si lo tiene; un apellido compuesto como «de la Cruz» va entero en su columna).',
                 'roles: Cliente, Proveedor, Contacto, Empleado; varios separados por comas. Sin rol, una organización entra como Cliente y una persona como Contacto. Contacto y Empleado son solo para personas.',
                 'tipo_documento (personas): DNI, CE o PASAPORTE. nivel_sla: ESTANDAR o PREMIUM.',
                 'contacto_de (rol Contacto): el RUC o la razón social de la organización, que debe existir o venir antes en este archivo. cargo: con Empleado o Contacto.',
@@ -810,9 +839,10 @@ class PartyController extends Controller
         $tenantId = $request->attributes->get('tenant_id');
 
         [$headers, $rows] = SpreadsheetImport::read($request->file('file'), self::IMPORT_ALIASES, [
-            'tipo', 'razon_social', 'nombres', 'apellidos', 'numero_documento', 'roles', 'tipo_documento',
+            'tipo', 'razon_social', 'nombres', 'apellido_paterno', 'apellidos', 'numero_documento', 'roles', 'tipo_documento',
         ]);
-        $customColumns = array_values(array_diff($headers, self::IMPORT_HEADERS));
+        // «apellidos» (los dos juntos) es la columna de la plantilla anterior: se acepta, no es personalizada.
+        $customColumns = array_values(array_diff($headers, [...self::IMPORT_HEADERS, 'apellidos']));
 
         return ImportReport::run($request, 'parties', $rows, ['tipo', 'numero_documento', 'razon_social', 'nombres', 'roles'],
             function (array $row, int $number, ImportReport $report) use ($request, $tenantId, $customColumns) {
@@ -852,7 +882,7 @@ class PartyController extends Controller
             in_array($type, ['organizacion', 'organization', 'empresa', 'juridica'], true) => 'ORGANIZATION',
             in_array($type, ['persona', 'person', 'natural', 'persona_natural'], true) => 'PERSON',
             // Sin tipo: con nombres o apellidos es una persona; si no, una organización.
-            default => $get('nombres') !== '' || $get('apellidos') !== '' ? 'PERSON' : 'ORGANIZATION',
+            default => $get('nombres') !== '' || $get('apellido_paterno') !== '' || $get('apellidos') !== '' ? 'PERSON' : 'ORGANIZATION',
         };
 
         $roles = [];
@@ -890,7 +920,11 @@ class PartyController extends Controller
             $input += array_filter([
                 // Quien use una sola columna de nombre para todo (como en Clientes) también entra.
                 'given_names' => $get('nombres') !== '' ? $get('nombres') : $get('razon_social'),
-                'family_name' => $get('apellidos'),
+                'paternal_surname' => $get('apellido_paterno'),
+                'maternal_surname' => $get('apellido_materno'),
+                // Plantilla anterior: los dos apellidos juntos. La base los reparte y, si no está
+                // claro cuál es cuál, deja a la persona «por revisar».
+                'family_name' => $get('apellido_paterno') === '' ? $get('apellidos') : '',
                 'document_type' => in_array($documentType, ['PASAPORTE', 'PASSPORT'], true) ? 'PASSPORT' : $documentType,
                 'document_number' => $get('numero_documento'),
                 'position' => array_intersect(['EMPLOYEE', 'CONTACT'], $roles) ? $get('cargo') : '',

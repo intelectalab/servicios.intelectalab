@@ -67,9 +67,9 @@ class CashFlowController extends Controller
             $items[] = ['kind' => $kind, 'date' => $date, 'amount' => round($amount, 2), 'currency' => $currency, 'pen' => $pen($amount, $currency),
                 'reference' => $reference, 'party' => $party, 'link' => $link];
         };
-        $customer = "(SELECT COALESCE(o.trade_name, o.legal_name, concat_ws(' ', p.given_names, p.family_name)) FROM customers c
+        $customer = "(SELECT COALESCE(o.trade_name, o.legal_name, p.display_name) FROM customers c
             LEFT JOIN organizations o ON o.party_id = c.party_id LEFT JOIN persons p ON p.party_id = c.party_id WHERE c.id = %s)";
-        $supplier = "(SELECT COALESCE(o.trade_name, o.legal_name, concat_ws(' ', p.given_names, p.family_name)) FROM suppliers s
+        $supplier = "(SELECT COALESCE(o.trade_name, o.legal_name, p.display_name) FROM suppliers s
             LEFT JOIN organizations o ON o.party_id = s.party_id LEFT JOIN persons p ON p.party_id = s.party_id WHERE s.id = %s)";
 
         // Cuentas por cobrar con saldo.

@@ -64,7 +64,7 @@ class Billing
 
         $name = $organization
             ? (string) ($organization->legal_name ?: $organization->trade_name)
-            : trim(($person->given_names ?? '').' '.($person->family_name ?? ''));
+            : \App\Modules\Core\Models\Person::formalName($person->given_names ?? '', $person->family_name ?? '');
         $taxId = trim((string) ($organization ? $organization->tax_identifier : ($person->document_number ?? '')));
         $isRuc = (bool) preg_match('/^(10|15|16|17|20)\d{9}$/', $taxId)
             && ($organization || strtoupper((string) ($person->document_type ?? '')) === 'RUC');

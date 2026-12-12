@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
  */
 class PortalUserController extends Controller
 {
-    private const CUSTOMER = "(SELECT COALESCE(o.trade_name, o.legal_name, concat_ws(' ', p.given_names, p.family_name))
+    private const CUSTOMER = "(SELECT COALESCE(o.trade_name, o.legal_name, p.display_name)
         FROM customers c LEFT JOIN organizations o ON o.party_id = c.party_id LEFT JOIN persons p ON p.party_id = c.party_id
         WHERE c.id = portal_users.customer_id)";
 

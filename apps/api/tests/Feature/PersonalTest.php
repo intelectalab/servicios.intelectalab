@@ -59,7 +59,7 @@ class PersonalTest extends TestCase
     private function worker(array $data = []): array
     {
         return $this->postJson('/api/v1/hr/employees', [
-            'given_names' => 'Rocío', 'family_name' => 'Quispe Mamani', 'document_type' => 'DNI', 'document_number' => '70000001',
+            'given_names' => 'Rocío', 'paternal_surname' => 'Quispe', 'maternal_surname' => 'Mamani', 'document_type' => 'DNI', 'document_number' => '70000001',
             'hire_date' => '2026-01-05', 'contract_type' => 'INDEFINIDO', 'weekly_hours' => 48, 'hourly_cost' => 24.8, ...$data,
         ])->assertCreated()->json();
     }
@@ -82,20 +82,20 @@ class PersonalTest extends TestCase
         $this->as($admin);
 
         $worker = $this->worker(['user_id' => $technician->id]);
-        $this->assertSame(['EMP-001', 'Rocío Quispe Mamani', 24.8], [$worker['code'], $worker['name'], $worker['hourly_cost']]);
+        $this->assertSame(['EMP-001', 'Quispe Mamani, Rocío', 24.8], [$worker['code'], $worker['name'], $worker['hourly_cost']]);
         // El costo por hora queda también en su usuario (un solo dato).
         $this->assertEquals(24.8, DB::table('tenant_users')->where('user_id', $technician->id)->value('hourly_cost'));
 
         // El mismo documento no crea otra persona ni otro trabajador.
         $this->postJson('/api/v1/hr/employees', [
-            'given_names' => 'Rocío', 'family_name' => 'Quispe', 'document_type' => 'DNI', 'document_number' => '70000001',
+            'given_names' => 'Rocío', 'paternal_surname' => 'Quispe', 'document_type' => 'DNI', 'document_number' => '70000001',
             'hire_date' => '2026-01-05', 'contract_type' => 'INDEFINIDO', 'weekly_hours' => 48, 'hourly_cost' => 20,
         ])->assertStatus(422)->assertJsonValidationErrors('party_id');
         $this->assertSame(1, DB::table('persons')->join('parties', 'parties.id', '=', 'persons.party_id')
             ->where('parties.tenant_id', $this->tenantId)->where('document_number', '70000001')->count());
 
         // Reglas básicas: costo positivo, jornada hasta 48 h, DNI de 8 dígitos.
-        $this->postJson('/api/v1/hr/employees', ['given_names' => 'X', 'family_name' => 'Y', 'document_type' => 'DNI', 'document_number' => '123',
+        $this->postJson('/api/v1/hr/employees', ['given_names' => 'X', 'paternal_surname' => 'Y', 'document_type' => 'DNI', 'document_number' => '123',
             'hire_date' => '2026-01-05', 'contract_type' => 'INDEFINIDO', 'weekly_hours' => 60, 'hourly_cost' => 0])
             ->assertStatus(422)->assertJsonValidationErrors(['document_number', 'weekly_hours', 'hourly_cost']);
 
@@ -128,14 +128,14 @@ class PersonalTest extends TestCase
         $contracted = $this->makeContracted();
         $this->as($admin);
         $worker = $this->worker(['user_id' => $technician->id]);
-        $other = $this->worker(['given_names' => 'Julio', 'family_name' => 'Ccori', 'document_number' => '70000002']);
+        $other = $this->worker(['given_names' => 'Julio', 'paternal_surname' => 'Ccori', 'document_number' => '70000002']);
         $types = collect($this->getJson('/api/v1/hr/leave-types')->assertOk()->json('data'))->keyBy('code');
 
         // El técnico pide sus vacaciones; no puede pedir por otro (alcance propio).
         $this->as($technician);
         $options = $this->getJson('/api/v1/hr/leaves/options')->assertOk()->json('employees');
         $this->assertSame([$worker['id']], array_column($options, 'id'));
-        $this->assertSame(['Rocío Quispe Mamani'], array_column($options, 'name'));
+        $this->assertSame(['Quispe Mamani, Rocío'], array_column($options, 'name'));
         $this->postJson('/api/v1/hr/leaves', ['employee_id' => $other['id'], 'leave_type_id' => $types['VAC']['id'], 'date_from' => $this->day(10), 'date_to' => $this->day(14)])
             ->assertStatus(422)->assertJsonValidationErrors('employee_id');
         $leave = $this->postJson('/api/v1/hr/leaves', ['employee_id' => $worker['id'], 'leave_type_id' => $types['VAC']['id'],
@@ -213,7 +213,7 @@ class PersonalTest extends TestCase
         $technician = $this->makeUser('Julio Ccori', ['time_entries.view']);
         $this->as($admin);
         // Una persona del ERP con el DNI de RRHH (se empareja) y dos con el mismo DNI (van a la bandeja).
-        $julio = $this->worker(['given_names' => 'Julio', 'family_name' => 'Ccori', 'document_number' => '70000002', 'user_id' => $technician->id]);
+        $julio = $this->worker(['given_names' => 'Julio', 'paternal_surname' => 'Ccori', 'document_number' => '70000002', 'user_id' => $technician->id]);
         foreach (['A', 'B'] as $suffix) {
             $party = (string) Str::uuid();
             DB::table('parties')->insert(['id' => $party, 'tenant_id' => $this->tenantId, 'party_type' => 'PERSON', 'status' => 'ACTIVE', 'created_at' => now(), 'updated_at' => now()]);
@@ -242,7 +242,7 @@ class PersonalTest extends TestCase
         // RRHH maestro: editar sus datos en el ERP → 422 HR_MASTERED; la sede y el usuario sí.
         $this->putJson("/api/v1/hr/employees/{$julio['id']}", ['hourly_cost' => 99])->assertStatus(422)->assertJsonPath('code', 'HR_MASTERED');
         $this->putJson("/api/v1/hr/employees/{$julio['id']}", ['branch_id' => null])->assertOk();
-        $this->postJson('/api/v1/hr/employees', ['given_names' => 'Nuevo', 'family_name' => 'X', 'document_type' => 'DNI', 'document_number' => '70000009',
+        $this->postJson('/api/v1/hr/employees', ['given_names' => 'Nuevo', 'paternal_surname' => 'X', 'document_type' => 'DNI', 'document_number' => '70000009',
             'hire_date' => '2026-01-05', 'contract_type' => 'INDEFINIDO', 'weekly_hours' => 48, 'hourly_cost' => 20])->assertStatus(422)->assertJsonPath('code', 'HR_MASTERED');
 
         // Resolver la bandeja: crear a Rocío.

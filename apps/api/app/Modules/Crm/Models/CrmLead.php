@@ -22,12 +22,12 @@ class CrmLead extends Model
     public $incrementing = false;
 
     protected $fillable = [
-        'tenant_id', 'lead_number', 'source_id', 'party_id', 'person_name', 'organization_name', 'position',
+        'tenant_id', 'lead_number', 'source_id', 'party_id', 'person_name', 'given_names', 'paternal_surname', 'maternal_surname', 'names_need_review', 'organization_name', 'position',
         'email', 'phone', 'interest', 'status', 'score', 'discard_reason', 'owner_user_id', 'branch_id',
         'converted_at', 'converted_customer_id', 'campaign_id',
     ];
 
-    protected $casts = ['converted_at' => 'datetime', 'score' => 'integer', 'score_hits' => 'array'];
+    protected $casts = ['names_need_review' => 'boolean', 'converted_at' => 'datetime', 'score' => 'integer', 'score_hits' => 'array'];
 
     protected static function boot()
     {

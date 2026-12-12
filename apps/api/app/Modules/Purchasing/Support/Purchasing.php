@@ -47,7 +47,7 @@ class Purchasing
     /** Nombre del proveedor de la fila (tablas con `supplier_id`), para buscar y ordenar por él. */
     public static function supplierName(string $table): string
     {
-        return "(SELECT COALESCE(o.trade_name, o.legal_name, concat_ws(' ', p.given_names, p.family_name))
+        return "(SELECT COALESCE(o.trade_name, o.legal_name, p.display_name)
             FROM suppliers s
             LEFT JOIN organizations o ON o.party_id = s.party_id
             LEFT JOIN persons p ON p.party_id = s.party_id
@@ -93,7 +93,7 @@ class Purchasing
 
         $name = $organization
             ? (string) ($organization->trade_name ?: $organization->legal_name)
-            : trim(($person->given_names ?? '').' '.($person->family_name ?? ''));
+            : \App\Modules\Core\Models\Person::formalName($person->given_names ?? '', $person->family_name ?? '');
         $taxId = trim((string) ($organization ? $organization->tax_identifier : ($person->document_number ?? '')));
 
         return [

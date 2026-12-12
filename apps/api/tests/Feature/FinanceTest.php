@@ -216,7 +216,7 @@ class FinanceTest extends TestCase
         $this->postJson('/api/v1/invoices/from-events', ['event_ids' => [$event['id']], 'type' => 'INVOICE'])->assertStatus(422)->assertJsonValidationErrors('type');
 
         $receipt = $this->draft([$event['id']], 'RECEIPT');
-        $this->assertSame(['RECEIPT', 'B001', 'Rosa Quispe', '45678912'], [$receipt['invoice_type'], $receipt['series'], $receipt['customer_name'], $receipt['customer_tax_id']]);
+        $this->assertSame(['RECEIPT', 'B001', 'Quispe, Rosa', '45678912'], [$receipt['invoice_type'], $receipt['series'], $receipt['customer_name'], $receipt['customer_tax_id']]);
         $this->postJson("/api/v1/invoices/{$receipt['id']}/issue")->assertOk()->assertJsonPath('invoice_number', 'B001-00000001');
     }
 

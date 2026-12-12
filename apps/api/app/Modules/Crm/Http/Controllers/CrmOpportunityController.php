@@ -320,13 +320,14 @@ class CrmOpportunityController extends Controller
                     $customer = $parties->customerOf($party, $request, false);
 
                     // El contacto del lead queda como persona de contacto de la organización.
-                    $names = preg_split('/\s+/', trim((string) $lead?->person_name), 2);
-                    if (count($names) === 2) {
+                    // Solo con nombres y apellido paterno separados: sin ellos no se adivina.
+                    if ($lead?->given_names && $lead->paternal_surname) {
                         $parties->createFromModule($request, [
                             'kind' => 'PERSON',
                             'roles' => ['CONTACT'],
-                            'given_names' => $names[0],
-                            'family_name' => $names[1],
+                            'given_names' => $lead->given_names,
+                            'paternal_surname' => $lead->paternal_surname,
+                            'maternal_surname' => $lead->maternal_surname,
                             'contact_of' => $party->id,
                             'position' => $lead->position,
                             'email' => $lead->email,

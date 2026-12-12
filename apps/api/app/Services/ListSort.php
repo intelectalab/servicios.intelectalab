@@ -14,7 +14,7 @@ class ListSort
     /** Nombre del cliente de la fila (tablas con `customer_id`), para ordenar por él. */
     public static function customerName(string $table): string
     {
-        return "(SELECT COALESCE(o.trade_name, o.legal_name, concat_ws(' ', p.given_names, p.family_name))
+        return "(SELECT COALESCE(o.trade_name, o.legal_name, p.display_name)
             FROM customers c
             LEFT JOIN organizations o ON o.party_id = c.party_id
             LEFT JOIN persons p ON p.party_id = c.party_id

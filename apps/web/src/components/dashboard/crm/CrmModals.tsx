@@ -5,7 +5,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { customerDocument, customerName, isoDateFromNow, money } from "@/lib/commercial";
 import { LOSS_REASONS, fieldErrors, firstError, leadName } from "@/lib/crm";
 import { useAccess } from "@/lib/access-context";
-import { Btn, Field, FormGrid, INPUT, Modal, SearchSelect, deniedText, useDenied, type SelectOption } from "@/components/ui/proto";
+import { Btn, Field, FormGrid, INPUT, Modal, Notice, SearchSelect, deniedText, useDenied, type SelectOption } from "@/components/ui/proto";
 import { PickSelect } from "@/components/ui/pick-select";
 import type { Actor, ActorDuplicate } from "@/types/actor";
 import type { Customer, PaginatedResponse } from "@/types/customer";
@@ -28,7 +28,9 @@ export function LeadFormModal({
   toast: Toast;
 }) {
   const [company, setCompany] = useState(lead?.organization_name ?? "");
-  const [contact, setContact] = useState(lead?.person_name ?? "");
+  const [givenNames, setGivenNames] = useState(lead?.given_names ?? "");
+  const [paternal, setPaternal] = useState(lead?.paternal_surname ?? "");
+  const [maternal, setMaternal] = useState(lead?.maternal_surname ?? "");
   const [position, setPosition] = useState(lead?.position ?? "");
   const [email, setEmail] = useState(lead?.email ?? "");
   const [phone, setPhone] = useState(lead?.phone ?? "");
@@ -46,7 +48,8 @@ export function LeadFormModal({
   async function save() {
     const found: Record<string, string> = {};
     if (!company.trim()) found.organization_name = "Indica la empresa.";
-    if (!contact.trim()) found.person_name = "Indica el contacto.";
+    if (!givenNames.trim()) found.given_names = "Indica los nombres del contacto.";
+    if (!paternal.trim()) found.paternal_surname = "Indica el apellido paterno.";
     if (!email.trim()) found.email = "Indica el correo.";
     if (!sourceId) found.source_id = "Indica la fuente.";
     if (campaign?.consent_required && !consent) found.consent = "Esta campaña exige el consentimiento registrado de cada miembro.";
@@ -59,7 +62,9 @@ export function LeadFormModal({
         method: lead ? "PUT" : "POST",
         body: JSON.stringify({
           organization_name: company.trim(),
-          person_name: contact.trim(),
+          given_names: givenNames.trim(),
+          paternal_surname: paternal.trim(),
+          maternal_surname: maternal.trim() || null,
           position: position.trim() || null,
           email: email.trim(),
           phone: phone.trim() || null,
@@ -94,11 +99,24 @@ export function LeadFormModal({
         <Field label="Empresa" required span={2} error={errors.organization_name}>
           <input className={INPUT} value={company} onChange={(e) => setCompany(e.target.value)} maxLength={255} autoFocus />
         </Field>
-        <Field label="Contacto" required error={errors.person_name}>
-          <input className={INPUT} value={contact} onChange={(e) => setContact(e.target.value)} maxLength={255} />
-        </Field>
         <Field label="Cargo" error={errors.position}>
           <input className={INPUT} value={position} onChange={(e) => setPosition(e.target.value)} maxLength={255} />
+        </Field>
+        {lead?.names_need_review && lead.person_name && (
+          <div className="md:col-span-3">
+            <Notice tone="warn">
+              El contacto venía en una sola caja: «{lead.person_name}». Sepáralo en nombres y apellidos.
+            </Notice>
+          </div>
+        )}
+        <Field label="Nombres del contacto" required error={errors.given_names}>
+          <input className={INPUT} value={givenNames} onChange={(e) => setGivenNames(e.target.value)} maxLength={255} />
+        </Field>
+        <Field label="Apellido paterno" required error={errors.paternal_surname}>
+          <input className={INPUT} value={paternal} onChange={(e) => setPaternal(e.target.value)} maxLength={255} />
+        </Field>
+        <Field label="Apellido materno" error={errors.maternal_surname}>
+          <input className={INPUT} value={maternal} onChange={(e) => setMaternal(e.target.value)} maxLength={255} />
         </Field>
         <Field label="Correo" required error={errors.email}>
           <input className={INPUT} type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={255} />

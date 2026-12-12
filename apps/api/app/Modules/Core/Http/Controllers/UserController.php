@@ -46,7 +46,7 @@ class UserController extends Controller
                 'id' => $employee->id,
                 'user_id' => $employee->user_id,
                 'source' => $employee->source,
-                'name' => trim("{$employee->given_names} {$employee->family_name}"),
+                'name' => \App\Modules\Core\Models\Person::formalName($employee->given_names, $employee->family_name),
                 'code' => $employee->employee_code,
             ]);
 

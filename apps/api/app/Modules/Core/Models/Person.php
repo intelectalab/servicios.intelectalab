@@ -17,6 +17,9 @@ class Person extends Model
         'party_id',
         'given_names',
         'family_name',
+        'paternal_surname',
+        'maternal_surname',
+        'names_need_review',
         'document_type',
         'document_number',
         'birth_date',
@@ -26,7 +29,25 @@ class Person extends Model
     protected $casts = [
         'metadata' => 'array',
         'birth_date' => 'date',
+        'names_need_review' => 'boolean',
     ];
+
+    /**
+     * Nombre al estilo peruano: «Paterno Materno, Nombres». Para listados, exportaciones y
+     * documentos; los saludos usan el orden de siempre («Nombres Paterno»).
+     */
+    public static function formalName(?string $given, ?string $family): string
+    {
+        $given = trim((string) $given);
+        $family = trim((string) $family);
+
+        return $family === '' ? $given : ($given === '' ? $family : "{$family}, {$given}");
+    }
+
+    public function getFormalNameAttribute(): string
+    {
+        return self::formalName($this->given_names, $this->family_name);
+    }
 
     public function party()
     {

@@ -36,7 +36,7 @@ class QuotationAuthorizationController extends Controller
                     'id' => $quotation->id,
                     'number' => $quotation->quotation_number,
                     'customer' => $quotation->customer?->party?->organization?->legal_name
-                        ?? trim(($quotation->customer?->party?->person?->given_names ?? '').' '.($quotation->customer?->party?->person?->family_name ?? '')),
+                        ?? \App\Modules\Core\Models\Person::formalName($quotation->customer?->party?->person?->given_names, $quotation->customer?->party?->person?->family_name),
                     'total' => (float) $quotation->total,
                     'currency' => $quotation->currency,
                     'reasons' => $summary['reasons'],

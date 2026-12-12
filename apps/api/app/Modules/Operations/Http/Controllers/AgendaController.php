@@ -295,7 +295,7 @@ class AgendaController extends Controller
         $party = $customer?->party;
 
         return $party?->organization?->trade_name ?: $party?->organization?->legal_name
-            ?: (trim(($party?->person?->given_names ?? '').' '.($party?->person?->family_name ?? '')) ?: null);
+            ?: (\App\Modules\Core\Models\Person::formalName($party?->person?->given_names, $party?->person?->family_name) ?: null);
     }
 
     private function audit(Request $request, AgendaEvent $event, string $action, array $metadata = []): void

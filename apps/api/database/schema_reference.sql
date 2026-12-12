@@ -933,6 +933,48 @@ CREATE FUNCTION public.check_transfer_movement() RETURNS trigger
 ALTER FUNCTION public.check_transfer_movement() OWNER TO erp_user;
 
 --
+-- Name: crm_leads_name_parts(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.crm_leads_name_parts() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    DECLARE
+        parts_changed boolean;
+        surnames text;
+    BEGIN
+        IF TG_OP = 'INSERT' THEN
+            parts_changed := coalesce(NEW.given_names, NEW.paternal_surname, NEW.maternal_surname) IS NOT NULL;
+        ELSE
+            parts_changed := NEW.given_names IS DISTINCT FROM OLD.given_names
+                OR NEW.paternal_surname IS DISTINCT FROM OLD.paternal_surname
+                OR NEW.maternal_surname IS DISTINCT FROM OLD.maternal_surname;
+        END IF;
+
+        IF parts_changed THEN
+            NEW.given_names := nullif(btrim(coalesce(NEW.given_names, '')), '');
+            NEW.paternal_surname := nullif(btrim(coalesce(NEW.paternal_surname, '')), '');
+            NEW.maternal_surname := nullif(btrim(coalesce(NEW.maternal_surname, '')), '');
+            surnames := nullif(btrim(coalesce(NEW.paternal_surname, '') || ' ' || coalesce(NEW.maternal_surname, '')), '');
+            NEW.person_name := CASE
+                WHEN surnames IS NULL THEN NEW.given_names
+                WHEN NEW.given_names IS NULL THEN surnames
+                ELSE surnames || ', ' || NEW.given_names
+            END;
+        ELSIF (TG_OP = 'INSERT' OR NEW.person_name IS DISTINCT FROM OLD.person_name) THEN
+            NEW.person_name := nullif(btrim(regexp_replace(coalesce(NEW.person_name, ''), '\s+', ' ', 'g')), '');
+            NEW.given_names := NULL;
+            NEW.paternal_surname := NEW.person_name;
+            NEW.maternal_surname := NULL;
+            NEW.names_need_review := NEW.person_name IS NOT NULL;
+        END IF;
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.crm_leads_name_parts() OWNER TO erp_user;
+
+--
 -- Name: guard_plan_limit(); Type: FUNCTION; Schema: public; Owner: erp_user
 --
 
@@ -1181,6 +1223,40 @@ CREATE FUNCTION public.outgoing_messages_immutable() RETURNS trigger
 
 
 ALTER FUNCTION public.outgoing_messages_immutable() OWNER TO erp_user;
+
+--
+-- Name: persons_name_parts(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.persons_name_parts() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    DECLARE
+        parts record;
+        from_family boolean;
+    BEGIN
+        IF TG_OP = 'INSERT' THEN
+            from_family := NEW.paternal_surname IS NULL;
+        ELSE
+            from_family := NEW.paternal_surname IS NOT DISTINCT FROM OLD.paternal_surname
+                AND NEW.maternal_surname IS NOT DISTINCT FROM OLD.maternal_surname
+                AND NEW.family_name IS DISTINCT FROM OLD.family_name;
+        END IF;
+        IF from_family THEN
+            parts := split_surnames(NEW.family_name);
+            NEW.paternal_surname := parts.paternal;
+            NEW.maternal_surname := parts.maternal;
+            NEW.names_need_review := NEW.names_need_review OR parts.needs_review;
+        END IF;
+        NEW.given_names := btrim(coalesce(NEW.given_names, ''));
+        NEW.paternal_surname := btrim(coalesce(NEW.paternal_surname, ''));
+        NEW.maternal_surname := nullif(btrim(coalesce(NEW.maternal_surname, '')), '');
+        NEW.family_name := btrim(NEW.paternal_surname || ' ' || coalesce(NEW.maternal_surname, ''));
+        RETURN NEW;
+    END $$;
+
+
+ALTER FUNCTION public.persons_name_parts() OWNER TO erp_user;
 
 --
 -- Name: plan_includes_module(uuid, text); Type: FUNCTION; Schema: public; Owner: erp_user
@@ -2167,6 +2243,34 @@ $$;
 
 
 ALTER FUNCTION public.set_updated_at() OWNER TO erp_user;
+
+--
+-- Name: split_surnames(text); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.split_surnames(value text, OUT paternal text, OUT maternal text, OUT needs_review boolean) RETURNS record
+    LANGUAGE plpgsql IMMUTABLE
+    AS $$
+    DECLARE
+        clean text := btrim(regexp_replace(coalesce(value, ''), '\s+', ' ', 'g'));
+        words text[];
+        particles text[] := ARRAY['de','del','la','las','los','y','e','da','das','do','dos','di','van','von','der','mc','mac','san','santa'];
+    BEGIN
+        IF clean IN ('', '-', '—') THEN
+            paternal := ''; maternal := NULL; needs_review := true; RETURN;
+        END IF;
+        words := string_to_array(clean, ' ');
+        IF array_length(words, 1) = 1 THEN
+            paternal := clean; maternal := NULL; needs_review := false;
+        ELSIF array_length(words, 1) = 2 AND NOT (lower(words[1]) = ANY (particles)) AND NOT (lower(words[2]) = ANY (particles)) THEN
+            paternal := words[1]; maternal := words[2]; needs_review := false;
+        ELSE
+            paternal := clean; maternal := NULL; needs_review := true;
+        END IF;
+    END $$;
+
+
+ALTER FUNCTION public.split_surnames(value text, OUT paternal text, OUT maternal text, OUT needs_review boolean) OWNER TO erp_user;
 
 SET default_tablespace = '';
 
@@ -3608,6 +3712,10 @@ CREATE TABLE public.crm_leads (
     campaign_id uuid,
     score_grade character(1),
     score_hits jsonb DEFAULT '[]'::jsonb NOT NULL,
+    given_names character varying(255),
+    paternal_surname character varying(255),
+    maternal_surname character varying(255),
+    names_need_review boolean DEFAULT false NOT NULL,
     CONSTRAINT crm_leads_score_grade_check CHECK (((score_grade IS NULL) OR (score_grade = ANY (ARRAY['A'::bpchar, 'B'::bpchar, 'C'::bpchar, 'D'::bpchar])))),
     CONSTRAINT crm_leads_status_check CHECK (((status)::text = ANY ((ARRAY['NEW'::character varying, 'CONTACTED'::character varying, 'QUALIFIED'::character varying, 'DISQUALIFIED'::character varying, 'NURTURING'::character varying, 'CONVERTED'::character varying])::text[])))
 );
@@ -5662,6 +5770,15 @@ CREATE TABLE public.persons (
     document_number character varying(100),
     birth_date date,
     metadata jsonb DEFAULT '{}'::jsonb NOT NULL,
+    paternal_surname character varying(255) NOT NULL,
+    maternal_surname character varying(255),
+    names_need_review boolean DEFAULT false NOT NULL,
+    display_name text GENERATED ALWAYS AS (
+CASE
+    WHEN (btrim((family_name)::text) = ''::text) THEN btrim((given_names)::text)
+    WHEN (btrim((given_names)::text) = ''::text) THEN btrim((family_name)::text)
+    ELSE ((btrim((family_name)::text) || ', '::text) || btrim((given_names)::text))
+END) STORED,
     CONSTRAINT chk_person_document_unique_hint CHECK (((document_number IS NULL) OR (length(TRIM(BOTH FROM document_number)) > 0)))
 );
 
@@ -13124,6 +13241,13 @@ CREATE TRIGGER trg_crm_campaigns_updated_at BEFORE UPDATE ON public.crm_campaign
 
 
 --
+-- Name: crm_leads trg_crm_leads_name_parts; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_crm_leads_name_parts BEFORE INSERT OR UPDATE ON public.crm_leads FOR EACH ROW EXECUTE FUNCTION public.crm_leads_name_parts();
+
+
+--
 -- Name: crm_leads trg_crm_leads_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
 --
 
@@ -13471,6 +13595,13 @@ CREATE TRIGGER trg_payables_protect BEFORE UPDATE ON public.payables FOR EACH RO
 --
 
 CREATE TRIGGER trg_payables_updated_at BEFORE UPDATE ON public.payables FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: persons trg_persons_name_parts; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_persons_name_parts BEFORE INSERT OR UPDATE ON public.persons FOR EACH ROW EXECUTE FUNCTION public.persons_name_parts();
 
 
 --
@@ -24419,6 +24550,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 115	2026_12_11_000300_company_appearance	102
 116	2026_12_11_000400_company_document_colors	103
 117	2026_12_11_000500_company_login_cards	104
+118	2026_12_12_000100_person_name_parts	105
 \.
 
 
@@ -24689,7 +24821,7 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AG
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 117, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 118, true);
 
 
 --

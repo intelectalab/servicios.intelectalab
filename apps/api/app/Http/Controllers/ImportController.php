@@ -28,9 +28,9 @@ class ImportController extends Controller
         'parties' => [
             'endpoint' => '/v1/parties', 'permission' => 'core.manage', 'module' => null,
             'template' => 'plantilla_importacion_clientes_y_actores.xlsx',
-            'columns' => ['tipo', 'razon_social', 'nombre_comercial', 'nombres', 'apellidos', 'tipo_documento', 'numero_documento', 'roles', 'correo', 'prefijo', 'telefono', 'direccion', 'sector', 'nivel_sla', 'cargo', 'contacto_de', 'dias_credito', 'limite_credito', 'moneda'],
+            'columns' => ['tipo', 'razon_social', 'nombre_comercial', 'nombres', 'apellido_paterno', 'apellido_materno', 'tipo_documento', 'numero_documento', 'roles', 'correo', 'prefijo', 'telefono', 'direccion', 'sector', 'nivel_sla', 'cargo', 'contacto_de', 'dias_credito', 'limite_credito', 'moneda'],
             'required' => [],
-            'hint' => 'Una fila por organización (razon_social) o persona (nombres), con sus roles. Si el documento ya existe no se duplica: se le agregan los roles que falten. Las columnas que agregues al final se vuelven columnas personalizadas.',
+            'hint' => 'Una fila por organización (razon_social) o persona (nombres y apellido paterno; el materno es opcional), con sus roles. Si el documento ya existe no se duplica: se le agregan los roles que falten. Las columnas que agregues al final se vuelven columnas personalizadas.',
         ],
         'services' => [
             'endpoint' => '/v1/services', 'permission' => 'services.manage', 'module' => 'SERVICIOS',
@@ -42,9 +42,9 @@ class ImportController extends Controller
         'leads' => [
             'endpoint' => '/v1/crm/leads', 'permission' => 'leads.manage', 'module' => 'CRM',
             'template' => 'plantilla_importacion_leads.xlsx',
-            'columns' => ['empresa', 'contacto', 'cargo', 'correo', 'telefono', 'fuente', 'interes'],
+            'columns' => ['empresa', 'nombres', 'apellido_paterno', 'apellido_materno', 'cargo', 'correo', 'telefono', 'fuente', 'interes'],
             'required' => ['fuente'],
-            'hint' => 'Empresa o contacto, y la fuente. Los leads entran como Nuevos, a tu nombre. Un correo con un lead abierto no se repite.',
+            'hint' => 'Empresa o contacto (nombres y apellido paterno), y la fuente. Los leads entran como Nuevos, a tu nombre. Un correo con un lead abierto no se repite.',
         ],
     ];
 

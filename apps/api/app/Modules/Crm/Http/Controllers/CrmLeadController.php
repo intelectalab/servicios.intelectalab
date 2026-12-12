@@ -68,6 +68,8 @@ class CrmLeadController extends Controller
                     ->where('crm_leads.lead_number', 'ILIKE', $like)
                     ->orWhere('crm_leads.organization_name', 'ILIKE', $like)
                     ->orWhere('crm_leads.person_name', 'ILIKE', $like)
+                    // También en el orden de siempre: «Rosa Quispe» encuentra «Quispe Mamani, Rosa».
+                    ->orWhereRaw("concat_ws(' ', crm_leads.given_names, crm_leads.paternal_surname, crm_leads.maternal_surname) ILIKE ?", [$like])
                     ->orWhere('crm_leads.email', 'ILIKE', $like));
             });
 
@@ -104,11 +106,13 @@ class CrmLeadController extends Controller
         ]);
     }
 
-    private const IMPORT_HEADERS = ['empresa', 'contacto', 'cargo', 'correo', 'telefono', 'fuente', 'interes'];
+    private const IMPORT_HEADERS = ['empresa', 'nombres', 'apellido_paterno', 'apellido_materno', 'cargo', 'correo', 'telefono', 'fuente', 'interes'];
 
     private const IMPORT_ALIASES = [
         'organizacion' => 'empresa', 'razon_social' => 'empresa', 'company' => 'empresa',
-        'nombre' => 'contacto', 'nombre_de_contacto' => 'contacto', 'persona' => 'contacto',
+        'nombre_de_contacto' => 'contacto', 'persona' => 'contacto', 'nombre_completo' => 'contacto',
+        'nombre' => 'nombres', 'paterno' => 'apellido_paterno', 'primer_apellido' => 'apellido_paterno',
+        'materno' => 'apellido_materno', 'segundo_apellido' => 'apellido_materno',
         'puesto' => 'cargo', 'email' => 'correo', 'correo_electronico' => 'correo', 'celular' => 'telefono', 'phone' => 'telefono',
         'origen' => 'fuente', 'source' => 'fuente', 'servicio_de_interes' => 'interes', 'interest' => 'interes',
     ];
@@ -122,11 +126,13 @@ class CrmLeadController extends Controller
             'Plantilla de importación de leads',
             self::IMPORT_HEADERS,
             [
-                ['Clínica San Gabriel', 'Rosa Medina', 'Gerente de TI', 'rosa.medina@ejemplo.pe', '987111222', $sources[0] ?? '', 'Soporte TI'],
-                ['Corporación Textil Andina', 'Hugo Ramos', 'Jefe de Operaciones', 'hugo.ramos@ejemplo.pe', '', $sources[1] ?? $sources[0] ?? '', 'Mantenimiento'],
+                ['Clínica San Gabriel', 'Rosa', 'Medina', 'Quispe', 'Gerente de TI', 'rosa.medina@ejemplo.pe', '987111222', $sources[0] ?? '', 'Soporte TI'],
+                ['Corporación Textil Andina', 'Hugo', 'de la Cruz', '', 'Jefe de Operaciones', 'hugo.ramos@ejemplo.pe', '', $sources[1] ?? $sources[0] ?? '', 'Mantenimiento'],
             ],
             [
-                'empresa o contacto: al menos uno. fuente es obligatoria y debe ser una de la lista.',
+                'empresa o contacto (nombres y apellido_paterno): al menos uno. fuente es obligatoria y debe ser una de la lista.',
+                'apellido_materno es opcional. Un apellido compuesto («de la Cruz») va entero en su columna.',
+                'Si tu archivo trae una sola columna «contacto» con el nombre completo, también entra: el lead queda «por revisar» para separar nombres y apellidos.',
                 'correo: si ya hay un lead abierto con ese correo, la fila no entra.',
                 'Los leads entran como Nuevos y quedan a tu nombre (tú eres el responsable); su puntaje se calcula al importarlos.',
                 'Si la empresa ya está en Clientes y actores, el lead queda enlazado a ella.',
@@ -140,11 +146,11 @@ class CrmLeadController extends Controller
     {
         $request->validate(['file' => ['required', 'file', 'max:5120']], ['file.max' => 'El archivo supera los 5 MB: impórtalo por partes.']);
         $tenantId = (string) $request->attributes->get('tenant_id');
-        [, $rows] = SpreadsheetImport::read($request->file('file'), self::IMPORT_ALIASES, ['empresa', 'contacto', 'fuente', 'correo']);
+        [, $rows] = SpreadsheetImport::read($request->file('file'), self::IMPORT_ALIASES, ['empresa', 'nombres', 'apellido_paterno', 'contacto', 'fuente', 'correo']);
         $sources = CrmCatalog::sources($tenantId)->keyBy(fn ($source) => SpreadsheetImport::normalize($source->name));
         $form = new StoreLeadRequest();
 
-        return ImportReport::run($request, 'leads', $rows, ['empresa', 'contacto', 'correo', 'fuente'],
+        return ImportReport::run($request, 'leads', $rows, ['empresa', 'apellido_paterno', 'correo', 'fuente'],
             function (array $row) use ($request, $tenantId, $sources, $form) {
                 $get = fn (string $key) => trim((string) ($row[$key] ?? ''));
                 $source = $sources->get(SpreadsheetImport::normalize($get('fuente')));
@@ -156,6 +162,9 @@ class CrmLeadController extends Controller
 
                 $data = $this->leadFields(Validator::make([
                     'organization_name' => $get('empresa') ?: null,
+                    'given_names' => $get('nombres') ?: null,
+                    'paternal_surname' => $get('apellido_paterno') ?: null,
+                    'maternal_surname' => $get('apellido_materno') ?: null,
                     'person_name' => $get('contacto') ?: null,
                     'position' => $get('cargo') ?: null,
                     'email' => $get('correo') ?: null,
@@ -363,11 +372,13 @@ class CrmLeadController extends Controller
                     'legal_name' => $leadModel->organization_name,
                 ]);
             } else {
-                $nameParts = explode(' ', trim($leadModel->person_name ?? 'Sin nombre'), 2);
+                // Cada parte a su caja. Si el lead está «por revisar», la persona también.
                 Person::create([
                     'party_id' => $party->id,
-                    'given_names' => $nameParts[0],
-                    'family_name' => $nameParts[1] ?? '-',
+                    'given_names' => (string) ($leadModel->given_names ?? ''),
+                    'paternal_surname' => (string) ($leadModel->paternal_surname ?? ''),
+                    'maternal_surname' => $leadModel->maternal_surname,
+                    'names_need_review' => $leadModel->names_need_review || ! $leadModel->given_names || ! $leadModel->paternal_surname,
                 ]);
             }
 
@@ -459,7 +470,8 @@ class CrmLeadController extends Controller
     {
         $text = fn (string $key) => trim((string) ($data[$key] ?? '')) ?: null;
 
-        if (! $text('organization_name') && ! $text('person_name')) {
+        $split = $text('given_names') || $text('paternal_surname') || $text('maternal_surname');
+        if (! $text('organization_name') && ! $split && ! $text('person_name')) {
             throw ValidationException::withMessages(['organization_name' => ['Indica empresa o nombre de contacto.']]);
         }
         if (! CrmCatalog::sources($tenantId)->contains('id', $data['source_id'])) {
@@ -479,7 +491,14 @@ class CrmLeadController extends Controller
 
         return [
             'organization_name' => $text('organization_name'),
-            'person_name' => $text('person_name'),
+            // Con las partes, la base arma person_name («Paterno Materno, Nombres») y el lead deja de
+            // estar «por revisar»; con solo el nombre completo, lo guarda en el paterno, por revisar.
+            ...($split ? [
+                'given_names' => $text('given_names'),
+                'paternal_surname' => $text('paternal_surname'),
+                'maternal_surname' => $text('maternal_surname'),
+                'names_need_review' => false,
+            ] : (array_key_exists('person_name', $data) ? ['person_name' => $text('person_name')] : [])),
             'position' => $text('position'),
             'email' => $email,
             'phone' => $text('phone'),

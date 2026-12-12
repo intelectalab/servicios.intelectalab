@@ -118,7 +118,7 @@ class CrmTest extends TestCase
 
         return $this->postJson('/api/v1/crm/leads', [
             'organization_name' => 'Agroindustrias del Sur SAC',
-            'person_name' => 'Rosa Quispe Mamani',
+            'given_names' => 'Rosa', 'paternal_surname' => 'Quispe', 'maternal_surname' => 'Mamani',
             'position' => 'Gerente general',
             'email' => 'rosa-'.Str::random(6).'@agrosur.test',
             'phone' => '987654321',
@@ -350,6 +350,39 @@ class CrmTest extends TestCase
 
         $this->assertDatabaseRejects(fn () => DB::table('crm_opportunities')->where('id', $opportunity)->update(['status' => 'WON']));
         $this->assertDatabaseRejects(fn () => DB::table('crm_opportunities')->where('id', $opportunity)->update(['status' => 'LOST']));
+    }
+
+    public function test_lead_contact_has_names_and_both_surnames_apart(): void
+    {
+        $this->makeTenant();
+        Sanctum::actingAs($this->makeUser('Ana', $this->makeRole('VENTAS', self::SALES, 'OWN')));
+        $source = $this->sourceId();
+
+        // En cajas separadas: el contacto se arma como «Paterno Materno, Nombres».
+        $lead = $this->postJson('/api/v1/crm/leads', [
+            'organization_name' => 'Agro SAC', 'given_names' => 'María del Carmen', 'paternal_surname' => 'de la Cruz',
+            'maternal_surname' => 'Quispe', 'email' => 'maria@agro.test', 'source_id' => $source,
+        ])->assertCreated()
+            ->assertJsonPath('person_name', 'de la Cruz Quispe, María del Carmen')
+            ->assertJsonPath('paternal_surname', 'de la Cruz')->assertJsonPath('names_need_review', false)->json();
+
+        // Se encuentra también en el orden de siempre.
+        $this->getJson('/api/v1/crm/leads?search=Carmen de la Cruz')->assertOk()->assertJsonPath('total', 1);
+
+        // Quien manda el nombre completo en una caja: se guarda entero en el paterno, por revisar.
+        $old = $this->postJson('/api/v1/crm/leads', ['person_name' => 'Rosa  Quispe Mamani', 'email' => 'rosa@agro.test', 'source_id' => $source])
+            ->assertCreated()->assertJsonPath('person_name', 'Rosa Quispe Mamani')->assertJsonPath('given_names', null)
+            ->assertJsonPath('paternal_surname', 'Rosa Quispe Mamani')->assertJsonPath('names_need_review', true)->json();
+
+        // Al separarlo deja de estar por revisar; el materno es opcional.
+        $this->putJson("/api/v1/crm/leads/{$old['id']}", [
+            'given_names' => 'Rosa', 'paternal_surname' => 'Quispe', 'maternal_surname' => '', 'email' => 'rosa@agro.test', 'source_id' => $source,
+        ])->assertOk()->assertJsonPath('person_name', 'Quispe, Rosa')->assertJsonPath('maternal_surname', null)->assertJsonPath('names_need_review', false);
+
+        // Editar otro dato no toca los nombres.
+        $this->putJson("/api/v1/crm/leads/{$lead['id']}", ['organization_name' => 'Agro SAC', 'given_names' => 'María del Carmen',
+            'paternal_surname' => 'de la Cruz', 'maternal_surname' => 'Quispe', 'email' => 'maria@agro.test', 'interest' => 'Soporte', 'source_id' => $source])
+            ->assertOk()->assertJsonPath('person_name', 'de la Cruz Quispe, María del Carmen');
     }
 
     public function test_won_opportunity_becomes_a_new_customer_once(): void

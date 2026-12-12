@@ -30,7 +30,7 @@ use Illuminate\Validation\ValidationException;
 class ServiceManagementController extends Controller
 {
     /** Nombre del proveedor de una fila de `suppliers`. */
-    private const SUPPLIER = "(SELECT COALESCE(o.trade_name, o.legal_name, concat_ws(' ', p.given_names, p.family_name))
+    private const SUPPLIER = "(SELECT COALESCE(o.trade_name, o.legal_name, p.display_name)
         FROM parties pa LEFT JOIN organizations o ON o.party_id = pa.id LEFT JOIN persons p ON p.party_id = pa.id
         WHERE pa.id = suppliers.party_id)";
 

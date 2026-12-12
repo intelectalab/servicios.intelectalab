@@ -26,7 +26,7 @@ use Illuminate\Validation\ValidationException;
  */
 class HourBankController extends Controller
 {
-    private const CUSTOMER = "(SELECT COALESCE(o.trade_name, o.legal_name, concat_ws(' ', p.given_names, p.family_name)) FROM customers c
+    private const CUSTOMER = "(SELECT COALESCE(o.trade_name, o.legal_name, p.display_name) FROM customers c
         LEFT JOIN organizations o ON o.party_id = c.party_id LEFT JOIN persons p ON p.party_id = c.party_id WHERE c.id = hour_banks.customer_id)";
 
     public function index(Request $request)
@@ -93,7 +93,7 @@ class HourBankController extends Controller
             ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('hour_banks as b')->whereColumn('b.contracted_service_id', 'cs.id')->where('b.status', '<>', 'CLOSED'))
             ->orderBy('c.contract_number')->limit(500)
             ->get(['cs.id', 'cs.start_date', 'cs.end_date', 'c.id as contract_id', 'c.contract_number', 'c.currency', 's.name as service',
-                DB::raw("(SELECT COALESCE(o.trade_name, o.legal_name, concat_ws(' ', pe.given_names, pe.family_name)) FROM customers cu LEFT JOIN organizations o ON o.party_id = cu.party_id LEFT JOIN persons pe ON pe.party_id = cu.party_id WHERE cu.id = cs.customer_id) as customer")]);
+                DB::raw("(SELECT COALESCE(o.trade_name, o.legal_name, pe.display_name) FROM customers cu LEFT JOIN organizations o ON o.party_id = cu.party_id LEFT JOIN persons pe ON pe.party_id = cu.party_id WHERE cu.id = cs.customer_id) as customer")]);
 
         return response()->json([
             'contracted_services' => $rows,

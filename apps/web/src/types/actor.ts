@@ -10,7 +10,19 @@ export interface Actor {
   /** Inactivo si se dio de baja o si ninguno de sus roles sigue activo. */
   status: "ACTIVE" | "INACTIVE";
   name: string;
-  person: { given_names: string; family_name: string; document_type: string | null; document_number: string | null } | null;
+  person: {
+    given_names: string;
+    paternal_surname: string;
+    maternal_surname: string | null;
+    /** Los dos apellidos juntos («Paterno Materno»). */
+    family_name: string;
+    /** «Paterno Materno, Nombres». */
+    display_name: string;
+    /** Venían en una sola caja y no se supo cuál era cuál: hay que revisarlos. */
+    names_need_review: boolean;
+    document_type: string | null;
+    document_number: string | null;
+  } | null;
   organization: { legal_name: string; trade_name: string | null; tax_identifier: string | null } | null;
   roles: ActorRole[];
   /** Roles dados de baja por separado en Clientes, Proveedores o Empleados. */

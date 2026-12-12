@@ -981,7 +981,7 @@ class ComercialTest extends TestCase
             ->json();
         $this->getJson("/api/v1/parties/{$org['id']}")->assertOk()
             ->assertJsonCount(1, 'contact_people')
-            ->assertJsonPath('contact_people.0.name', 'Raúl Cárdenas')
+            ->assertJsonPath('contact_people.0.name', 'Cárdenas, Raúl')
             ->assertJsonPath('contact_people.0.position', 'Jefe de compras')
             ->assertJsonPath('contact_people.0.phone_country_code', '+971');
         $this->getJson('/api/v1/parties?role=CONTACT')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $contactPerson['id']);
@@ -1004,7 +1004,7 @@ class ComercialTest extends TestCase
         // Editar solo lo que llega (así guarda la edición en celda); el documento no puede chocar con otro.
         $this->putJson("/api/v1/parties/{$org['id']}", ['sector' => 'Energía', 'email' => ''])->assertOk()
             ->assertJsonPath('sector', 'Energía')->assertJsonPath('email', null)->assertJsonPath('organization.legal_name', 'Minera Los Andes SAC');
-        $this->putJson("/api/v1/parties/{$person['id']}", ['family_name' => 'Paredes Ríos'])->assertOk()->assertJsonPath('name', 'Lucía Paredes Ríos');
+        $this->putJson("/api/v1/parties/{$person['id']}", ['family_name' => 'Paredes Ríos'])->assertOk()->assertJsonPath('name', 'Paredes Ríos, Lucía');
         $second = $this->postJson('/api/v1/parties', ['kind' => 'PERSON', 'given_names' => 'Ana', 'family_name' => 'Torres', 'document_number' => '11223344', 'roles' => ['CUSTOMER']])
             ->assertCreated()->json();
         $this->putJson("/api/v1/parties/{$second['id']}", ['document_number' => '44556677'])->assertStatus(422)->assertJsonValidationErrors('document_number');
@@ -1057,6 +1057,61 @@ class ComercialTest extends TestCase
         $this->postJson('/api/v1/parties', ['kind' => 'PERSON', 'given_names' => 'A', 'family_name' => 'B', 'roles' => ['CUSTOMER']])->assertStatus(403);
     }
 
+    public function test_person_names_and_surnames_are_kept_apart(): void
+    {
+        [$user] = $this->makeTenantUser(['core.view', 'core.manage', 'imports.create']);
+        Sanctum::actingAs($user);
+
+        // Alta con las tres cajas: el nombre se muestra «Paterno Materno, Nombres».
+        $person = $this->postJson('/api/v1/parties', [
+            'kind' => 'PERSON', 'roles' => ['CONTACT'], 'given_names' => 'Juan Carlos', 'paternal_surname' => 'de la Cruz', 'maternal_surname' => 'Pérez',
+        ])->assertCreated()
+            ->assertJsonPath('name', 'de la Cruz Pérez, Juan Carlos')
+            ->assertJsonPath('person.paternal_surname', 'de la Cruz')->assertJsonPath('person.maternal_surname', 'Pérez')
+            ->assertJsonPath('person.family_name', 'de la Cruz Pérez')->assertJsonPath('person.names_need_review', false)->json();
+        $this->postJson('/api/v1/parties', ['kind' => 'PERSON', 'roles' => ['CONTACT'], 'given_names' => 'Ana'])
+            ->assertStatus(422)->assertJsonValidationErrors('paternal_surname');
+
+        // La búsqueda encuentra el nombre en el orden de siempre; el orden por nombre va por el apellido.
+        $this->getJson('/api/v1/parties?search=Juan Carlos de la Cruz')->assertOk()->assertJsonPath('total', 1);
+        $this->postJson('/api/v1/parties', ['kind' => 'PERSON', 'roles' => ['CONTACT'], 'given_names' => 'Zoila', 'paternal_surname' => 'Abanto'])->assertCreated();
+        $this->getJson('/api/v1/parties?sort=name&dir=asc')->assertOk()->assertJsonPath('data.0.name', 'Abanto, Zoila');
+
+        // Quien aún manda los apellidos juntos: dos palabras se reparten; lo dudoso queda por revisar.
+        $this->postJson('/api/v1/parties', ['kind' => 'PERSON', 'roles' => ['CONTACT'], 'given_names' => 'Luis', 'family_name' => 'Rojas Díaz'])
+            ->assertCreated()->assertJsonPath('person.paternal_surname', 'Rojas')->assertJsonPath('person.maternal_surname', 'Díaz')
+            ->assertJsonPath('person.names_need_review', false);
+        $doubt = $this->postJson('/api/v1/parties', ['kind' => 'PERSON', 'roles' => ['CONTACT'], 'given_names' => 'Eva', 'family_name' => 'del Río Paz'])
+            ->assertCreated()->assertJsonPath('person.paternal_surname', 'del Río Paz')->assertJsonPath('person.maternal_surname', null)
+            ->assertJsonPath('person.names_need_review', true)->json();
+
+        // Al corregirlo en el formulario deja de estar por revisar; el materno se puede quitar.
+        $this->putJson("/api/v1/parties/{$doubt['id']}", ['given_names' => 'Eva', 'paternal_surname' => 'del Río', 'maternal_surname' => 'Paz'])
+            ->assertOk()->assertJsonPath('name', 'del Río Paz, Eva')->assertJsonPath('person.names_need_review', false);
+        $this->putJson("/api/v1/parties/{$person['id']}", ['given_names' => 'Juan Carlos', 'paternal_surname' => 'de la Cruz', 'maternal_surname' => null])
+            ->assertOk()->assertJsonPath('person.family_name', 'de la Cruz')->assertJsonPath('person.maternal_surname', null);
+
+        // Importación: columnas nuevas y, de un archivo anterior, «apellidos» juntos.
+        $upload = fn (string $name, string $csv) => ['file' => \Illuminate\Http\UploadedFile::fake()->createWithContent($name, $csv)];
+        $this->post('/api/v1/parties/import', $upload('nuevo.csv', implode("\n", [
+            'tipo;nombres;apellido_paterno;apellido_materno;numero_documento;roles',
+            'PERSONA;Rosa;Quispe;Mamani;40000001;Contacto',
+            'PERSONA;Hugo;Ramos;;40000002;Contacto',
+        ])), ['Accept' => 'application/json'])->assertOk()->assertJsonPath('imported', 2)->assertJsonPath('warnings', []);
+        $this->getJson('/api/v1/parties?search=40000001')->assertOk()->assertJsonPath('data.0.name', 'Quispe Mamani, Rosa');
+        $this->post('/api/v1/parties/import', $upload('antiguo.csv', implode("\n", [
+            'tipo;nombres;apellidos;numero_documento;roles',
+            'PERSONA;Carla;Rojas Díaz;40000003;Contacto',
+            'PERSONA;Pedro;de la Torre Ugarte;40000004;Contacto',
+        ])), ['Accept' => 'application/json'])->assertOk()->assertJsonPath('imported', 2)->assertJsonPath('warnings', []);
+        $this->getJson('/api/v1/parties?search=40000003')->assertOk()
+            ->assertJsonPath('data.0.person.maternal_surname', 'Díaz')->assertJsonPath('data.0.person.names_need_review', false);
+        $this->getJson('/api/v1/parties?search=40000004')->assertOk()
+            ->assertJsonPath('data.0.person.paternal_surname', 'de la Torre Ugarte')->assertJsonPath('data.0.person.names_need_review', true);
+        // «apellidos» del archivo anterior no se vuelve una columna personalizada.
+        $this->assertFalse(DB::table('custom_field_definitions')->where('entity_type', 'Party')->where('label', 'apellidos')->exists());
+    }
+
     public function test_actors_and_services_are_imported_from_a_file(): void
     {
         [$user, $tenantId] = $this->makeTenantUser(['core.view', 'core.manage', 'services.view', 'services.manage', 'imports.create']);
@@ -1086,7 +1141,7 @@ class ComercialTest extends TestCase
             ->assertJsonPath('data.0.phone_country_code', '+51')->json('data.0');
         $this->getJson("/api/v1/parties/{$org['id']}")->assertOk()
             ->assertJsonPath('customer.payment_terms_days', 45)->assertJsonPath('customer.preferred_currency', 'USD')
-            ->assertJsonPath('contact_people.0.name', 'Raúl Cárdenas')->assertJsonPath('contact_people.0.position', 'Jefe de compras');
+            ->assertJsonPath('contact_people.0.name', 'Cárdenas, Raúl')->assertJsonPath('contact_people.0.position', 'Jefe de compras');
         $this->getJson('/api/v1/parties?role=EMPLOYEE')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.position', 'Técnica');
         // La columna extra quedó como columna personalizada de la tabla, con su valor.
         $field = $this->getJson('/api/v1/custom-fields/definitions?entity_type=Party')->assertOk()->assertJsonPath('0.label', 'Zona asignada')->json('0');

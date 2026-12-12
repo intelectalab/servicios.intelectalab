@@ -35,7 +35,8 @@ function initialValues(kind: ActorKind, actor?: ActorDetail, contactOf?: string)
   }
   return {
     given_names: actor?.person?.given_names ?? "",
-    family_name: actor?.person?.family_name ?? "",
+    paternal_surname: actor?.person?.paternal_surname ?? "",
+    maternal_surname: actor?.person?.maternal_surname ?? "",
     document_type: actor?.person?.document_type ?? "DNI",
     document_number: actor?.person?.document_number ?? "",
     email: actor?.email ?? "",
@@ -134,7 +135,7 @@ export function ActorForm({
       if (!/^(10|20)\d{9}$/.test(values.tax_identifier.trim())) found.tax_identifier = "RUC inválido (11 dígitos).";
     } else {
       if (!values.given_names.trim()) found.given_names = "Este dato es obligatorio.";
-      if (!values.family_name.trim()) found.family_name = "Este dato es obligatorio.";
+      if (!values.paternal_surname.trim()) found.paternal_surname = "Este dato es obligatorio.";
     }
     if (!roles.length) found.roles = "Selecciona al menos un rol.";
     if (isCustomer && terms.limit !== "" && !(Number(terms.limit) >= 0)) found.credit_limit = "El límite no puede ser negativo.";
@@ -292,11 +293,21 @@ export function ActorForm({
             </>
           ) : (
             <>
+              {actor?.person?.names_need_review && (
+                <div className="md:col-span-3">
+                  <Notice tone="warn">
+                    Revisa los nombres y apellidos: venían en una sola caja y no se pudo saber cuál es cuál. Al guardar quedan revisados.
+                  </Notice>
+                </div>
+              )}
               <Field label="Nombres" required error={errors.given_names}>
                 <input className={INPUT} value={values.given_names} onChange={set("given_names")} autoFocus />
               </Field>
-              <Field label="Apellidos" required error={errors.family_name}>
-                <input className={INPUT} value={values.family_name} onChange={set("family_name")} />
+              <Field label="Apellido paterno" required error={errors.paternal_surname}>
+                <input className={INPUT} value={values.paternal_surname} onChange={set("paternal_surname")} />
+              </Field>
+              <Field label="Apellido materno" error={errors.maternal_surname}>
+                <input className={INPUT} value={values.maternal_surname} onChange={set("maternal_surname")} />
               </Field>
               <Field label="Tipo doc." error={errors.document_type}>
                 <PickSelect

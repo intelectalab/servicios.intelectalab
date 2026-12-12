@@ -119,7 +119,10 @@ export function customerName(customer: Customer | null | undefined) {
   if (party.party_type === "ORGANIZATION") {
     return party.organization?.trade_name || party.organization?.legal_name || "Sin nombre";
   }
-  return `${party.person?.given_names ?? ""} ${party.person?.family_name ?? ""}`.trim() || "Sin nombre";
+  // «Paterno Materno, Nombres».
+  const given = party.person?.given_names?.trim() ?? "";
+  const family = party.person?.family_name?.trim() ?? "";
+  return (family && given ? `${family}, ${given}` : family || given) || "Sin nombre";
 }
 
 export function customerDocument(customer: Customer | null | undefined) {

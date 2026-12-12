@@ -327,7 +327,7 @@ class PurchasingTest extends TestCase
         $fee = $this->postJson('/api/v1/supplier-invoices', $this->invoicePayload($person, $center, ['doc_type' => 'RECIBO_HONORARIOS', 'doc_number' => 'E001-15', 'subtotal' => 2000, 'detraction_code' => '020']))->assertCreated()->json();
         $this->assertEquals([0, 2000, 160], [$fee['tax'], $fee['total'], $fee['retention_4ta']]);
         $this->assertNull($fee['detraction']);
-        $this->assertSame('Rosa Quispe', $fee['supplier']['name']);
+        $this->assertSame('Quispe, Rosa', $fee['supplier']['name']);
         $lowFee = $this->postJson('/api/v1/supplier-invoices', $this->invoicePayload($person, $center, ['doc_type' => 'RECIBO_HONORARIOS', 'doc_number' => 'E001-16', 'subtotal' => 1500]))->assertCreated()->json();
         $this->assertEquals(0, $lowFee['retention_4ta']);
 

@@ -209,7 +209,7 @@ class PayrollExportController extends Controller
     {
         $start = Carbon::createFromFormat('Y-m-d H:i:s', "{$period}-01 00:00:00", 'America/Lima');
         $end = $start->copy()->addMonth();
-        $name = "btrim(p.given_names || ' ' || p.family_name)";
+        $name = "p.display_name";
 
         $entries = DB::table('time_entries as t')
             ->join('employees as e', fn ($j) => $j->on('e.user_id', '=', 't.user_id')->where('e.tenant_id', $tenantId))

@@ -93,9 +93,9 @@ class DocumentController extends Controller
         $search = trim((string) $request->query('search', ''));
         $like = '%'.addcslashes($search, '%_\\').'%';
         $can = fn (string $permission) => CheckPermission::granted($request, $permission);
-        $customerName = "(SELECT COALESCE(o.trade_name, o.legal_name, concat_ws(' ', p.given_names, p.family_name)) FROM customers c
+        $customerName = "(SELECT COALESCE(o.trade_name, o.legal_name, p.display_name) FROM customers c
             LEFT JOIN organizations o ON o.party_id = c.party_id LEFT JOIN persons p ON p.party_id = c.party_id WHERE c.id = %s.customer_id)";
-        $partyName = "COALESCE(o.trade_name, o.legal_name, concat_ws(' ', pe.given_names, pe.family_name))";
+        $partyName = "COALESCE(o.trade_name, o.legal_name, pe.display_name)";
 
         $targets = collect();
         if ($can('core.view')) {

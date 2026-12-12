@@ -410,7 +410,7 @@ class JournalController extends Controller
     private function detail(string $tenantId, string $id): array
     {
         $entry = $this->listing($tenantId)->where('acc_journal_entries.id', $id)->first();
-        $partyName = "COALESCE(o.trade_name, o.legal_name, nullif(concat_ws(' ', pe.given_names, pe.family_name), ''))";
+        $partyName = "COALESCE(o.trade_name, o.legal_name, nullif(pe.display_name, ''))";
         $lines = DB::table('acc_journal_lines as l')
             ->leftJoin('acc_accounts as a', fn ($join) => $join->on('a.tenant_id', '=', 'l.tenant_id')->on('a.code', '=', 'l.account_code'))
             ->leftJoin('cost_centers as c', 'c.id', '=', 'l.cost_center_id')

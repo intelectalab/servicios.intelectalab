@@ -92,6 +92,8 @@ export function ActorsTable({
   const [editing, setEditing] = useState<{ id: string; key: string } | null>(null);
   const [tempA, setTempA] = useState("");
   const [tempB, setTempB] = useState("");
+  /** Apellido materno, en el nombre de una persona. */
+  const [tempC, setTempC] = useState("");
   const [saving, setSaving] = useState(false);
   // Copias al día para los manejadores que llegan tarde (p. ej. el blur tras guardar).
   const editingRef = useRef<{ id: string; key: string } | null>(null);
@@ -188,20 +190,24 @@ export function ActorsTable({
   // --- Guardar la celda -------------------------------------------------------
 
   /** Datos de la identidad que cambia cada columna editable. */
-  function identityPayload(actor: Actor, key: string, a: string, b: string): Record<string, string | null> | null {
+  function identityPayload(actor: Actor, key: string, a: string, b: string, c = ""): Record<string, string | null> | null {
     const isOrg = actor.kind === "ORGANIZATION";
-    if (key === "name") return isOrg ? { legal_name: a.trim(), trade_name: b.trim() || null } : { given_names: a.trim(), family_name: b.trim() };
+    if (key === "name") {
+      return isOrg
+        ? { legal_name: a.trim(), trade_name: b.trim() || null }
+        : { given_names: a.trim(), paternal_surname: b.trim(), maternal_surname: c.trim() || null };
+    }
     if (key === "document") return isOrg ? { tax_identifier: a.trim() } : { document_number: a.trim() || null, document_type: b || "DNI" };
     if (key === "relation") return isOrg ? { sector: a.trim() || null } : { position: a.trim() || null };
     return null;
   }
 
-  function currentValues(actor: Actor, key: string): [string, string] {
+  function currentValues(actor: Actor, key: string): [string, string, string?] {
     const isOrg = actor.kind === "ORGANIZATION";
     if (key === "name") {
       return isOrg
         ? [actor.organization?.legal_name ?? "", actor.organization?.trade_name ?? ""]
-        : [actor.person?.given_names ?? "", actor.person?.family_name ?? ""];
+        : [actor.person?.given_names ?? "", actor.person?.paternal_surname ?? "", actor.person?.maternal_surname ?? ""];
     }
     if (key === "document") {
       return isOrg ? [actor.organization?.tax_identifier ?? "", ""] : [actor.person?.document_number ?? "", actor.person?.document_type ?? "DNI"];
@@ -230,11 +236,11 @@ export function ActorsTable({
     onCustomValue(actorId, fieldId, value);
   }
 
-  async function saveCell(actor: Actor, key: string, valueA = tempA, valueB = tempB) {
+  async function saveCell(actor: Actor, key: string, valueA = tempA, valueB = tempB, valueC = tempC) {
     const current = editingRef.current;
     if (savingRef.current || !current || current.id !== actor.id || current.key !== key) return;
-    const [previousA, previousB] = currentValues(actor, key);
-    if (valueA === previousA && valueB === previousB) {
+    const [previousA, previousB, previousC = ""] = currentValues(actor, key);
+    if (valueA === previousA && valueB === previousB && valueC === previousC) {
       setEdit(null);
       return;
     }
@@ -242,10 +248,10 @@ export function ActorsTable({
     savingRef.current = true;
     setSaving(true);
     try {
-      const payload = identityPayload(actor, key, valueA, valueB);
+      const payload = identityPayload(actor, key, valueA, valueB, valueC);
       if (payload) {
         await putIdentity(actor, payload);
-        const before = identityPayload(actor, key, previousA, previousB)!;
+        const before = identityPayload(actor, key, previousA, previousB, previousC)!;
         showNotice(`"${labelOf(key)}" cambios guardados`, () => void putIdentity(actor, before).catch((err) => onError(errorText(err))));
       } else if (key === "status") {
         await postStatus(actor, valueA);
@@ -281,9 +287,10 @@ export function ActorsTable({
     if (!editable || (editing?.id === actor.id && editing.key === key)) return;
     // "Contacto de …" se cambia en el formulario, no en la celda.
     if (key === "relation" && actor.contact_of) return;
-    const [a, b] = currentValues(actor, key);
+    const [a, b, c = ""] = currentValues(actor, key);
     setTempA(a);
     setTempB(b);
+    setTempC(c);
     setEdit({ id: actor.id, key });
   }
 
@@ -474,7 +481,8 @@ export function ActorsTable({
       return cell(isEditing ? editor(
         <div className="grid w-full gap-1">
           <input ref={inputRef} className={CELL_INPUT} value={tempA} onChange={(e) => setTempA(e.target.value)} placeholder={isOrg ? "Razón social" : "Nombres"} {...keyHandlers(actor, key)} />
-          <input className={CELL_INPUT} value={tempB} onChange={(e) => setTempB(e.target.value)} placeholder={isOrg ? "Nombre comercial" : "Apellidos"} {...keyHandlers(actor, key)} />
+          <input className={CELL_INPUT} value={tempB} onChange={(e) => setTempB(e.target.value)} placeholder={isOrg ? "Nombre comercial" : "Apellido paterno"} aria-label={isOrg ? "Nombre comercial" : "Apellido paterno"} {...keyHandlers(actor, key)} />
+          {!isOrg && <input className={CELL_INPUT} value={tempC} onChange={(e) => setTempC(e.target.value)} placeholder="Apellido materno" aria-label="Apellido materno" {...keyHandlers(actor, key)} />}
         </div>, "min-w-56",
       ) : (
         <div className="flex min-w-[200px] items-center gap-2.5">

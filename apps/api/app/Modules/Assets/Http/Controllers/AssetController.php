@@ -664,7 +664,7 @@ class AssetController extends Controller
 
     private function maintenances(string $assetId): array
     {
-        $supplierName = "(SELECT COALESCE(o.trade_name, o.legal_name, concat_ws(' ', p.given_names, p.family_name)) FROM suppliers s
+        $supplierName = "(SELECT COALESCE(o.trade_name, o.legal_name, p.display_name) FROM suppliers s
             LEFT JOIN organizations o ON o.party_id = s.party_id LEFT JOIN persons p ON p.party_id = s.party_id WHERE s.id = m.supplier_id)";
 
         return DB::table('ast_maintenances as m')->leftJoin('users as u', 'u.id', '=', 'm.created_by')

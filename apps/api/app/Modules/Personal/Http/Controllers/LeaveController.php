@@ -30,7 +30,7 @@ use Illuminate\Validation\ValidationException;
  */
 class LeaveController extends Controller
 {
-    private const NAME = "(SELECT btrim(p.given_names || ' ' || p.family_name) FROM employees e JOIN persons p ON p.party_id = e.person_party_id WHERE e.id = hr_leave_requests.employee_id)";
+    private const NAME = "(SELECT p.display_name FROM employees e JOIN persons p ON p.party_id = e.person_party_id WHERE e.id = hr_leave_requests.employee_id)";
 
     public function index(Request $request)
     {
@@ -111,8 +111,8 @@ class LeaveController extends Controller
             'types' => DB::table('hr_leave_types')->where('tenant_id', $tenantId)->orderBy('name')->get(),
             'employees' => $this->requestable($request)->where('employees.status', 'ACTIVE')
                 ->join('persons', 'persons.party_id', '=', 'employees.person_party_id')
-                ->orderByRaw("btrim(persons.given_names || ' ' || persons.family_name)")->limit(500)
-                ->addSelect(DB::raw("btrim(persons.given_names || ' ' || persons.family_name) as full_name"))->get()
+                ->orderByRaw("persons.display_name")->limit(500)
+                ->addSelect(DB::raw("persons.display_name as full_name"))->get()
                 ->map(fn ($e) => ['id' => $e->id, 'name' => $e->full_name, 'mine' => $e->user_id === $request->user()->id,
                     'mastered' => $connection && $e->source === 'HR_SAAS']),
             'mode' => $connection ? 'HR_SAAS_MASTER' : 'ERP_MASTER',

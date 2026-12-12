@@ -189,6 +189,6 @@ class Collections
     {
         return DB::table('customers')->leftJoin('organizations as o', 'o.party_id', '=', 'customers.party_id')
             ->leftJoin('persons as p', 'p.party_id', '=', 'customers.party_id')->where('customers.id', $customerId)
-            ->value(DB::raw("COALESCE(o.trade_name, o.legal_name, concat_ws(' ', p.given_names, p.family_name))"));
+            ->value(DB::raw("COALESCE(o.trade_name, o.legal_name, p.display_name)"));
     }
 }

@@ -58,7 +58,7 @@ class Party extends Model
     public function getDisplayNameAttribute(): string
     {
         if ($this->party_type === 'PERSON' && $this->person) {
-            return trim("{$this->person->given_names} {$this->person->family_name}");
+            return $this->person->formal_name;
         }
 
         if ($this->party_type === 'ORGANIZATION' && $this->organization) {

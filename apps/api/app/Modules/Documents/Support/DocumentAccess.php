@@ -134,7 +134,7 @@ class DocumentAccess
         $ids = fn (string $type) => $rows->where('entity_type', $type)->pluck('entity_id')->unique()->values()->all() ?: [self::NONE];
         $can = fn (string $permission) => CheckPermission::granted(request(), $permission);
 
-        $partyName = "COALESCE(o.trade_name, o.legal_name, concat_ws(' ', pe.given_names, pe.family_name))";
+        $partyName = "COALESCE(o.trade_name, o.legal_name, pe.display_name)";
         $parties = DB::table('parties')->leftJoin('organizations as o', 'o.party_id', '=', 'parties.id')->leftJoin('persons as pe', 'pe.party_id', '=', 'parties.id')
             ->whereIn('parties.id', $ids('Party'))->get(['parties.id', DB::raw("{$partyName} AS name")])->pluck('name', 'id');
         $customers = DB::table('customers')->leftJoin('organizations as o', 'o.party_id', '=', 'customers.party_id')->leftJoin('persons as pe', 'pe.party_id', '=', 'customers.party_id')

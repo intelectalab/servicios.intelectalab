@@ -23,7 +23,7 @@ class CollectionController extends Controller
 {
     private const RECEIVABLE = "(SELECT i.invoice_number FROM invoices i JOIN receivables r ON r.id = collection_runs.receivable_id WHERE i.id = r.invoice_id)";
 
-    private const CUSTOMER = "(SELECT COALESCE(o.trade_name, o.legal_name, concat_ws(' ', p.given_names, p.family_name))
+    private const CUSTOMER = "(SELECT COALESCE(o.trade_name, o.legal_name, p.display_name)
         FROM receivables r JOIN customers c ON c.id = r.customer_id
         LEFT JOIN organizations o ON o.party_id = c.party_id LEFT JOIN persons p ON p.party_id = c.party_id
         WHERE r.id = collection_runs.receivable_id)";
