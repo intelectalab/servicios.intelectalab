@@ -1225,6 +1225,21 @@ CREATE FUNCTION public.outgoing_messages_immutable() RETURNS trigger
 ALTER FUNCTION public.outgoing_messages_immutable() OWNER TO erp_user;
 
 --
+-- Name: payment_connection_tenant(character varying, uuid); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.payment_connection_tenant(p_provider character varying, p_connection uuid) RETURNS uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+        SELECT tenant_id FROM payment_gateway_connections
+        WHERE id = p_connection AND provider = p_provider AND status = 'ACTIVE';
+    $$;
+
+
+ALTER FUNCTION public.payment_connection_tenant(p_provider character varying, p_connection uuid) OWNER TO erp_user;
+
+--
 -- Name: persons_name_parts(); Type: FUNCTION; Schema: public; Owner: erp_user
 --
 
@@ -2481,6 +2496,61 @@ CREATE TABLE public.acc_periods (
 
 
 ALTER TABLE public.acc_periods OWNER TO erp_user;
+
+--
+-- Name: accounting_connections; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.accounting_connections (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    base_url character varying(300) NOT NULL,
+    status character varying(10) DEFAULT 'INACTIVE'::character varying NOT NULL,
+    token_credential_id uuid,
+    secret_credential_id uuid,
+    account_mapping jsonb DEFAULT '{}'::jsonb NOT NULL,
+    activated_at timestamp with time zone,
+    deactivated_at timestamp with time zone,
+    last_event_at timestamp with time zone,
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT accounting_connections_status_check CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'INACTIVE'::character varying])::text[]))),
+    CONSTRAINT accounting_connections_url_check CHECK (((base_url)::text ~~ 'https://%'::text))
+);
+
+
+ALTER TABLE public.accounting_connections OWNER TO erp_user;
+
+--
+-- Name: accounting_facts; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.accounting_facts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    connection_id uuid NOT NULL,
+    event_id uuid NOT NULL,
+    entry_id uuid NOT NULL,
+    source_type character varying(40) NOT NULL,
+    source_id uuid,
+    source_number character varying(100),
+    payload jsonb NOT NULL,
+    status character varying(10) DEFAULT 'PENDING'::character varying NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    next_attempt_at timestamp with time zone DEFAULT now(),
+    response_code integer,
+    last_error character varying(500),
+    sent_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT accounting_facts_attempts_check CHECK ((attempts >= 0)),
+    CONSTRAINT accounting_facts_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'RETRY'::character varying, 'SENT'::character varying, 'DEAD'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.accounting_facts OWNER TO erp_user;
 
 --
 -- Name: advances; Type: TABLE; Schema: public; Owner: erp_user
@@ -5660,6 +5730,86 @@ CREATE TABLE public.payment_batches (
 ALTER TABLE public.payment_batches OWNER TO erp_user;
 
 --
+-- Name: payment_gateway_connections; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.payment_gateway_connections (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    provider character varying(20) NOT NULL,
+    status character varying(10) DEFAULT 'INACTIVE'::character varying NOT NULL,
+    environment character varying(12) DEFAULT 'TEST'::character varying NOT NULL,
+    merchant_id character varying(200),
+    public_key character varying(300),
+    secret_credential_id uuid,
+    webhook_credential_id uuid,
+    configuration jsonb DEFAULT '{}'::jsonb NOT NULL,
+    activated_at timestamp with time zone,
+    deactivated_at timestamp with time zone,
+    last_event_at timestamp with time zone,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT payment_gateway_connections_env_check CHECK (((environment)::text = ANY ((ARRAY['TEST'::character varying, 'PRODUCTION'::character varying])::text[]))),
+    CONSTRAINT payment_gateway_connections_provider_check CHECK (((provider)::text = ANY ((ARRAY['izipay'::character varying, 'mercadopago'::character varying, 'paypal'::character varying])::text[]))),
+    CONSTRAINT payment_gateway_connections_status_check CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'INACTIVE'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.payment_gateway_connections OWNER TO erp_user;
+
+--
+-- Name: payment_intents; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.payment_intents (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    connection_id uuid NOT NULL,
+    provider character varying(20) NOT NULL,
+    invoice_id uuid NOT NULL,
+    customer_id uuid NOT NULL,
+    reference character varying(60) NOT NULL,
+    amount numeric(18,2) NOT NULL,
+    currency character varying(10) DEFAULT 'PEN'::character varying NOT NULL,
+    status character varying(12) DEFAULT 'CREATED'::character varying NOT NULL,
+    provider_reference character varying(200),
+    payment_id uuid,
+    portal_user_id uuid,
+    failure_reason character varying(500),
+    raw jsonb DEFAULT '{}'::jsonb NOT NULL,
+    expires_at timestamp with time zone,
+    paid_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT payment_intents_amount_check CHECK ((amount > (0)::numeric)),
+    CONSTRAINT payment_intents_currency_check CHECK (((currency)::text = ANY ((ARRAY['PEN'::character varying, 'USD'::character varying])::text[]))),
+    CONSTRAINT payment_intents_paid_check CHECK ((((status)::text = 'PAID'::text) = ((payment_id IS NOT NULL) AND (paid_at IS NOT NULL)))),
+    CONSTRAINT payment_intents_status_check CHECK (((status)::text = ANY ((ARRAY['CREATED'::character varying, 'PENDING'::character varying, 'PAID'::character varying, 'FAILED'::character varying, 'CANCELLED'::character varying, 'EXPIRED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.payment_intents OWNER TO erp_user;
+
+--
+-- Name: payment_webhook_events; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.payment_webhook_events (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid,
+    provider character varying(20) NOT NULL,
+    external_id character varying(200) NOT NULL,
+    intent_id uuid,
+    outcome character varying(12),
+    received_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT payment_webhook_events_provider_check CHECK (((provider)::text = ANY ((ARRAY['izipay'::character varying, 'mercadopago'::character varying, 'paypal'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.payment_webhook_events OWNER TO erp_user;
+
+--
 -- Name: payments; Type: TABLE; Schema: public; Owner: erp_user
 --
 
@@ -8056,6 +8206,54 @@ ALTER TABLE ONLY public.acc_periods
 
 
 --
+-- Name: accounting_connections accounting_connections_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.accounting_connections
+    ADD CONSTRAINT accounting_connections_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: accounting_connections accounting_connections_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.accounting_connections
+    ADD CONSTRAINT accounting_connections_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: accounting_connections accounting_connections_tenant_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.accounting_connections
+    ADD CONSTRAINT accounting_connections_tenant_key UNIQUE (tenant_id);
+
+
+--
+-- Name: accounting_facts accounting_facts_entry_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.accounting_facts
+    ADD CONSTRAINT accounting_facts_entry_key UNIQUE (tenant_id, entry_id);
+
+
+--
+-- Name: accounting_facts accounting_facts_event_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.accounting_facts
+    ADD CONSTRAINT accounting_facts_event_key UNIQUE (tenant_id, event_id);
+
+
+--
+-- Name: accounting_facts accounting_facts_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.accounting_facts
+    ADD CONSTRAINT accounting_facts_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: advances advances_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -9880,6 +10078,62 @@ ALTER TABLE ONLY public.payment_batches
 
 
 --
+-- Name: payment_gateway_connections payment_gateway_connections_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_gateway_connections
+    ADD CONSTRAINT payment_gateway_connections_key UNIQUE (tenant_id, provider);
+
+
+--
+-- Name: payment_gateway_connections payment_gateway_connections_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_gateway_connections
+    ADD CONSTRAINT payment_gateway_connections_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: payment_gateway_connections payment_gateway_connections_tenant_id_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_gateway_connections
+    ADD CONSTRAINT payment_gateway_connections_tenant_id_key UNIQUE (tenant_id, id);
+
+
+--
+-- Name: payment_intents payment_intents_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_intents
+    ADD CONSTRAINT payment_intents_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: payment_intents payment_intents_reference_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_intents
+    ADD CONSTRAINT payment_intents_reference_key UNIQUE (tenant_id, reference);
+
+
+--
+-- Name: payment_webhook_events payment_webhook_events_key; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_webhook_events
+    ADD CONSTRAINT payment_webhook_events_key UNIQUE (provider, external_id);
+
+
+--
+-- Name: payment_webhook_events payment_webhook_events_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_webhook_events
+    ADD CONSTRAINT payment_webhook_events_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: payments payments_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -11117,6 +11371,20 @@ ALTER TABLE ONLY public.workflow_runs
 
 ALTER TABLE ONLY public.workflow_runs
     ADD CONSTRAINT workflow_runs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: accounting_facts_due_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX accounting_facts_due_idx ON public.accounting_facts USING btree (next_attempt_at) WHERE ((status)::text = ANY ((ARRAY['PENDING'::character varying, 'RETRY'::character varying])::text[]));
+
+
+--
+-- Name: accounting_facts_entry_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX accounting_facts_entry_idx ON public.accounting_facts USING btree (tenant_id, entry_id);
 
 
 --
@@ -12499,6 +12767,27 @@ CREATE INDEX outgoing_messages_tenant ON public.outgoing_messages USING btree (t
 
 
 --
+-- Name: payment_intents_invoice_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX payment_intents_invoice_idx ON public.payment_intents USING btree (tenant_id, invoice_id);
+
+
+--
+-- Name: payment_intents_one_paid_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE UNIQUE INDEX payment_intents_one_paid_idx ON public.payment_intents USING btree (tenant_id, invoice_id) WHERE ((status)::text = 'PAID'::text);
+
+
+--
+-- Name: payment_intents_provider_ref_idx; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX payment_intents_provider_ref_idx ON public.payment_intents USING btree (tenant_id, provider, provider_reference);
+
+
+--
 -- Name: personal_access_tokens_expires_at_index; Type: INDEX; Schema: public; Owner: erp_user
 --
 
@@ -13028,6 +13317,20 @@ CREATE TRIGGER trg_acc_journal_lines_check BEFORE INSERT ON public.acc_journal_l
 --
 
 CREATE TRIGGER trg_acc_periods_updated_at BEFORE UPDATE ON public.acc_periods FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: accounting_connections trg_accounting_connections_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_accounting_connections_updated_at BEFORE UPDATE ON public.accounting_connections FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: accounting_facts trg_accounting_facts_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_accounting_facts_updated_at BEFORE UPDATE ON public.accounting_facts FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 
 --
@@ -13595,6 +13898,20 @@ CREATE TRIGGER trg_payables_protect BEFORE UPDATE ON public.payables FOR EACH RO
 --
 
 CREATE TRIGGER trg_payables_updated_at BEFORE UPDATE ON public.payables FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: payment_gateway_connections trg_payment_gateway_connections_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_payment_gateway_connections_updated_at BEFORE UPDATE ON public.payment_gateway_connections FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: payment_intents trg_payment_intents_updated_at; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_payment_intents_updated_at BEFORE UPDATE ON public.payment_intents FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 
 --
@@ -14213,6 +14530,46 @@ ALTER TABLE ONLY public.acc_periods
 
 ALTER TABLE ONLY public.acc_periods
     ADD CONSTRAINT acc_periods_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: accounting_connections accounting_connections_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.accounting_connections
+    ADD CONSTRAINT accounting_connections_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: accounting_connections accounting_connections_secret_credential_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.accounting_connections
+    ADD CONSTRAINT accounting_connections_secret_credential_id_fkey FOREIGN KEY (secret_credential_id) REFERENCES public.credential_records(id) ON DELETE SET NULL;
+
+
+--
+-- Name: accounting_connections accounting_connections_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.accounting_connections
+    ADD CONSTRAINT accounting_connections_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: accounting_connections accounting_connections_token_credential_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.accounting_connections
+    ADD CONSTRAINT accounting_connections_token_credential_id_fkey FOREIGN KEY (token_credential_id) REFERENCES public.credential_records(id) ON DELETE SET NULL;
+
+
+--
+-- Name: accounting_facts accounting_facts_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.accounting_facts
+    ADD CONSTRAINT accounting_facts_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 
 --
@@ -16080,6 +16437,14 @@ ALTER TABLE ONLY public.fiscal_void_requests
 
 
 --
+-- Name: accounting_facts fk_accounting_facts_connection; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.accounting_facts
+    ADD CONSTRAINT fk_accounting_facts_connection FOREIGN KEY (tenant_id, connection_id) REFERENCES public.accounting_connections(tenant_id, id);
+
+
+--
 -- Name: ast_custody_moves fk_ast_custody_moves_asset; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -16421,6 +16786,14 @@ ALTER TABLE ONLY public.invoices
 
 ALTER TABLE ONLY public.order_items
     ADD CONSTRAINT fk_order_items_order_same_tenant FOREIGN KEY (tenant_id, order_id) REFERENCES public.orders(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: payment_intents fk_payment_intents_connection; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_intents
+    ADD CONSTRAINT fk_payment_intents_connection FOREIGN KEY (tenant_id, connection_id) REFERENCES public.payment_gateway_connections(tenant_id, id);
 
 
 --
@@ -17525,6 +17898,54 @@ ALTER TABLE ONLY public.payment_batches
 
 ALTER TABLE ONLY public.payment_batches
     ADD CONSTRAINT payment_batches_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: payment_gateway_connections payment_gateway_connections_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_gateway_connections
+    ADD CONSTRAINT payment_gateway_connections_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: payment_gateway_connections payment_gateway_connections_secret_credential_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_gateway_connections
+    ADD CONSTRAINT payment_gateway_connections_secret_credential_id_fkey FOREIGN KEY (secret_credential_id) REFERENCES public.credential_records(id) ON DELETE SET NULL;
+
+
+--
+-- Name: payment_gateway_connections payment_gateway_connections_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_gateway_connections
+    ADD CONSTRAINT payment_gateway_connections_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: payment_gateway_connections payment_gateway_connections_webhook_credential_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_gateway_connections
+    ADD CONSTRAINT payment_gateway_connections_webhook_credential_id_fkey FOREIGN KEY (webhook_credential_id) REFERENCES public.credential_records(id) ON DELETE SET NULL;
+
+
+--
+-- Name: payment_intents payment_intents_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_intents
+    ADD CONSTRAINT payment_intents_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: payment_webhook_events payment_webhook_events_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.payment_webhook_events
+    ADD CONSTRAINT payment_webhook_events_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 
 --
@@ -19998,6 +20419,18 @@ ALTER TABLE public.acc_journal_lines ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.acc_periods ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: accounting_connections; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.accounting_connections ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: accounting_facts; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.accounting_facts ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: advances; Type: ROW SECURITY; Schema: public; Owner: erp_user
 --
 
@@ -20652,6 +21085,18 @@ ALTER TABLE public.payment_batch_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payment_batches ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: payment_gateway_connections; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.payment_gateway_connections ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: payment_intents; Type: ROW SECURITY; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE public.payment_intents ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: payments; Type: ROW SECURITY; Schema: public; Owner: erp_user
 --
 
@@ -21075,6 +21520,20 @@ CREATE POLICY tenant_isolation ON public.acc_journal_lines USING ((tenant_id = p
 --
 
 CREATE POLICY tenant_isolation ON public.acc_periods USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: accounting_connections tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.accounting_connections USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: accounting_facts tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.accounting_facts USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
 
 
 --
@@ -21842,6 +22301,20 @@ CREATE POLICY tenant_isolation ON public.payment_batch_items USING ((tenant_id =
 --
 
 CREATE POLICY tenant_isolation ON public.payment_batches USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: payment_gateway_connections tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.payment_gateway_connections USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
+
+
+--
+-- Name: payment_intents tenant_isolation; Type: POLICY; Schema: public; Owner: erp_user
+--
+
+CREATE POLICY tenant_isolation ON public.payment_intents USING ((tenant_id = public.app_tenant_id())) WITH CHECK ((tenant_id = public.app_tenant_id()));
 
 
 --
@@ -22614,6 +23087,14 @@ GRANT ALL ON FUNCTION public.message_opened(p_token text) TO erp_app;
 
 
 --
+-- Name: FUNCTION payment_connection_tenant(p_provider character varying, p_connection uuid); Type: ACL; Schema: public; Owner: erp_user
+--
+
+REVOKE ALL ON FUNCTION public.payment_connection_tenant(p_provider character varying, p_connection uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.payment_connection_tenant(p_provider character varying, p_connection uuid) TO erp_app;
+
+
+--
 -- Name: FUNCTION plan_includes_module(p_tenant uuid, p_module text); Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -22778,6 +23259,20 @@ GRANT SELECT,INSERT ON TABLE public.acc_journal_lines TO erp_app;
 --
 
 GRANT SELECT,INSERT,UPDATE ON TABLE public.acc_periods TO erp_app;
+
+
+--
+-- Name: TABLE accounting_connections; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.accounting_connections TO erp_app;
+
+
+--
+-- Name: TABLE accounting_facts; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.accounting_facts TO erp_app;
 
 
 --
@@ -23692,6 +24187,27 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.payment_batches TO erp_app;
 
 
 --
+-- Name: TABLE payment_gateway_connections; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.payment_gateway_connections TO erp_app;
+
+
+--
+-- Name: TABLE payment_intents; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.payment_intents TO erp_app;
+
+
+--
+-- Name: TABLE payment_webhook_events; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.payment_webhook_events TO erp_app;
+
+
+--
 -- Name: TABLE payments; Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -24416,6 +24932,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE erp_user IN SCHEMA public GRANT SELECT,INSERT,
 --
 
 
+
 --
 -- PostgreSQL database dump
 --
@@ -24551,6 +25068,8 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 116	2026_12_11_000400_company_document_colors	103
 117	2026_12_11_000500_company_login_cards	104
 118	2026_12_12_000100_person_name_parts	105
+119	2026_12_11_000300_accounting_sync	106
+120	2026_12_11_000400_payment_gateways	107
 \.
 
 
@@ -24801,6 +25320,11 @@ e7646dd3-5322-43ac-8fd8-f5768fdf6544	payment_batches.view	Ver lotes de pago	Cons
 d4614d76-1c63-476a-8fb5-c427121f3dd6	payment_batches.approve	Aprobar lotes de pago	Aprobar o rechazar lotes de pago (sujeto a segregación de funciones respecto al creador).	2026-11-27 00:09:09.101196+00
 ddd0283d-be4b-4306-85ff-1ba8c270ea88	payment_batches.confirm	Confirmar lotes de pago	Confirmar y aplicar el pago masivo liquidando las cuentas por pagar asociadas.	2026-11-27 00:09:09.101196+00
 6832ed03-761f-4fe3-9e8d-8c7801a8e1ab	tenant.backup	Copia completa de los datos	Generar y descargar la copia completa de los datos y archivos de la empresa. Queda en auditoría y se avisa a los demás administradores.	2026-12-10 16:40:46.492272+00
+c2be2d75-ba33-4cca-92a4-06a796ade528	accounting_sync.view	Ver el envío contable	Ver los hechos contables enviados al SaaS contable y los que fallaron.	2026-12-12 19:39:54.033971+00
+5d42f0bc-5057-46f9-bb95-d6387f06bd8a	accounting_sync.manage	Gestionar el envío contable	Configurar la conexión con el SaaS contable, el mapeo de cuentas y reenviar hechos.	2026-12-12 19:39:54.033971+00
+efe3df5e-5dc2-46ac-ac35-fc4727e9311e	accounting_sync.export	Exportar el envío contable	Exportar la lista de hechos contables enviados.	2026-12-12 19:39:54.033971+00
+efd215ae-e362-4ecc-ade8-f7aea2452507	payment_gateways.view	Ver las pasarelas de pago	Ver qué pasarelas están conectadas y los intentos de pago del portal.	2026-12-12 19:39:54.485181+00
+a4b13553-f633-4466-852f-272d78c5c793	payment_gateways.manage	Gestionar las pasarelas de pago	Conectar, activar y desactivar Izipay, Mercado Pago o PayPal y sus credenciales.	2026-12-12 19:39:54.485181+00
 \.
 
 
@@ -24821,7 +25345,7 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AG
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 118, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 120, true);
 
 
 --
