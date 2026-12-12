@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Check, Clock, FileText, Lock, Pencil, Plus, Upload } from "lucide-react";
+import { ArrowLeft, Check, Clock, FileText, Pencil, Plus, Upload } from "lucide-react";
 import { ApiError, apiFetch, apiFetchLater } from "@/lib/api";
 import { customerName, money, shortDate, stateOf, takeFlash } from "@/lib/commercial";
 import { dateTime, firstError } from "@/lib/crm";
@@ -13,7 +13,7 @@ import {
 } from "@/lib/operations";
 import { useAccess } from "@/lib/access-context";
 import {
-  Badge, Btn, Card, Kpi, Kpis, Kv, LoadError, Notice, PageHead, Screen, StateTrack, TD, TH, Tabs, Timeline, Who, deniedText, useToasts,
+  Badge, Btn, Card, Kpi, Kpis, Kv, LoadError, Notice, PageHead, Screen, StateTrack, TD, TH, Tabs, Timeline, Who, useToasts,
 } from "@/components/ui/proto";
 import { SortableBoard } from "@/components/ui/sortable-cards";
 import { MaterialsCard } from "@/components/dashboard/inventory/MaterialsCard";
@@ -206,6 +206,8 @@ export default function ProjectDetail() {
   const available = PROJECT_MOVES.filter((transition) => transition.from.includes(status));
   // Las tareas tienen su propio permiso: quien ejecuta las trabaja sin poder pausar el proyecto.
   const canManage = !accessLoading && can("tasks.manage");
+  // Sin permiso de ver entregables la pestaña no se muestra.
+  const deliverablesHidden = !accessLoading && !can("deliverables.view");
   const closedNote = open ? undefined : "Proyecto cerrado";
 
   const boardTasks = project.tasks.filter((task) => task.status !== "CANCELLED");
@@ -259,7 +261,7 @@ export default function ProjectDetail() {
           ["plan", "Plan", service.milestones.filter((m) => m.status !== "CANCELLED").length],
           ["horas", "Horas", hoursTotal],
           ["costos", "Costos", costsTotal],
-          ["entregables", "Entregables", deliverables?.length ?? null],
+          ...(deliverablesHidden ? [] : [["entregables", "Entregables", deliverables?.length ?? null] as [string, string, number | null]]),
           ["equipo", "Equipo y especialistas", service.members.length + service.external.filter((a) => a.status !== "CANCELLED").length],
           ["bitacora", "Bitácora", service.logs.length],
           ["cambios", "Cambios", service.change_requests.length],
@@ -294,11 +296,6 @@ export default function ProjectDetail() {
                       >
                         <Pencil size={13} />
                       </button>
-                    )}
-                    {!canManage && !accessLoading && open && task.status !== "DONE" && (
-                      <span title={deniedText("tasks.manage")} aria-label={deniedText("tasks.manage")} className="app-muted -mr-1 -mt-0.5 grid h-6 w-6 shrink-0 cursor-not-allowed place-items-center opacity-60">
-                        <Lock size={12} aria-hidden="true" />
-                      </span>
                     )}
                   </div>
                   <div className="app-muted flex flex-wrap items-center justify-between gap-1.5 text-xs">
@@ -387,7 +384,7 @@ export default function ProjectDetail() {
         </Card>
       </div>
 
-      {tab === "entregables" && (
+      {tab === "entregables" && !deliverablesHidden && (
         <Card
           title="Entregables"
           flush

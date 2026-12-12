@@ -12,6 +12,13 @@ import type { TimeEntryOptions, TimeSummary } from "@/types/operations";
 
 type Tab = "mine" | "approve" | "costs" | "all" | "all-costs";
 
+/** Pestañas que exigen un permiso: sin él, no se muestran. */
+const TAB_PERMISSION: Partial<Record<Tab, string>> = {
+  approve: "time_entries.approve",
+  costs: "cost_entries.view",
+  "all-costs": "cost_entries.view",
+};
+
 
 /** Horas y costos: registrar las horas propias y aprobar las de los demás y los costos. */
 export default function Timesheets() {
@@ -64,13 +71,13 @@ export default function Timesheets() {
       <Tabs
         value={tab}
         onChange={(next) => setTab(next as Tab)}
-        tabs={[
+        tabs={([
           ["mine", "Mis horas", summary?.mine ?? null],
           ["approve", "Horas por aprobar", summary?.to_approve ?? null],
           ["costs", "Costos por aprobar", summary?.costs_to_approve ?? null],
           ["all", "Todas las horas", null],
           ["all-costs", "Todos los costos", null],
-        ]}
+        ] as [Tab, string, number | null][]).filter(([id]) => !TAB_PERMISSION[id] || allowed(TAB_PERMISSION[id]))}
       />
 
       {tab === "mine" && (

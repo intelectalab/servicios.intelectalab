@@ -10,7 +10,7 @@ import { RUN_STATES, TEMPLATES, conditionText, type WorkflowRule, type WorkflowR
 import { exportCsv, exportXlsx, fetchAllPages, recordExport, type ExportColumn } from "@/lib/export-table";
 import {
   Badge, Btn, Card, Chip, DataTable, ExportButtons, FilterSelect, Filters, LoadError, PAGE_SIZES, PageHead, Pager, Screen,
-  applySort, deniedText, useToasts, type Column, type SortState,
+  applySort, useToasts, type Column, type SortState,
 } from "@/components/ui/proto";
 import { ColumnFilterBar, addColumnFilter, applyFilters, useServerColumnFilters } from "@/components/dashboard/ColumnFilters";
 import { WorkflowModal, type WorkflowDraft } from "@/components/dashboard/workflows/WorkflowModal";
@@ -200,13 +200,15 @@ export default function WorkflowsView() {
                     <strong className="font-semibold">{rule.name}</strong>
                     {!rule.active && <small className="app-muted ml-2 text-xs">Inactivo</small>}
                   </div>
-                  <Switch
-                    on={rule.active}
-                    label={`Activar ${rule.name}`}
-                    disabled={!canManage || toggling === rule.id}
-                    title={canManage ? undefined : deniedText("workflows.manage")}
-                    onChange={(next) => toggle(rule, next)}
-                  />
+                  {/* Sin permiso de gestionar, el interruptor no se muestra: el estado ya se lee en «Inactivo». */}
+                  {canManage && (
+                    <Switch
+                      on={rule.active}
+                      label={`Activar ${rule.name}`}
+                      disabled={toggling === rule.id}
+                      onChange={(next) => toggle(rule, next)}
+                    />
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Node icon={<Zap size={13} />} step="Cuando" tone="bg-[var(--p-brand-soft)] text-[color:var(--p-brand-text)]">{rule.trigger_label}</Node>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpRight, ClipboardList, Coins, Copy, Database, Download, FolderKanban, HardDriveDownload, History, LifeBuoy, Lock, RefreshCw, RotateCcw, Wrench } from "lucide-react";
+import { ArrowUpRight, ClipboardList, Coins, Copy, Database, Download, FolderKanban, HardDriveDownload, History, LifeBuoy, RefreshCw, RotateCcw, Wrench } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { APP_HEADERS } from "@/lib/auth";
 import { useAccess } from "@/lib/access-context";
@@ -311,6 +311,7 @@ export function BackupSettings({ toast }: { toast: (text: string, tone?: "succes
   const lastReady = data.backups.find((row) => row.status === "READY");
   const stale = !data.last_download || data.last_download.days >= data.reminder_days;
   const canExport = can("reports.export");
+  const quickAllowed = canExport ? QUICK.filter((item) => can(item.permission)) : [];
 
   const backupTitle = !canBackup
     ? deniedText("tenant.backup")
@@ -410,7 +411,7 @@ export function BackupSettings({ toast }: { toast: (text: string, tone?: "succes
               <span>{downloading === lastReady.id ? "Descargando…" : "Descargar la última copia"}</span>
             </Btn>
           )}
-          <span title={!canBackup ? deniedText("tenant.backup") : data.restore_open ? "Tu empresa ya tiene un pedido de restauración abierto: soporte te escribirá por correo" : "Pide a soporte volver los datos a una fecha y hora anterior"}>
+          <span title={data.restore_open ? "Tu empresa ya tiene un pedido de restauración abierto: soporte te escribirá por correo" : "Pide a soporte volver los datos a una fecha y hora anterior"}>
             <Btn variant="secondary" permission="tenant.backup" disabled={data.restore_open} onClick={openRestore}>
               <RotateCcw size={16} />
               <span>{data.restore_open ? "Restauración pedida" : "Pedir una restauración"}</span>
@@ -438,7 +439,8 @@ export function BackupSettings({ toast }: { toast: (text: string, tone?: "succes
           </p>
         </div>
 
-        <div className="mt-5">
+        {/* Solo los reportes que el rol puede exportar; sin ninguno, el bloque no se muestra. */}
+        {quickAllowed.length > 0 && <div className="mt-5">
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <p className="app-muted text-[10.5px] font-semibold uppercase tracking-[.08em]">Exportar datos rápidos</p>
             <Link href="/reports" className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[color:var(--p-brand-text)] hover:underline">
@@ -446,29 +448,26 @@ export function BackupSettings({ toast }: { toast: (text: string, tone?: "succes
             </Link>
           </div>
           <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-            {QUICK.map((item) => {
-              const allowed = can(item.permission) && canExport;
-              const reason = !can(item.permission) ? deniedText(item.permission) : !canExport ? deniedText("reports.export") : `Descargar el reporte completo de ${item.title.toLowerCase()} en Excel`;
+            {quickAllowed.map((item) => {
               return (
                 <button
                   key={item.report}
                   type="button"
-                  title={reason}
-                  disabled={!allowed || exporting !== null}
+                  title={`Descargar el reporte completo de ${item.title.toLowerCase()} en Excel`}
+                  disabled={exporting !== null}
                   onClick={() => quickExport(item.report, item.title)}
                   className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition hover:shadow-[0_6px_16px_rgba(8,25,55,.10)] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:shadow-none ${QUICK_TONES[item.report]}`}
                 >
                   <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg text-white ${item.tone}`}>{item.icon}</span>
                   <span className="grid min-w-0">
                     <strong className="truncate text-[13px] font-semibold">{exporting === item.report ? "Exportando…" : item.title}</strong>
-                    <small className="app-muted truncate text-[11.5px]">{allowed ? item.sub : "Sin permiso"}</small>
+                    <small className="app-muted truncate text-[11.5px]">{item.sub}</small>
                   </span>
-                  {!allowed && <Lock size={13} className="app-muted ml-auto shrink-0" aria-hidden="true" />}
                 </button>
               );
             })}
           </div>
-        </div>
+        </div>}
       </Card>
 
       <Card

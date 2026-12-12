@@ -7,7 +7,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {
-  AlertCircle, ArrowDown, ArrowUp, Check, Filter as FilterIcon, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, GripVertical, Info, Loader2, Lock, MoreVertical, Pin, PinOff,
+  AlertCircle, ArrowDown, ArrowUp, Check, Filter as FilterIcon, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, GripVertical, Info, Loader2, MoreVertical, Pin, PinOff,
   Search, Upload, X,
 } from "lucide-react";
 import Link from "next/link";
@@ -99,28 +99,27 @@ export function btnClass(variant: BtnVariant = "primary", size: "md" | "sm" = "m
 /** Mensaje que ve quien pasa el cursor por una acción que su rol no permite. */
 export const deniedText = (permission: string) => `Tu rol no tiene permiso ${permission}`;
 
-/**
- * Si se indica `permission` y el rol del usuario no lo tiene, devuelve el mensaje a mostrar.
- * Como en el prototipo, la acción no se esconde: queda a la vista, deshabilitada, con candado y su motivo.
- */
+/** Si se indica `permission` y el rol del usuario no lo tiene, devuelve el mensaje del motivo. */
 export function useDenied(permission?: string) {
   const { can, loading } = useAccess();
   return permission && !loading && !can(permission) ? deniedText(permission) : undefined;
 }
 
-/** Enlace con aspecto de botón; sin el permiso queda deshabilitado, con candado y su motivo. */
+/**
+ * Sin el permiso, la acción no se muestra: el rol solo ve lo que puede usar (decisión del 12/12,
+ * en lugar del candado del prototipo). Mientras se cargan los permisos tampoco aparece.
+ */
+function useHidden(permission?: string) {
+  const { can, loading } = useAccess();
+  return Boolean(permission) && (loading || !can(permission!));
+}
+
+/** Enlace con aspecto de botón; sin el permiso no se muestra. */
 export function LinkBtn({
   href, permission, variant = "primary", size = "md", children,
 }: { href: string; permission?: string; variant?: BtnVariant; size?: "md" | "sm"; children: ReactNode }) {
-  const denied = useDenied(permission);
-  if (!denied) return <Link href={href} className={btnClass(variant, size)}>{children}</Link>;
-
-  return (
-    <span className={`${btnClass(variant, size)} cursor-not-allowed opacity-45`} aria-disabled="true" title={denied}>
-      {children}
-      <Lock size={13} className="-ml-0.5 shrink-0" aria-hidden="true" />
-    </span>
-  );
+  if (useHidden(permission)) return null;
+  return <Link href={href} className={btnClass(variant, size)}>{children}</Link>;
 }
 
 export function Btn({
@@ -129,19 +128,10 @@ export function Btn({
   variant?: BtnVariant;
   size?: "md" | "sm";
   block?: boolean;
-  /** Permiso que exige la acción: sin él el botón queda deshabilitado, con candado y el motivo al pasar el cursor. */
+  /** Permiso que exige la acción: sin él el botón no se muestra. */
   permission?: string;
 }) {
-  const denied = useDenied(permission);
-  if (denied) {
-    return (
-      <button type={type} className={`${btnClass(variant, size, block)} ${className}`} {...props} disabled aria-disabled="true" title={denied}>
-        {children}
-        <Lock size={13} className="-ml-0.5 shrink-0" aria-hidden="true" />
-      </button>
-    );
-  }
-
+  if (useHidden(permission)) return null;
 
   return (
     <button type={type} className={`${btnClass(variant, size, block)} ${className}`} {...props} disabled={disabled} title={title}>

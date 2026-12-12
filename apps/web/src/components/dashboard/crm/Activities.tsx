@@ -54,7 +54,7 @@ export function DueChip({ activity }: { activity: Activity }) {
   return null;
 }
 
-/** Casilla redonda que marca una actividad como realizada (o la reabre). Sin permiso queda con candado. */
+/** Casilla redonda que marca una actividad como realizada (o la reabre). Sin permiso solo muestra el estado. */
 export function ActivityCheck({ activity, busy, onToggle }: { activity: Activity; busy?: boolean; onToggle: (activity: Activity) => void }) {
   const { can, loading } = useAccess();
   const denied = !loading && !can("activities.manage");
@@ -64,21 +64,32 @@ export function ActivityCheck({ activity, busy, onToggle }: { activity: Activity
     onToggle(activity);
   }
 
+  // Sin permiso de gestionar: solo se ve si está realizada, sin botón.
+  if (denied) {
+    return activity.done ? (
+      <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border border-[#1B8FC9] bg-[#1B8FC9] text-[#fff]" title="Realizada">
+        <Check size={13} aria-hidden="true" />
+      </span>
+    ) : (
+      <span className="h-[22px] w-[22px] shrink-0 rounded-full border border-[color:var(--p-field-border)]" title="Pendiente" />
+    );
+  }
+
   return (
     <button
       type="button"
       onClick={click}
-      disabled={busy || denied}
+      disabled={busy}
       aria-pressed={activity.done}
       aria-label={activity.done ? `Reabrir: ${activity.subject}` : `Marcar realizada: ${activity.subject}`}
-      title={denied ? deniedText("activities.manage") : activity.done ? "Realizada: pulsa para reabrirla" : "Marcar realizada"}
+      title={activity.done ? "Realizada: pulsa para reabrirla" : "Marcar realizada"}
       className={`grid h-[22px] w-[22px] shrink-0 cursor-pointer place-items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
         activity.done
           ? "border-[#1B8FC9] bg-[#1B8FC9] text-[#fff]"
           : "border-[color:var(--p-field-border)] bg-[var(--app-surface)] text-[color:var(--app-muted)] hover:border-[#1B8FC9]"
       }`}
     >
-      {denied ? <Lock size={11} aria-hidden="true" /> : activity.done ? <Check size={13} aria-hidden="true" /> : null}
+      {activity.done ? <Check size={13} aria-hidden="true" /> : null}
     </button>
   );
 }

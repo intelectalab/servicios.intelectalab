@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
-import { List, Lock, SquareKanban } from "lucide-react";
-import { deniedText, type Tone } from "@/components/ui/proto";
+import { List, SquareKanban } from "lucide-react";
+import { type Tone } from "@/components/ui/proto";
 import { readView, saveView, type ViewMode } from "@/lib/crm";
 
 /**
@@ -121,18 +121,10 @@ export function Kanban<T>({
   );
 }
 
-/** "Mover a…" de una tarjeta que el rol no puede mover: se ve, deshabilitado, con candado y su motivo. */
+/** "Mover a…" de una tarjeta que el rol no puede mover: no se muestra (solo se ve lo que se puede usar). */
 export function MoveLocked({ permission }: { permission: string }) {
-  return (
-    <span
-      aria-disabled="true"
-      title={deniedText(permission)}
-      className="app-muted flex h-[30px] w-full cursor-not-allowed items-center justify-between rounded-md border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] px-2 text-xs opacity-60"
-    >
-      Mover a…
-      <Lock size={12} aria-hidden="true" />
-    </span>
-  );
+  void permission;
+  return null;
 }
 
 const viewListeners = new Set<() => void>();

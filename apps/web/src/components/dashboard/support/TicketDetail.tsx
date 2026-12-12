@@ -13,7 +13,7 @@ import {
 } from "@/lib/support";
 import { useAccess } from "@/lib/access-context";
 import {
-  Badge, Btn, Card, Chip, INPUT, Kv, LoadError, PageHead, Screen, StateTrack, Timeline, Who, deniedText, useToasts,
+  Badge, Btn, Card, Chip, INPUT, Kv, LoadError, PageHead, Screen, StateTrack, Timeline, Who, useToasts,
 } from "@/components/ui/proto";
 import { SortableBoard } from "@/components/ui/sortable-cards";
 import { ReasonModal } from "@/components/dashboard/crm/CrmModals";
@@ -252,8 +252,9 @@ export default function TicketDetail() {
                 )}
                 {status === "CLOSED" ? (
                   <p className="app-muted text-[12.5px]">Ticket cerrado: reábrelo para seguir la conversación.</p>
-                ) : (
-                  <div className="grid gap-2" title={canAnswer ? undefined : deniedText("tickets.manage")}>
+                ) : canAnswer && (
+                  // Sin permiso de gestionar tickets solo se lee la conversación.
+                  <div className="grid gap-2">
                     <textarea
                       className={INPUT}
                       rows={3}
@@ -262,13 +263,12 @@ export default function TicketDetail() {
                       placeholder="Escribe una respuesta…"
                       aria-label="Respuesta"
                       maxLength={5000}
-                      disabled={!canAnswer || busy}
+                      disabled={busy}
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <label className="relative inline-flex cursor-pointer items-center gap-2 text-[13px]">
-                        <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} disabled={!canAnswer} className="h-4 w-4 accent-[#1B8FC9]" />
+                        <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} className="h-4 w-4 accent-[#1B8FC9]" />
                         <span>Nota interna</span>
-                        {!canAnswer && !accessLoading && <Lock size={12} className="app-muted" aria-label={deniedText("tickets.manage")} />}
                       </label>
                       <Btn onClick={send} permission="tickets.manage" disabled={busy}>Enviar</Btn>
                     </div>

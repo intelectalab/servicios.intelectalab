@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Lock } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { customerDocument, customerName, isoDateFromNow, money } from "@/lib/commercial";
 import { LOSS_REASONS, fieldErrors, firstError, leadName } from "@/lib/crm";
@@ -630,23 +629,23 @@ export function ConvertOpportunityModal({
           </div>
         </div>
 
-        <div className={`${RADIO_CARD} ${mode === "CREATE" ? on : off} ${cannotCreate || fixed ? "opacity-55" : ""}`} title={cannotCreate}>
+        {/* Sin permiso de crear en Clientes y actores, esta opción no se muestra. */}
+        {!cannotCreate && <div className={`${RADIO_CARD} ${mode === "CREATE" ? on : off} ${fixed ? "opacity-55" : ""}`}>
           <input
             type="radio"
             name="convert-mode"
             id="convert-create"
             className="mt-1 accent-[#1B8FC9]"
             checked={mode === "CREATE"}
-            disabled={Boolean(cannotCreate) || fixed}
+            disabled={fixed}
             onChange={() => setMode("CREATE")}
           />
           <div className="grid min-w-0 flex-1 gap-1.5">
             <label htmlFor="convert-create" className="flex cursor-pointer items-center gap-1.5 font-semibold">
               Crear organización + cliente
-              {cannotCreate && <Lock size={13} aria-hidden="true" />}
             </label>
             <small className="app-muted">
-              {cannotCreate ?? "Se crea la organización con rol Cliente y, si el lead tiene contacto, una persona con rol Contacto."}
+              Se crea la organización con rol Cliente y, si el lead tiene contacto, una persona con rol Contacto.
             </small>
             {mode === "CREATE" && (
               <FormGrid>
@@ -662,7 +661,7 @@ export function ConvertOpportunityModal({
               </FormGrid>
             )}
           </div>
-        </div>
+        </div>}
       </fieldset>
     </Modal>
   );

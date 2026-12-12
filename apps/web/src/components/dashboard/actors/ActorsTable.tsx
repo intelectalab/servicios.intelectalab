@@ -2,12 +2,12 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type FocusEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, Building2, Eye, EyeOff, Filter, GripVertical, Loader2, Lock, MoreVertical, Pencil, Pin, PinOff, Plus, Trash2, User, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Building2, Eye, EyeOff, Filter, GripVertical, Loader2, MoreVertical, Pencil, Pin, PinOff, Plus, Trash2, User, X } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { stateOf } from "@/lib/commercial";
 import { poppins } from "@/lib/fonts";
 import { ACTOR_ENTITY, ACTOR_STATES, DOCUMENT_TYPES, ROLE_LABELS, ROLE_TONES, actorDocument, actorRelation, actorSubtitle } from "@/lib/actors";
-import { Badge, Chip, TD, TH, deniedText, type SortState } from "@/components/ui/proto";
+import { Badge, Chip, TD, TH, type SortState } from "@/components/ui/proto";
 import { PickSelect } from "@/components/ui/pick-select";
 import type { Actor } from "@/types/actor";
 import type { CustomFieldDefinition } from "@/types/custom-field";
@@ -442,17 +442,8 @@ export function ActorsTable({
         onDoubleClick={canEdit && !isEditing ? startEdit : undefined}
       >
         {!editable && key !== "roles" ? (
-          // Sin permiso de edición el lápiz no desaparece: sale con candado y su motivo.
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">{content}</div>
-            <span
-              title={deniedText("core.manage")}
-              aria-label={deniedText("core.manage")}
-              className="app-muted shrink-0 cursor-not-allowed rounded p-1 opacity-0 group-hover/cell:opacity-60 max-sm:opacity-60"
-            >
-              <Lock size={12} aria-hidden="true" />
-            </span>
-          </div>
+          // Sin permiso de edición solo se ve el dato, sin lápiz.
+          <div className="min-w-0">{content}</div>
         ) : canEdit && !isEditing ? (
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">{content}</div>
@@ -655,19 +646,16 @@ export function ActorsTable({
                 >
                   <EyeOff size={14} className="app-muted" /> Ocultar columna
                 </button>
-                <button
+                {canDelete && <button
                   type="button"
-                  disabled={!canDelete}
-                  title={canDelete ? undefined : deniedText("core.delete")}
                   onClick={() => {
                     onRequestDeleteCustomField(definition);
                     setOpenMenu(null);
                   }}
-                  className={`${MENU_ITEM} text-[color:var(--p-danger-text)] disabled:cursor-not-allowed disabled:opacity-45`}
+                  className={`${MENU_ITEM} text-[color:var(--p-danger-text)]`}
                 >
                   <Trash2 size={14} /> Eliminar columna
-                  {!canDelete && <Lock size={13} className="ml-auto shrink-0" aria-hidden="true" />}
-                </button>
+                </button>}
               </>
             )}
           </div>,
@@ -726,19 +714,18 @@ export function ActorsTable({
                 </button>
                 {addMenuOpen && createPortal(
                   <div ref={addListRef} style={place} className={`${poppins.className} ${MENU} w-60`}>
-                    <button
-                      type="button"
-                      disabled={!editable}
-                      title={editable ? undefined : deniedText("core.manage")}
-                      onClick={() => {
-                        setAddMenuOpen(false);
-                        onAddCustomField();
-                      }}
-                      className={`${MENU_ITEM} disabled:cursor-not-allowed disabled:opacity-45`}
-                    >
-                      <Plus size={14} className="app-muted" /> Agregar columna nueva
-                      {!editable && <Lock size={13} className="ml-auto shrink-0" aria-hidden="true" />}
-                    </button>
+                    {editable && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddMenuOpen(false);
+                          onAddCustomField();
+                        }}
+                        className={MENU_ITEM}
+                      >
+                        <Plus size={14} className="app-muted" /> Agregar columna nueva
+                      </button>
+                    )}
                     <div className="my-1 border-t border-[color:var(--app-border)]" />
                     <p className="app-muted px-3 py-1 text-[10px] font-semibold uppercase tracking-wide">Columnas ocultas</p>
                     {hidden.length === 0 ? (
