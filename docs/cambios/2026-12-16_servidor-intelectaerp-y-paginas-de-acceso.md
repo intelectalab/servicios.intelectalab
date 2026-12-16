@@ -103,7 +103,26 @@ En local, con el navegador, se probó:
 
 Nada de esto está todavía en el servidor: hay que commitearlo y subirlo.
 
-## 7. Pendiente
+## 7. ClamAV activado en intelectaerp.com
+
+- **Instalación:** `clamav-daemon` y `clamav-freshclam`.
+  - Las firmas se bajaron al instalar y se actualizan solas (24 veces al día).
+  - `clamd` arranca con el servidor y ocupa unos 1.000 MB de RAM; quedan 6,1 GB disponibles.
+  - Su socket es `/var/run/clamav/clamd.ctl`; el límite de 25 MB alcanza para los 20 MB que acepta el sistema.
+- **En el `.env`:** `DOCUMENTS_ANTIVIRUS=clamav`, `CLAMAV_SOCKET=/var/run/clamav/clamd.ctl` y `CLAMAV_TIMEOUT=30`. Copia del anterior en `/root/env_antes_clamav`.
+- **Prueba con EICAR**, el archivo de prueba estándar e inofensivo, usando el mismo `AntivirusScanner` que usa el sistema al subir archivos:
+  - EICAR → `INFECTED CLAMAV Eicar-Test-Signature`;
+  - un archivo limpio → `CLEAN CLAMAV`.
+- **Archivos que ya estaban:** había 20; 11 analizados con el simulado y 9 en `PENDING` sin analizar. Se revisaron todos con `documents:rescan --engine=all`: 20 limpios, ninguno en cuarentena.
+- **`documents:rescan` no funciona con la cuenta de la aplicación:**
+  - desde la migración de Documentos, `erp_app` solo puede agregar filas en `file_objects` (`REVOKE UPDATE, DELETE`), y el comando necesita cambiar el resultado del antivirus;
+  - pasa igual en producción, donde nunca se había corrido;
+  - por decisión de la usuaria se corrió **una vez con la cuenta dueña de la base** (`erp_user`), sin cambiar la protección. Hay que saltarse la configuración en caché para que tome esa cuenta:
+    `sudo -u www-data env HOME=/tmp APP_CONFIG_CACHE=/tmp/sin-cache-config.php DB_USERNAME=erp_user DB_PASSWORD=… php8.4 artisan documents:rescan --engine=all`
+- **Certificado HTTPS:** los avisos de Let's Encrypt (renovación fallida, vencimiento) llegan ahora al correo que dio la usuaria.
+- **servicios.intelectalab.com** sigue con el antivirus simulado.
+
+## 8. Pendiente
 
 - **Llave de despliegue en GitHub: hecho (16/12).** La usuaria agregó `/root/.ssh/github_erp.pub` como *Deploy key* de solo lectura. El servidor baja de GitHub (`main` sigue a `origin/main`, en `cda3663`). La primera copia del código se había pasado desde la PC con `git push`, sin avisar antes. Se despliega igual que en cubo:
   `APP_DIR=/var/www/intelectaerp.com PM2_NAME=intelectaerp-web DEPLOY_URL=https://intelectaerp.com bash infrastructure/deploy/deploy.sh --si`
