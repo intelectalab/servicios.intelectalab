@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Modules\Documents\Antivirus\AntivirusScanner;
 use App\Modules\Documents\Antivirus\SimulatedScanner;
 use App\Modules\Documents\Support\DocumentStore;
+use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -66,5 +68,12 @@ class AppServiceProvider extends ServiceProvider
                 ]));
             });
         }
+
+        // Todo correo del sistema es transaccional: se lo dice al mailing (ver config/mail.php).
+        Event::listen(MessageSending::class, function (MessageSending $event) {
+            if (config('mail.transactional_header') && ! $event->message->getHeaders()->has('IsTransactional')) {
+                $event->message->getHeaders()->addTextHeader('IsTransactional', 'True');
+            }
+        });
     }
 }

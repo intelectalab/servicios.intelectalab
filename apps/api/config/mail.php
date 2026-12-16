@@ -115,4 +115,14 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    /*
+    | Correo transaccional. Todo lo que envía el sistema (códigos de verificación, invitaciones,
+    | recuperar contraseña, avisos) es transaccional: la persona lo espera porque hizo algo.
+    | Con true se agrega a cada correo el encabezado `IsTransactional: True`, que el mailing
+    | (Elastic Email, clientes.srv-routing.com) usa para no tratarlo como marketing: sin enlace
+    | de baja y sin que la lista de bajas bloquee un código. Otros servidores SMTP lo ignoran.
+    */
+
+    'transactional_header' => (bool) env('MAIL_TRANSACTIONAL_HEADER', false),
+
 ];

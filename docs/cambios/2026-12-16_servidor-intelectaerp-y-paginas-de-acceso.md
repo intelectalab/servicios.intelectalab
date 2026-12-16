@@ -122,11 +122,31 @@ Nada de esto está todavía en el servidor: hay que commitearlo y subirlo.
 - **Certificado HTTPS:** los avisos de Let's Encrypt (renovación fallida, vencimiento) llegan ahora al correo que dio la usuaria.
 - **servicios.intelectalab.com** sigue con el antivirus simulado.
 
-## 8. Pendiente
+## 8. Correo por el mailing (Elastic Email)
+
+- **Conexión:** `/root/conectar_mailing.sh` en el servidor.
+  - Pide servidor, puerto, usuario y contraseña SMTP sin mostrarla.
+  - Guarda una copia del `.env` en `/root/env_antes_mailing_*` y manda un correo de prueba.
+  - Si el mailing rechaza la prueba, deja el `.env` como estaba.
+- **Datos:** `smtp.elasticemail.com`, puerto 2525, remitente «IntelectaERP» `<soporte@intelectaerp.com>`.
+- **La contraseña SMTP no es la del panel.** Se crea en Definições → SMTP → «Crear credenciales SMTP». El primer intento, con la contraseña del panel, dio `535 Authentication failed`.
+- **DNS del dominio** (ya estaba): SPF con `include:srv-routing.com`, DKIM en `api._domainkey`, DMARC `p=none` y `tracking.intelectaerp.com` → `clientes.srv-routing.com`.
+- **Primeros envíos:**
+  - la primera prueba rebotó en el mailing; después de que la usuaria lo resolvió en el panel, llegó a Gmail, pero en spam;
+  - causas: dominio sin historial y que el mailing lo trató como marketing, con enlace de baja y seguimiento.
+- **Encabezado `IsTransactional: True`:**
+  - con `MAIL_TRANSACTIONAL_HEADER=true`, el sistema se lo agrega a cada correo (`config/mail.php`, y en `AppServiceProvider` un listener de `MessageSending`);
+  - es lo que la ayuda de Elastic Email pide para el correo transaccional enviado por SMTP;
+  - el sistema no envía boletines: todo lo que manda es transaccional;
+  - el seguimiento de aperturas y clics se apaga aparte, en el panel;
+  - en servicios.intelectalab.com queda en `false` (su servidor de correo no lo usa);
+  - prueba: `TransactionalMailHeaderTest`.
+- **Para salir de spam:** marcar «No es spam», revisar en Gmail («Mostrar original») que SPF, DKIM y DMARC den PASS, y opcionalmente registrar el dominio en Google Postmaster Tools.
+
+## 9. Pendiente
 
 - **Llave de despliegue en GitHub: hecho (16/12).** La usuaria agregó `/root/.ssh/github_erp.pub` como *Deploy key* de solo lectura. El servidor baja de GitHub (`main` sigue a `origin/main`, en `cda3663`). La primera copia del código se había pasado desde la PC con `git push`, sin avisar antes. Se despliega igual que en cubo:
   `APP_DIR=/var/www/intelectaerp.com PM2_NAME=intelectaerp-web DEPLOY_URL=https://intelectaerp.com bash infrastructure/deploy/deploy.sh --si`
-- **Correo del mailing nuevo:** poner en `apps/api/.env` los datos SMTP de clientes.srv-routing.com y un remitente `@intelectaerp.com`, y correr `php8.4 artisan config:cache`.
 - **El cambio de servidor:** servicios.intelectalab.com sigue recibiendo datos, así que la copia del 16/12 se va quedando atrás. Falta decidir cuándo:
   - congelar el servidor viejo;
   - volver a copiar los datos;
