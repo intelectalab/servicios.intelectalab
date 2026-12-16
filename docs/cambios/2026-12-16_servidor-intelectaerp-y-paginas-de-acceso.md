@@ -143,7 +143,27 @@ Nada de esto está todavía en el servidor: hay que commitearlo y subirlo.
   - prueba: `TransactionalMailHeaderTest`.
 - **Para salir de spam:** marcar «No es spam», revisar en Gmail («Mostrar original») que SPF, DKIM y DMARC den PASS, y opcionalmente registrar el dominio en Google Postmaster Tools.
 
-## 9. Pendiente
+- **Remitente:** desde el 16/12 los correos salen como `notificaciones@intelectaerp.com` (el remitente predeterminado del dominio en el mailing). El usuario SMTP sigue siendo `soporte@intelectaerp.com`. Copia del `.env` anterior en `/root/env_antes_remitente`.
+
+## 9. Respaldo diario
+
+- **Programación:** `/etc/cron.d/intelectaerp-respaldo` corre `infrastructure/deploy/backup.sh diario` todos los días a las 09:30 hora del servidor (Europe/Berlin).
+  - Equivale a las 03:30 en Lima; en el verano europeo, a las 04:30.
+  - Se usa la hora del servidor porque el cron de Debian no admite `CRON_TZ`.
+- **Contenido:** base de datos, `.env`, sitio de nginx y archivos subidos, en `/root/backups/erp`.
+  - Se conservan los 30 últimos (`BACKUP_KEEP=30`), contando también los que hace el despliegue.
+  - Cada respaldo pesa unos 4,5 MB; el disco tiene 92 GB libres.
+- **Registro:** `/var/log/intelectaerp-respaldo.log`, rotado una vez al mes (se guardan 6).
+- **Consola:** la lista de respaldos se ve en Plataforma → Respaldo y mantenimiento.
+- **Prueba (16/12):** se corrió una vez el mismo comando y su base se restauró en una base temporal, que después se borró. Coincidieron:
+  - 9 empresas, 26 usuarios, 20 archivos y 114 migraciones, igual que la base en uso;
+  - los archivos subidos (26) y los 3 de configuración también estaban.
+- **Copia fuera del servidor: no hay, por decisión de la usuaria («por ahora no»).** Si el servidor se pierde, se pierden también los respaldos. Opciones si se retoma:
+  - cubo, con un usuario limitado (es un cambio en el servidor compartido);
+  - Google Drive con rclone;
+  - Backblaze B2 o S3.
+
+## 10. Pendiente
 
 - **Llave de despliegue en GitHub: hecho (16/12).** La usuaria agregó `/root/.ssh/github_erp.pub` como *Deploy key* de solo lectura. El servidor baja de GitHub (`main` sigue a `origin/main`, en `cda3663`). La primera copia del código se había pasado desde la PC con `git push`, sin avisar antes. Se despliega igual que en cubo:
   `APP_DIR=/var/www/intelectaerp.com PM2_NAME=intelectaerp-web DEPLOY_URL=https://intelectaerp.com bash infrastructure/deploy/deploy.sh --si`
@@ -151,4 +171,4 @@ Nada de esto está todavía en el servidor: hay que commitearlo y subirlo.
   - congelar el servidor viejo;
   - volver a copiar los datos;
   - redirigir servicios.intelectalab.com a intelectaerp.com.
-- **Buzones `@intelectaerp.com`:** el MX apunta a un servidor sin correo.
+- **Buzones `@intelectaerp.com`:** el MX apunta a un servidor sin correo. El mailing tiene «Emails entrantes» (Definições), que reenvía lo que llega a una bandeja o una URL; para usarlo, el MX debe apuntar al servidor de entrada del mailing.
