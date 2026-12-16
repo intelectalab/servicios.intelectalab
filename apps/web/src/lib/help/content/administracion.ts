@@ -348,6 +348,7 @@ export const ADMIN_SECTIONS: HelpSection[] = [
           { label: "Reenviar invitación", text: "Envía un código nuevo; el anterior deja de servir." },
           { label: "Cambiar rol", text: "Cambia el rol del usuario dentro del portal." },
           { label: "Desactivar / Reactivar", text: "Quita o devuelve el acceso al portal; su historial se conserva." },
+          { label: "Quitar código / Exigir código", text: "Deja que un usuario ingrese solo con su contraseña, sin el código del correo, o se lo vuelve a pedir. Se marca «Ingresa sin código», queda en la auditoría y se ve en Seguridad. Si la política de la empresa exige el código a todos, se le sigue pidiendo." },
           { label: "Retirar", text: "En «Avisos del portal», deja de mostrar un aviso; queda en el historial como retirado." },
         ],
         steps: [
@@ -358,6 +359,7 @@ export const ADMIN_SECTIONS: HelpSection[] = [
           "Para comunicar algo, pulsa \"Publicar aviso\" y escribe el texto.",
         ],
         faqs: [
+          { q: "¿Un usuario del portal puede entrar sin el código del correo?", a: "Sí, si tu empresa lo decide: pulsa «Quitar código» en su fila. Solo lo puede hacer tu empresa, no el cliente desde su portal. Úsalo con cuidado: con su contraseña se ven las facturas, contratos y pagos del cliente." },
           { q: "¿Cuántos avisos ve el cliente?", a: "En el inicio del portal se ven los tres avisos vigentes más recientes." },
           { q: "¿Qué ve cada rol del portal?", a: "Portal Admin ve todo y administra usuarios; Portal Finanzas ve facturas, pagos y documentos; Portal Solo lectura consulta sin aprobar ni firmar. Una sección aparece solo si tu empresa tiene el módulo del que salen sus datos." },
         ],
@@ -607,7 +609,7 @@ export const GLOBAL_FAQS: HelpFaq[] = [
   },
   {
     q: "¿Cómo entra mi cliente al portal?",
-    a: "Invítalo en Administración → Usuarios del portal. Recibe un correo con un código válido por 7 días y siempre ingresa con verificación en dos pasos. Ve solo las secciones de su rol del portal.",
+    a: "Invítalo en Administración → Usuarios del portal. Recibe un correo con un código válido por 7 días e ingresa con verificación en dos pasos (tu empresa puede quitársela a un usuario con «Quitar código»). Ve solo las secciones de su rol del portal.",
   },
   {
     q: "¿Por qué se cerró mi sesión sola?",

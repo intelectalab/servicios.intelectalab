@@ -395,6 +395,56 @@ class PortalTest extends TestCase
         $this->patchJson("/api/v1/portal/users/{$viewer['id']}", ['status' => 'ACTIVE'])->assertStatus(422);
     }
 
+    public function test_company_can_let_one_portal_user_in_without_the_code(): void
+    {
+        Mail::fake();
+        $this->portalTenant();
+        $customerId = $this->makeCustomer();
+        $exempt = $this->portalUser($customerId);
+        $other = $this->portalUser($customerId, 'PORTAL_VIEWER');
+        $exemptId = DB::table('portal_users')->where('user_id', $exempt->id)->value('id');
+        $otherId = DB::table('portal_users')->where('user_id', $other->id)->value('id');
+
+        // El cliente, desde su portal, no puede quitarse el código (el campo no existe ahí).
+        $this->as($exempt);
+        $this->patchJson("/api/v1/portal/users/{$otherId}", ['mfa_exempt' => true])->assertOk();
+        $this->assertFalse((bool) DB::table('portal_users')->where('id', $otherId)->value('mfa_exempt'));
+
+        // Sin permiso de gestión, tampoco.
+        $this->as($this->makeUser('Gerencia', ['portal_users.view']));
+        $this->patchJson("/api/v1/portal-users/{$exemptId}", ['mfa_exempt' => true])->assertForbidden();
+
+        $this->as($this->makeUser('Administración', self::STAFF));
+        $this->patchJson("/api/v1/portal-users/{$exemptId}", ['mfa_exempt' => true])->assertOk()
+            ->assertJsonPath('mfa_exempt', true)->assertJsonPath('role', 'PORTAL_ADMIN')->assertJsonPath('status', 'ACTIVE');
+        $this->assertDatabaseHas('audit_logs', ['entity_id' => $exemptId, 'action' => 'portal_user.mfa_exempt']);
+        $summary = $this->getJson('/api/v1/portal-users/summary')->assertOk();
+        $this->assertSame([2, 1, 1], [$summary->json('active'), $summary->json('mfa'), $summary->json('mfa_exempt')]);
+        $this->as($this->makeUser('Auditoría', ['audit.view']));
+        $control = collect($this->getJson('/api/v1/security')->assertOk()->json('controls'))->firstWhere('key', 'portal_mfa');
+        $this->assertFalse($control['ok']);
+        $this->assertStringContainsString('1 usuario activo del portal ingresa sin código', $control['detail']);
+
+        // El eximido entra directo; el otro usuario del mismo cliente sigue con código.
+        $this->app['auth']->forgetGuards();
+        $login = $this->postJson('/api/v1/login', ['email' => $exempt->email, 'password' => 'Cliente123'])->assertOk();
+        $this->assertNull($login->json('mfa_required'));
+        $this->assertNotEmpty($login->json('token'));
+        Mail::assertNotSent(MfaCodeMail::class);
+        $this->assertTrue($this->postJson('/api/v1/login', ['email' => $other->email, 'password' => 'Cliente123'])->assertOk()->json('mfa_required'));
+
+        // Si la empresa exige el código a todos, la exención no aplica.
+        DB::table('tenants')->where('id', $this->tenantId)->update(['configuration' => json_encode(['security' => ['require_mfa_all' => true]])]);
+        $this->assertTrue($this->postJson('/api/v1/login', ['email' => $exempt->email, 'password' => 'Cliente123'])->assertOk()->json('mfa_required'));
+        DB::table('tenants')->where('id', $this->tenantId)->update(['configuration' => '{}']);
+
+        // Exigirlo de nuevo.
+        $this->as($this->makeUser('Administración 2', self::STAFF));
+        $this->patchJson("/api/v1/portal-users/{$exemptId}", ['mfa_exempt' => false])->assertOk()->assertJsonPath('mfa_exempt', false);
+        $this->app['auth']->forgetGuards();
+        $this->assertTrue($this->postJson('/api/v1/login', ['email' => $exempt->email, 'password' => 'Cliente123'])->assertOk()->json('mfa_required'));
+    }
+
     public function test_staff_screen_permissions_summary_export_and_notices(): void
     {
         $this->portalTenant();
@@ -405,7 +455,7 @@ class PortalTest extends TestCase
         $staff = $this->makeUser('Administración', self::STAFF);
 
         $this->as($manager);
-        $this->assertSame(['active' => 1, 'invited' => 1, 'customers' => 2, 'mfa' => 1], $this->getJson('/api/v1/portal-users/summary')->assertOk()->json());
+        $this->assertSame(['active' => 1, 'invited' => 1, 'customers' => 2, 'mfa' => 1, 'mfa_exempt' => 0, 'policy_requires_mfa' => false], $this->getJson('/api/v1/portal-users/summary')->assertOk()->json());
         $this->getJson('/api/v1/portal-users?status=ACTIVE')->assertOk()->assertJsonPath('total', 1);
         $this->getJson('/api/v1/portal-users?export=1')->assertForbidden();
         $this->postJson('/api/v1/portal-notices', ['body' => 'Mantenimiento el sábado'])->assertForbidden();

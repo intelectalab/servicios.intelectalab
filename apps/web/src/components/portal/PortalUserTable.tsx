@@ -19,6 +19,7 @@ export const PORTAL_USER_EXPORT = (backoffice: boolean): ExportColumn<PortalUser
   ...(backoffice ? [{ label: "Cliente", value: (row: PortalUserRow) => row.customer_name ?? "", width: 32 }] : []),
   { label: "Rol", value: (row) => row.role_name, width: 20, kind: "center" },
   { label: "Último acceso", value: (row) => (row.last_login_at ? shortDate(row.last_login_at) : ""), width: 16, kind: "center" },
+  ...(backoffice ? [{ label: "Código al ingresar", value: (row: PortalUserRow) => (row.mfa_exempt ? "No" : "Sí"), width: 16, kind: "center" as const }] : []),
   { label: "Estado", value: (row) => stateOf(PORTAL_USER_STATES, row.status)[0], width: 14, kind: "status", tone: (row) => excelTone(stateOf(PORTAL_USER_STATES, row.status)[1]) },
 ];
 
@@ -33,7 +34,7 @@ export function portalUserColumns({
   /** Permiso de la empresa para las acciones (en el portal no se usa). */
   permission?: string;
   busy: boolean;
-  onAction: (action: { kind: "role" | "status" | "resend"; row: PortalUserRow; status?: "ACTIVE" | "INACTIVE" }) => void;
+  onAction: (action: { kind: "role" | "status" | "resend" | "mfa"; row: PortalUserRow; status?: "ACTIVE" | "INACTIVE" }) => void;
 }): Column<PortalUserRow>[] {
   return [
     {
@@ -58,6 +59,9 @@ export function portalUserColumns({
             {row.status === "INVITED" && row.invite_expires_at && (
               <small className="app-muted text-xs">Invitación hasta {shortDate(row.invite_expires_at)}</small>
             )}
+            {backoffice && row.mfa_exempt && row.status !== "INACTIVE" && (
+              <small className="text-xs font-semibold text-[color:var(--p-warning-text)]">Ingresa sin código</small>
+            )}
           </div>
         );
       },
@@ -68,6 +72,9 @@ export function portalUserColumns({
         <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap sm:justify-end" onClick={(e) => e.stopPropagation()}>
           {row.status === "INVITED" && (
             <Btn variant="secondary" size="sm" permission={permission} disabled={busy} onClick={() => onAction({ kind: "resend", row })}>Reenviar invitación</Btn>
+          )}
+          {backoffice && row.status !== "INACTIVE" && (
+            <Btn variant="ghost" size="sm" permission={permission} disabled={busy} onClick={() => onAction({ kind: "mfa", row })}>{row.mfa_exempt ? "Exigir código" : "Quitar código"}</Btn>
           )}
           <Btn variant="ghost" size="sm" permission={permission} disabled={busy || row.status === "INACTIVE" || row.is_me} title={row.is_me ? "No puedes cambiar tu propio rol" : undefined} onClick={() => onAction({ kind: "role", row })}>Cambiar rol</Btn>
           {row.status === "ACTIVE" || row.status === "INVITED" ? (
@@ -83,7 +90,7 @@ export function portalUserColumns({
 
 /** Ventanas de las acciones: invitar, cambiar rol y confirmar desactivar o reactivar. */
 export function PortalUserModals({
-  base, roles, customers, maxUsers, invite, action, onClose, onDone, toast,
+  base, roles, customers, maxUsers, invite, action, onClose, onDone, toast, policyRequiresMfa = false,
 }: {
   /** "/v1/portal-users" (empresa) o "/v1/portal/users" (Portal Admin). */
   base: string;
@@ -91,8 +98,10 @@ export function PortalUserModals({
   /** Solo en la empresa: el cliente al que se invita. */
   customers?: { id: string; name: string; users: number }[];
   maxUsers: number;
+  /** La política de la empresa exige el código a todos: la exención no aplica. */
+  policyRequiresMfa?: boolean;
   invite: boolean;
-  action: { kind: "role" | "status" | "resend"; row: PortalUserRow; status?: "ACTIVE" | "INACTIVE" } | null;
+  action: { kind: "role" | "status" | "resend" | "mfa"; row: PortalUserRow; status?: "ACTIVE" | "INACTIVE" } | null;
   onClose: () => void;
   onDone: () => void;
   toast: Toast;
@@ -182,6 +191,36 @@ export function PortalUserModals({
           <SearchSelect value={role} onChange={(value) => setRole(value as PortalRole)} options={roleOptions} />
         </Field>
         {role && <p className="app-muted mt-2 text-xs">{roles.find((item) => item.code === role)?.sections.join(" · ")}</p>}
+      </Modal>
+    );
+  }
+
+  if (action.kind === "mfa") {
+    const exempt = !action.row.mfa_exempt;
+    return (
+      <Modal
+        title={exempt ? "Quitar el código de verificación" : "Exigir el código de verificación"}
+        size="sm"
+        onClose={onClose}
+        footer={
+          <>
+            <Btn variant="ghost" onClick={onClose}>Cancelar</Btn>
+            <Btn variant={exempt ? "danger" : "primary"} disabled={busy} onClick={() => run(`${base}/${action.row.id}`, { method: "PATCH", body: JSON.stringify({ mfa_exempt: exempt }) }, exempt ? "Ingresará sin código" : "Ingresará con código")}>
+              {exempt ? "Quitar código" : "Exigir código"}
+            </Btn>
+          </>
+        }
+      >
+        {exempt ? (
+          <div className="grid gap-2">
+            <p><strong>{action.row.name}</strong> ingresará al portal solo con su correo y contraseña, sin el código que llega por correo.</p>
+            <p className="app-muted text-xs">Con su contraseña, cualquiera podría ver las facturas, contratos y pagos del cliente. Queda registrado en la auditoría y a la vista en Seguridad.</p>
+            {policyRequiresMfa && <p className="text-xs font-semibold text-[color:var(--p-warning-text)]">La política de la empresa exige el código a todos: mientras siga así, también se le pedirá.</p>}
+          </div>
+        ) : (
+          <p><strong>{action.row.name}</strong> volverá a ingresar con el código que llega a su correo.</p>
+        )}
+        {errors.mfa_exempt && <p className="mt-2 text-xs text-[color:var(--p-danger-text)]">{errors.mfa_exempt}</p>}
       </Modal>
     );
   }

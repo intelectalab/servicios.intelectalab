@@ -5,6 +5,8 @@ namespace App\Modules\Portal\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Portal\Support\PortalAccess;
 use App\Modules\Portal\Support\PortalInvitations;
+use App\Services\AuditLogger;
+use App\Services\SecurityPolicy;
 use App\Services\ColumnFilters;
 use App\Services\ListSort;
 use Illuminate\Http\Request;
@@ -57,16 +59,20 @@ class PortalUserController extends Controller
     }
 
     /** Indicadores del prototipo: activos, invitaciones pendientes, clientes con portal, con verificación en dos pasos. */
-    public function summary()
+    public function summary(Request $request)
     {
-        $rows = DB::table('portal_users')->get(['status', 'customer_id']);
+        $rows = DB::table('portal_users')->get(['status', 'customer_id', 'mfa_exempt']);
+        $policy = SecurityPolicy::for($request->attributes->get('tenant_id'))['require_mfa_all'];
 
         return response()->json([
             'active' => $rows->where('status', 'ACTIVE')->count(),
             'invited' => $rows->where('status', 'INVITED')->count(),
             'customers' => $rows->where('status', '!=', 'INACTIVE')->pluck('customer_id')->unique()->count(),
-            // En el portal la verificación en dos pasos es obligatoria: la tiene toda cuenta activa.
-            'mfa' => $rows->where('status', 'ACTIVE')->count(),
+            // En el portal la verificación en dos pasos es obligatoria, salvo a quien la empresa eximió.
+            'mfa' => $rows->where('status', 'ACTIVE')->filter(fn ($row) => $policy || ! $row->mfa_exempt)->count(),
+            'mfa_exempt' => $policy ? 0 : $rows->where('status', 'ACTIVE')->where('mfa_exempt', true)->count(),
+            // Con la política "código para todos" la exención no aplica.
+            'policy_requires_mfa' => (bool) $policy,
         ]);
     }
 
@@ -96,15 +102,29 @@ class PortalUserController extends Controller
         return response()->json(self::present(self::listing()->where('portal_users.id', $row->id)->first()), 201);
     }
 
-    /** Cambiar el rol, desactivar o reactivar. */
+    /** Cambiar el rol, desactivar o reactivar; eximir del código de verificación (solo la empresa). */
     public function update(string $portalUser, Request $request)
     {
         $row = $this->find($portalUser);
         $data = $request->validate([
             'role' => ['sometimes', 'in:'.implode(',', array_keys(PortalAccess::ROLES))],
             'status' => ['sometimes', 'in:ACTIVE,INACTIVE'],
+            'mfa_exempt' => ['sometimes', 'boolean'],
         ]);
-        $updated = PortalInvitations::update($row, $data, $request->user()->id, false);
+        $updated = DB::transaction(function () use ($row, $data, $request) {
+            $updated = isset($data['role']) || isset($data['status'])
+                ? PortalInvitations::update($row, $data, $request->user()->id, false)
+                : $row;
+            if (array_key_exists('mfa_exempt', $data) && (bool) $data['mfa_exempt'] !== (bool) $row->mfa_exempt) {
+                DB::table('portal_users')->where('id', $row->id)->update(['mfa_exempt' => (bool) $data['mfa_exempt']]);
+                AuditLogger::log(
+                    tenantId: $row->tenant_id, userId: $request->user()->id, action: 'portal_user.mfa_exempt', entityType: 'PortalUser', entityId: $row->id,
+                    beforeData: ['mfa_exempt' => (bool) $row->mfa_exempt], afterData: ['mfa_exempt' => (bool) $data['mfa_exempt']],
+                );
+            }
+
+            return $updated;
+        });
 
         return response()->json(self::present(self::listing()->where('portal_users.id', $updated->id)->first()));
     }
@@ -151,6 +171,7 @@ class PortalUserController extends Controller
             'role' => $row->role,
             'role_name' => PortalAccess::roleName($row->role),
             'status' => $row->status,
+            'mfa_exempt' => (bool) ($row->mfa_exempt ?? false),
             'invited_at' => $row->invited_at ? Carbon::parse($row->invited_at)->toIso8601String() : null,
             'invite_expires_at' => $row->invite_expires_at ? Carbon::parse($row->invite_expires_at)->toIso8601String() : null,
             'activated_at' => $row->activated_at ? Carbon::parse($row->activated_at)->toIso8601String() : null,

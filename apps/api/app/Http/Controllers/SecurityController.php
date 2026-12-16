@@ -120,6 +120,8 @@ class SecurityController extends Controller
             ->where('tu.tenant_id', $tenantId)->where('tu.status', 'ACTIVE')->where('u.status', 'ACTIVE');
         $total = (clone $members)->count();
         $withMfa = (clone $members)->where('u.mfa_enabled', true)->count();
+        $portalExempt = $policy['require_mfa_all'] ? 0 : DB::table('portal_users')->where('tenant_id', $tenantId)
+            ->where('status', 'ACTIVE')->where('mfa_exempt', true)->count();
 
         $control = fn (string $key, string $label, bool $ok, string $detail) => compact('key', 'label', 'ok', 'detail');
 
@@ -134,6 +136,10 @@ class SecurityController extends Controller
                     : 'Desactivado en este servidor (ADMIN_MFA_REQUIRED=false). Actívalo o exígelo a todos en la política.'),
             $control('users_mfa', 'Código de verificación para todos', $policy['require_mfa_all'],
                 $policy['require_mfa_all'] ? "Todos los usuarios ingresan con código ({$total} activos)." : "{$withMfa} de {$total} usuarios activos lo tienen activado. Puedes exigirlo a todos en la política."),
+            $control('portal_mfa', 'Código de verificación en el portal de clientes', $portalExempt === 0,
+                $portalExempt === 0 ? 'Todos los usuarios activos del portal ingresan con código.'
+                    : ($portalExempt === 1 ? '1 usuario activo del portal ingresa sin código' : "{$portalExempt} usuarios activos del portal ingresan sin código")
+                        .' (exención dada por la empresa en Usuarios del portal).'),
             $control('passwords', 'Contraseñas cifradas con Argon2id', config('hashing.driver') === 'argon2id',
                 'Algoritmo: '.config('hashing.driver').'. Las anteriores se actualizan al ingresar.'),
             $control('lockout', 'Bloqueo tras intentos fallidos', true,

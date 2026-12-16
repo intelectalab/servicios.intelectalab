@@ -6217,6 +6217,7 @@ CREATE TABLE public.portal_users (
     deactivated_at timestamp with time zone,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     lock_version integer DEFAULT 0 NOT NULL,
+    mfa_exempt boolean DEFAULT false NOT NULL,
     CONSTRAINT portal_users_invite_check CHECK ((((status)::text = 'INVITED'::text) OR (invite_code_hash IS NULL))),
     CONSTRAINT portal_users_invited_by_type_check CHECK (((invited_by_type IS NULL) OR ((invited_by_type)::text = ANY ((ARRAY['STAFF'::character varying, 'PORTAL'::character varying])::text[])))),
     CONSTRAINT portal_users_role_check CHECK (((role)::text = ANY ((ARRAY['PORTAL_ADMIN'::character varying, 'PORTAL_FINANCE'::character varying, 'PORTAL_VIEWER'::character varying])::text[]))),
@@ -25264,6 +25265,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 119	2026_12_11_000300_accounting_sync	106
 121	2026_12_11_000400_payment_gateways	107
 123	2026_12_12_000200_legal_documents	108
+124	2026_12_15_000100_portal_users_mfa_exempt	109
 \.
 
 
@@ -25539,7 +25541,7 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AG
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 123, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 124, true);
 
 
 --

@@ -134,6 +134,8 @@ export type PortalUserRow = {
   role: PortalRole; role_name: string; status: PortalUserStatus;
   invited_at: string | null; invite_expires_at: string | null; activated_at: string | null; last_login_at: string | null; created_at: string;
   lock_version: number; is_me?: boolean;
+  /** La empresa lo eximió del código de verificación al ingresar. */
+  mfa_exempt?: boolean;
 };
 
 export type PortalNotice = {

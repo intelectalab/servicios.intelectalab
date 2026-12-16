@@ -14,9 +14,9 @@ import {
 import { ColumnFilterBar, addColumnFilter, applyFilters, useServerColumnFilters } from "@/components/dashboard/ColumnFilters";
 import { PORTAL_USER_EXPORT, PortalUserModals, portalUserColumns } from "@/components/portal/PortalUserTable";
 
-type Summary = { active: number; invited: number; customers: number; mfa: number };
+type Summary = { active: number; invited: number; customers: number; mfa: number; mfa_exempt: number; policy_requires_mfa: boolean };
 type Options = { customers: { id: string; name: string; users: number }[]; roles: PortalRoleInfo[]; max_users: number };
-type Action = { kind: "role" | "status" | "resend"; row: PortalUserRow; status?: "ACTIVE" | "INACTIVE" };
+type Action = { kind: "role" | "status" | "resend" | "mfa"; row: PortalUserRow; status?: "ACTIVE" | "INACTIVE" };
 
 const EXPORT = PORTAL_USER_EXPORT(true);
 const rowKey = (row: PortalUserRow) => row.id;
@@ -180,6 +180,7 @@ export default function PortalUsersAdmin() {
           roles={options.roles}
           customers={options.customers}
           maxUsers={options.max_users}
+          policyRequiresMfa={summary?.policy_requires_mfa ?? false}
           invite={invite}
           action={action}
           toast={toast}

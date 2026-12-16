@@ -464,6 +464,7 @@ class AuditCatalog
         'portal.push.disable' => 'Avisos al celular desactivados',
         'portal_user.resend' => 'Invitación al portal reenviada',
         'portal_user.update' => 'Usuario del portal actualizado',
+        'portal_user.mfa_exempt' => 'Código de verificación del portal quitado o exigido',
         'portal_user.activate' => 'Acceso al portal activado',
         'portal_notice.create' => 'Aviso del portal publicado',
         'portal_notice.withdraw' => 'Aviso del portal retirado',

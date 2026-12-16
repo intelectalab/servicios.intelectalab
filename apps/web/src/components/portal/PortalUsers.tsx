@@ -10,7 +10,7 @@ import { PortalExport } from "./PortalExport";
 import { PORTAL_USER_EXPORT, PortalUserModals, portalUserColumns } from "./PortalUserTable";
 
 type Team = { users: PortalUserRow[]; roles: PortalRoleInfo[]; max_users: number };
-type Action = { kind: "role" | "status" | "resend"; row: PortalUserRow; status?: "ACTIVE" | "INACTIVE" };
+type Action = { kind: "role" | "status" | "resend" | "mfa"; row: PortalUserRow; status?: "ACTIVE" | "INACTIVE" };
 
 /** Portal → Usuarios: el Portal Admin invita a su equipo, cambia su rol o desactiva su acceso. */
 export default function PortalUsers() {
