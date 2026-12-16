@@ -71,6 +71,14 @@ class ProtectionsTest extends TestCase
         }
     }
 
+    public function test_api_answers_401_in_json_even_without_the_json_accept_header(): void
+    {
+        // Sin "Accept: application/json" respondía 500 (buscaba una ruta "login" que esta API no tiene).
+        $this->get('/api/v1/me')->assertStatus(401)->assertJsonPath('message', 'Unauthenticated.');
+        $this->get('/api/v1/superadmin/tenants')->assertStatus(401);
+        $this->getJson('/api/v1/me')->assertStatus(401);
+    }
+
     public function test_people_and_organizations_are_isolated_by_the_database_itself(): void
     {
         [$user, $tenantA] = $this->makeTenantUser(['core.view', 'core.manage']);

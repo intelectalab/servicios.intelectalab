@@ -4,7 +4,8 @@ import { SCOPE_COOKIE, TOKEN_COOKIE } from "@/lib/auth";
 
 // La landing ("/") es pública: se ve con o sin sesión.
 // "/e/{empresa}": ingreso con la marca de una empresa.
-const AUTH_ROUTES = ["/login", "/forgot-password", "/reset-password", "/e"];
+// "/ingresar" (empresas), "/clientes" (portal de clientes) y "/consola" (plataforma): un ingreso por acceso.
+const AUTH_ROUTES = ["/login", "/ingresar", "/clientes", "/consola", "/forgot-password", "/reset-password", "/e"];
 
 // Cada tipo de cuenta tiene su propia consola y no entra a la otra.
 const TENANT_PREFIXES = ["/dashboard", "/notifications", "/customers", "/suppliers", "/employees", "/actors", "/crm", "/services", "/quotations", "/contracts", "/hour-banks", "/rate-cards", "/orders", "/portal-requests", "/contracted-services", "/work-orders", "/checklist-templates", "/projects", "/timesheets", "/hr", "/agenda", "/campo", "/billable-events", "/invoices", "/receivables", "/payments", "/recurring", "/collections", "/banks", "/cash-flow", "/assets", "/inventory", "/fiscal", "/exchange-rates", "/purchase-orders", "/supplier-invoices", "/payables", "/journal", "/ledger", "/financial-statements", "/budgets", "/chart-of-accounts", "/tickets", "/warranty-claims", "/sla-calendar", "/sla-rules", "/documents", "/credentials", "/reports", "/workflows", "/imports", "/messaging", "/approval-rules", "/security", "/integrations", "/audit", "/plan", "/roles", "/users", "/portal-users", "/settings", "/login-preview", "/profile", "/help"];
@@ -63,13 +64,15 @@ export function proxy(request: NextRequest) {
       if (hasToken && scope === "platform") return NextResponse.next();
       return NextResponse.redirect(new URL("/", SITE_URL));
     }
-    const target = !hasToken ? "/login" : home;
+    const target = !hasToken ? "/ingresar" : home;
     return NextResponse.redirect(new URL(target, APP_URL));
   }
 
   if (!hasToken) {
+    // Cada área a su propia página de ingreso.
+    const login = inPlatformArea ? "/consola" : inPortalArea ? "/clientes" : "/ingresar";
     return inTenantArea || inPlatformArea || inPortalArea
-      ? NextResponse.redirect(new URL("/login", request.url))
+      ? NextResponse.redirect(new URL(login, request.url))
       : NextResponse.next();
   }
 
@@ -105,6 +108,9 @@ export const config = {
     "/",
     "/blocked/:path*",
     "/login/:path*",
+    "/ingresar/:path*",
+    "/clientes/:path*",
+    "/consola/:path*",
     "/forgot-password/:path*",
     "/reset-password/:path*",
     "/e/:path*",

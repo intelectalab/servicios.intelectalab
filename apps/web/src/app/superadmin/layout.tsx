@@ -126,7 +126,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
       // Ignorar error de red y limpiar localmente
     } finally {
       clearSession();
-      router.push("/login");
+      router.push("/consola");
     }
   }
 

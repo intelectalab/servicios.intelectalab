@@ -26,8 +26,15 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         // La sesión de la web llega en la cookie HttpOnly: se pasa al encabezado antes que todo lo demás.
         $middleware->api(prepend: [\App\Http\Middleware\TokenFromCookie::class]);
+        // Esta API no tiene página de login propia (la web vive aparte): sin sesión no se redirige a
+        // ninguna parte. Sin esto, una petición sin "Accept: application/json" buscaba la ruta "login"
+        // y respondía 500 en vez de 401.
+        $middleware->redirectGuestsTo(fn () => null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Todo lo de /api responde en JSON, aunque el cliente no mande "Accept: application/json".
+        $exceptions->shouldRenderJsonWhen(fn (\Illuminate\Http\Request $request) => $request->is('api/*') || $request->expectsJson());
+
         // Un identificador que no tiene forma de UUID no existe: se responde "no encontrado"
         // en vez de dejar que el error de la base llegue como fallo interno.
         $exceptions->render(function (\Illuminate\Database\QueryException $e, \Illuminate\Http\Request $request) {

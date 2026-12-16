@@ -37,9 +37,23 @@ async function postJson(path: string, body: unknown): Promise<LoginResponse> {
   return data;
 }
 
+/** Textos de cada página de ingreso: general (/login), empresas, portal de clientes y consola. */
+export type LoginAccess = "general" | "empresa" | "clientes" | "consola";
+
+const ACCESS_TEXT: Record<LoginAccess, { title: string; subtitle: string; placeholder: string }> = {
+  general: { title: "Iniciar sesión", subtitle: "Bienvenido(a). Ingrese sus credenciales.", placeholder: "nombre@empresa.pe" },
+  empresa: { title: "Ingresar a mi empresa", subtitle: "Para los equipos que trabajan en el sistema.", placeholder: "nombre@empresa.pe" },
+  clientes: { title: "Portal de clientes", subtitle: "Revise sus cotizaciones, servicios, facturas y pagos.", placeholder: "nombre@correo.com" },
+  consola: { title: "Consola de la plataforma", subtitle: "Acceso del equipo que administra la plataforma.", placeholder: "nombre@intelectaerp.com" },
+};
+
+const linkClass = "font-medium text-[color:var(--p-brand-text)] hover:underline";
+
 export default function LoginForm({
-  homeUrl = "/", plansUrl = "/#plans", slug = null, initialBrand,
+  homeUrl = "/", plansUrl = "/#plans", slug = null, initialBrand, access = "general",
 }: {
+  /** Qué página de ingreso es: cambia el título, el texto y los enlaces del pie. Entra cualquier cuenta. */
+  access?: LoginAccess;
   homeUrl?: string;
   plansUrl?: string;
   /** Enlace de la empresa (/e/{slug}): la pantalla sale con su marca. */
@@ -193,10 +207,33 @@ export default function LoginForm({
       key="login"
       brand={brand}
       pending={!ready}
-      title="Iniciar sesión"
-      subtitle="Bienvenido(a). Ingrese sus credenciales."
+      title={company ? ACCESS_TEXT.general.title : ACCESS_TEXT[access].title}
+      subtitle={company ? ACCESS_TEXT.general.subtitle : ACCESS_TEXT[access].subtitle}
       back={company || !ready ? undefined : { href: homeUrl, label: "Volver al inicio" }}
       footer={
+        access === "consola" && !company ? undefined : access === "clientes" && !company ? (
+          <>
+            ¿Lo invitaron al portal?{" "}
+            <a href="/portal/activate" className={linkClass}>Activar mi acceso</a>
+            <span className="mt-1.5 block">
+              ¿Trabaja en una empresa que usa el sistema?{" "}
+              <a href="/ingresar" className={linkClass}>Ingresar a mi empresa</a>
+            </span>
+          </>
+        ) : access === "empresa" && !company ? (
+          <>
+            {ready && (
+              <>
+                ¿Aún no tiene cuenta?{" "}
+                <a href={plansUrl} className={linkClass}>Ver planes</a>
+              </>
+            )}
+            <span className="mt-1.5 block">
+              ¿Es cliente de una empresa?{" "}
+              <a href="/clientes" className={linkClass}>Portal de clientes</a>
+            </span>
+          </>
+        ) : (
         <>
           {!company && ready && (
             <>
@@ -213,6 +250,7 @@ export default function LoginForm({
             </a>
           </span>
         </>
+        )
       }
     >
       <form onSubmit={handleSubmit} noValidate className="grid gap-3.5">
@@ -226,7 +264,7 @@ export default function LoginForm({
               type="email"
               required
               autoComplete="username"
-              placeholder="nombre@empresa.pe"
+              placeholder={company ? ACCESS_TEXT.general.placeholder : ACCESS_TEXT[access].placeholder}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className={authInput}

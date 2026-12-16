@@ -13,7 +13,21 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// Dirección pública del sitio, para que las vistas previas al compartir un enlace (imágenes de
+// Open Graph) no apunten a localhost: la de la página pública o, con un solo dominio, la de la API.
+function siteOrigin(): URL | undefined {
+  for (const value of [process.env.SITE_URL, process.env.NEXT_PUBLIC_API_URL]) {
+    try {
+      if (value && /^https?:\/\//.test(value)) return new URL(new URL(value).origin);
+    } catch {
+      // Valor mal escrito: se prueba el siguiente.
+    }
+  }
+  return undefined;
+}
+
 export const metadata: Metadata = {
+  metadataBase: siteOrigin(),
   description: "IntelectaERP",
   icons: {
     icon: "/brand/intelectaerp-icono.png",

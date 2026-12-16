@@ -209,8 +209,16 @@ export function initLanding() {
     }
   });
 
+  // Menú «Iniciar sesión» (empresa o portal de clientes): se cierra al hacer clic fuera o con Escape.
+  const closeLoginMenus = (except?: any) =>
+    $$(".login-menu[open]").forEach((m: any) => {
+      if (m !== except) m.open = false;
+    });
+  document.addEventListener("click", (e: any) => closeLoginMenus(e.target.closest?.(".login-menu")));
+
   document.addEventListener("keydown", (e: any) => {
     if (e.key !== "Escape") return;
+    closeLoginMenus();
     if ($$(".overlay").some((o: any) => !o.hidden)) closeModals();
     else if ($("#chatbox") && !$("#chatbox").hidden) toggleChat(false);
   });

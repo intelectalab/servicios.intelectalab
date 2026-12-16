@@ -138,7 +138,7 @@ export default function PortalShell({ children }: { children: ReactNode }) {
           apiFetch("/v1/logout", { method: "POST" }).catch(() => undefined).finally(() => {
             clearPortalOffline();
             clearSession();
-            router.replace("/login");
+            router.replace("/clientes");
           });
           return;
         }

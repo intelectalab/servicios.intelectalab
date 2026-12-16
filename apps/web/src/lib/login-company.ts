@@ -25,11 +25,20 @@ export function rememberLoginCompany(slug: string | null | undefined) {
 }
 
 /**
- * A dónde ir al cerrar sesión. Si se entró por el ingreso general, a /login. Si se entró por el
+ * A dónde ir al cerrar sesión. Si se entró por el ingreso general, a la página de ingreso de su
+ * área (/ingresar, /clientes o /consola). Si se entró por el
  * enlace de la empresa, a su enlace vigente: el que devuelve la API al salir (`serverSlug`, sacado
  * de la configuración de la empresa de la sesión; null si ya no tiene enlace o no está activa). Si
  * la API no pudo responder (`undefined`), el que se guardó al entrar.
  */
+/** Página de ingreso de cada área: portal de clientes, consola de la plataforma o empresa. */
+export function areaLoginPath(pathname?: string): string {
+  const path = pathname ?? (typeof window !== "undefined" ? window.location.pathname : "");
+  if (path === "/portal" || path.startsWith("/portal/")) return "/clientes";
+  if (path === "/superadmin" || path.startsWith("/superadmin/")) return "/consola";
+  return "/ingresar";
+}
+
 export function logoutPath(serverSlug?: string | null): string {
   let stored: string | null = null;
   try {
@@ -37,6 +46,7 @@ export function logoutPath(serverSlug?: string | null): string {
   } catch {
     stored = null;
   }
-  if (!stored) return "/login";
-  return loginPath(serverSlug === undefined ? stored : serverSlug);
+  if (!stored) return areaLoginPath();
+  const slug = serverSlug === undefined ? stored : serverSlug;
+  return slug ? loginPath(slug) : areaLoginPath();
 }

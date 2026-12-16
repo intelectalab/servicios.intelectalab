@@ -236,7 +236,13 @@ export function LandingPage({ initial }: { initial: LandingData | null }) {
             {theme === "dark" ? "light_mode" : "dark_mode"}
           </span>
         </button>
-        <a className="btn btn-ghost btn-sm portal" href="/login">Iniciar sesión</a>
+        <details className="portal login-menu">
+          <summary className="btn btn-ghost btn-sm">Iniciar sesión <span className="ms">expand_more</span></summary>
+          <div className="login-menu-pop">
+            <a href="/ingresar"><span className="ms">business</span><span><strong>Ingresar a mi empresa</strong><small>Para los equipos que usan el sistema</small></span></a>
+            <a href="/clientes"><span className="ms">person</span><span><strong>Portal de clientes</strong><small>Cotizaciones, facturas y pagos</small></span></a>
+          </div>
+        </details>
         <button className="btn btn-orange btn-sm" type="button" data-open="m-demo">Solicitar demo</button>
         <button className="burger" type="button" aria-label="Abrir menú" aria-expanded="false" id="burger"><span className="ms">menu</span></button>
       </div>
@@ -251,7 +257,8 @@ export function LandingPage({ initial }: { initial: LandingData | null }) {
       <a href="#precios">Precios <span className="ms">chevron_right</span></a>
       <a href="#faq">Preguntas frecuentes <span className="ms">chevron_right</span></a>
       <a href="#blog">Blog <span className="ms">chevron_right</span></a>
-      <a href="/login">Iniciar sesión <span className="ms">login</span></a>
+      <a href="/ingresar">Ingresar a mi empresa <span className="ms">login</span></a>
+      <a href="/clientes">Portal de clientes <span className="ms">login</span></a>
       <button className="btn btn-orange btn-block" type="button" data-open="m-demo">Solicitar demo</button>
     </div>
   </div>
@@ -287,7 +294,7 @@ export function LandingPage({ initial }: { initial: LandingData | null }) {
             </span>
             <span className="dash-url">
               <span className="ms" style={{ fontSize: '12px', marginRight: '4px', verticalAlign: '-1px' }}>lock</span>
-              app.intelectaerp.com/finanzas/rentabilidad
+              intelectaerp.com/finanzas/rentabilidad
             </span>
             <span className="dash-co"><i></i>Servicios Andinos SAC</span>
           </div>
