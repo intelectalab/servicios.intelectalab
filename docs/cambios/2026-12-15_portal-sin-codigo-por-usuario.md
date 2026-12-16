@@ -44,3 +44,7 @@ Se decidió hacerlo **por usuario** y **solo desde la empresa**, no para todo el
 - `PortalTest` completo: 14 de 14; suite completa de la API: 549 de 549.
 - `npx tsc --noEmit` sin errores y `eslint` de los archivos cambiados sin avisos.
 - **No se probó en el navegador:** los servidores locales estaban apagados y no tengo las contraseñas de las cuentas de prueba.
+
+## 4. Después de publicar: aviso de seguridad de predis
+
+El CI de la empresa en 757d724 falló solo en `composer audit`: el 14/12 se publicó un aviso de severidad baja sobre `predis/predis` (PKSA-2579-w4mt-p2q2, lectura de conjuntos RESP3 que consume CPU, versiones < 3.8.1). Se actualizó `predis/predis` de 3.8.0 a 3.8.1 (solo `composer.lock`); `composer audit` queda sin avisos y la suite completa pasa (549 de 549).
