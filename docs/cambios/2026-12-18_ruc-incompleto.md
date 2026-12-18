@@ -30,3 +30,15 @@ Entrar a **Finanzas → Facturación electrónica → Editar configuración** y 
 
 - `SireTest::test_un_ruc_incompleto_se_avisa_como_incompleto_y_no_como_faltante`.
 - `TenantRegisterMailsTest::test_registration_rejects_a_ruc_that_is_not_eleven_digits`: rechaza 10 dígitos, 12 dígitos, uno que empieza con 30 y uno con una letra.
+
+## Después: «No se pudo generar el archivo» al descargar el SIRE
+
+Con el RUC ya corregido, «Descargar archivo» seguía fallando aunque la vista previa cargaba bien.
+
+- **No era por falta de datos.** Sin comprobantes, el sistema igual arma el archivo vacío, con el indicador «sin movimiento» en el nombre.
+- **La causa:** la descarga pedía `/api/api/v1/sire/download`, y el servidor respondía 404 («no existe»).
+  - `NEXT_PUBLIC_API_URL` ya termina en `/api`, y la pantalla le agregaba otro `/api`.
+  - Se vio en el registro de nginx de cubo.
+- **Comprobación:** la dirección correcta (`/api/v1/sire/download`) responde 401 sin sesión, o sea, existe.
+- **El mismo error estaba en «Exportar al sistema contable»** (`LedgerExport.tsx`). Las dos pantallas vinieron en el paquete del 11/12.
+- **Arreglo:** las dos piden `${NEXT_PUBLIC_API_URL}/v1/…` con los mismos encabezados que el resto del sistema (`APP_HEADERS`), igual que la descarga de las copias en Respaldo.

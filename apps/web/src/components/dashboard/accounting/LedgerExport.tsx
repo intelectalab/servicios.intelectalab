@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Download, FileSpreadsheet, GripVertical, Plus, RotateCcw, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { APP_HEADERS } from "@/lib/auth";
 import { firstError } from "@/lib/crm";
 import {
   Badge, Btn, Card, Field, FormGrid, INPUT, Kpi, Kpis, LoadError, Modal, Notice, PageHead, Screen, TD, TH, useToasts,
@@ -220,9 +221,10 @@ export default function LedgerExport() {
   async function download() {
     setBusy(true);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? ""}/api/v1/ledger-export/download?format=${preset}&from=${from}&to=${to}`, {
+      // NEXT_PUBLIC_API_URL ya termina en /api (antes se repetía: /api/api/v1/… daba 404).
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? ""}/v1/ledger-export/download?format=${preset}&from=${from}&to=${to}`, {
         credentials: "include",
-        headers: { Accept: "text/plain" },
+        headers: { ...APP_HEADERS, Accept: "text/plain" },
       });
       if (!response.ok) {
         toast(response.status === 403 ? "Te falta el permiso de exportar contabilidad." : "No se pudo generar el archivo.", "danger");

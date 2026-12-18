@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CircleCheck, Download, TriangleAlert } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { APP_HEADERS } from "@/lib/auth";
 import { dateTime, firstError } from "@/lib/crm";
 import {
   Badge, Btn, Card, Field, FormGrid, INPUT, Kpi, Kpis, LoadError, Notice, PageHead, Screen, TD, TH, Tabs, useToasts,
@@ -71,9 +72,10 @@ export default function Sire() {
   async function download() {
     setBusy(true);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? ""}/api/v1/sire/download?book=${book}&period=${period}&opportunity=${opportunity}`, {
+      // NEXT_PUBLIC_API_URL ya termina en /api (antes se repetía: /api/api/v1/… daba 404).
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? ""}/v1/sire/download?book=${book}&period=${period}&opportunity=${opportunity}`, {
         credentials: "include",
-        headers: { Accept: "text/plain" },
+        headers: { ...APP_HEADERS, Accept: "text/plain" },
       });
       if (!response.ok) {
         toast("No se pudo generar el archivo.", "danger");
