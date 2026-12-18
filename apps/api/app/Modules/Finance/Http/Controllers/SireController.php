@@ -95,14 +95,23 @@ class SireController extends Controller
         // nadie lo sube al módulo de la SUNAT creyendo que ya está comprobado.
         $fileName = $confirmed ? $name : 'POR-VALIDAR_'.$name;
 
-        return response()->streamDownload(function () use ($built) {
-            $out = fopen('php://output', 'w');
-            foreach ($built['rows'] as $row) {
-                // Pipe final y CRLF: sin eso la SUNAT devuelve el error 453.
-                fwrite($out, SireGenerator::line($row)."\r\n");
-            }
-            fclose($out);
-        }, $fileName, ['Content-Type' => 'text/plain; charset=US-ASCII']);
+        // Pipe final y CRLF: sin eso la SUNAT devuelve el error 453.
+        $content = implode('', array_map(fn (array $row) => SireGenerator::line($row)."\r\n", $built['rows']));
+
+        // La SUNAT recibe el TXT comprimido en un ZIP que se llama igual (solo cambia la
+        // extensión): sale así, listo para subir, sin que nadie tenga que comprimirlo a mano.
+        $zipName = preg_replace('/\.TXT$/', '.zip', $fileName);
+        $path = tempnam(sys_get_temp_dir(), 'sire');
+        $zip = new \ZipArchive;
+        if ($zip->open($path, \ZipArchive::OVERWRITE) !== true || ! $zip->addFromString($fileName, $content) || ! $zip->close()) {
+            @unlink($path);
+            abort(500, 'No se pudo comprimir el archivo del SIRE.');
+        }
+
+        return response()->streamDownload(function () use ($path) {
+            readfile($path);
+            @unlink($path);
+        }, $zipName, ['Content-Type' => 'application/zip']);
     }
 
     /** Deja constancia de que el contador cotejó el layout de un libro, o la retira. */

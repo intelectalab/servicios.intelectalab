@@ -402,6 +402,36 @@ class SireTest extends TestCase
         $this->assertStringNotContainsString('POR-VALIDAR', $after->headers->get('content-disposition'));
     }
 
+    public function test_se_descarga_un_zip_con_el_txt_adentro_y_el_mismo_nombre(): void
+    {
+        // La SUNAT recibe el TXT comprimido en un ZIP que se llama igual: así sale, listo para subir.
+        $user = $this->makeUser('Contador', ['fiscal.view', 'fiscal.manage']);
+        DB::table('companies')->where('tenant_id', $this->tenantId)->update(['tax_identifier' => '20607431117']);
+        $this->invoice();
+        $this->actingAs($user)->postJson('/api/v1/sire/confirm/RVIE', ['confirmed' => true])->assertOk();
+
+        $response = $this->actingAs($user)->get('/api/v1/sire/download?book=RVIE&period='.self::PERIOD);
+        $response->assertOk();
+        $this->assertSame('application/zip', $response->headers->get('content-type'));
+
+        $txt = SireFileName::build('20607431117', 'RVIE', self::PERIOD, '02', true);
+        $zipName = basename($txt, '.TXT').'.zip';
+        $this->assertStringContainsString($zipName, $response->headers->get('content-disposition'));
+
+        $path = tempnam(sys_get_temp_dir(), 'sire');
+        file_put_contents($path, $response->streamedContent());
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($path) === true);
+        $this->assertSame(1, $zip->numFiles, 'Un solo archivo adentro.');
+        $this->assertSame($txt, $zip->getNameIndex(0));
+        $content = $zip->getFromIndex(0);
+        $zip->close();
+        unlink($path);
+
+        $this->assertStringStartsWith('20607431117|', $content);
+        $this->assertStringEndsWith("|\r\n", $content, 'Pipe final y CRLF, como antes.');
+    }
+
     public function test_sin_el_ruc_de_la_empresa_no_se_genera_nada(): void
     {
         $user = $this->makeUser('Contador', ['fiscal.view']);

@@ -42,3 +42,14 @@ Con el RUC ya corregido, «Descargar archivo» seguía fallando aunque la vista 
 - **Comprobación:** la dirección correcta (`/api/v1/sire/download`) responde 401 sin sesión, o sea, existe.
 - **El mismo error estaba en «Exportar al sistema contable»** (`LedgerExport.tsx`). Las dos pantallas vinieron en el paquete del 11/12.
 - **Arreglo:** las dos piden `${NEXT_PUBLIC_API_URL}/v1/…` con los mismos encabezados que el resto del sistema (`APP_HEADERS`), igual que la descarga de las copias en Respaldo.
+
+## Después: el SIRE se descarga en ZIP, listo para subir
+
+La SUNAT recibe el `.TXT` comprimido en un `.zip` que se llama igual (solo cambia la extensión). Antes había que comprimirlo a mano.
+
+- **«Descargar archivo» entrega el ZIP** con el TXT adentro: `LE…TXT` dentro de `LE….zip`. El contenido es el mismo: pipe final y CRLF.
+- **La marca «POR-VALIDAR_» ahora sí llega al archivo descargado.** Mientras el contador no coteje el formato, el ZIP y el TXT llevan ese prefijo, así la SUNAT lo rechaza si alguien lo sube sin cotejar.
+  - Antes la pantalla guardaba el archivo con el nombre de la vista previa e ignoraba el que mandaba el servidor, así que el prefijo se perdía.
+  - Ahora usa el nombre que da la API.
+- **En pantalla**, bajo el periodo, se ve el nombre del TXT y el del ZIP que se sube.
+- **Prueba:** `SireTest::test_se_descarga_un_zip_con_el_txt_adentro_y_el_mismo_nombre`.

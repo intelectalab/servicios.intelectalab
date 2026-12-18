@@ -75,7 +75,7 @@ export default function Sire() {
       // NEXT_PUBLIC_API_URL ya termina en /api (antes se repetía: /api/api/v1/… daba 404).
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? ""}/v1/sire/download?book=${book}&period=${period}&opportunity=${opportunity}`, {
         credentials: "include",
-        headers: { ...APP_HEADERS, Accept: "text/plain" },
+        headers: { ...APP_HEADERS, Accept: "application/zip" },
       });
       if (!response.ok) {
         toast("No se pudo generar el archivo.", "danger");
@@ -85,7 +85,9 @@ export default function Sire() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.setAttribute("download", preview?.file_name ?? `sire-${book}-${period}.TXT`);
+      // El nombre lo da la API: el ZIP con el TXT adentro, y «POR-VALIDAR_» mientras el formato no esté cotejado.
+      const fromServer = /filename="?([^";]+)"?/.exec(response.headers.get("content-disposition") ?? "")?.[1];
+      link.setAttribute("download", fromServer ?? `${(preview?.file_name ?? `sire-${book}-${period}.TXT`).replace(/\.TXT$/, "")}.zip`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -178,7 +180,8 @@ export default function Sire() {
             </FormGrid>
             {preview && (
               <p className="app-muted mt-3 text-[12.5px]">
-                Nombre del archivo: <code className="font-mono">{preview.file_name}</code>
+                Nombre del archivo: <code className="font-mono">{preview.file_name}</code>, comprimido en{" "}
+                <code className="font-mono">{preview.file_name.replace(/\.TXT$/, "")}.zip</code>: ese ZIP es el que se sube al SIRE.
               </p>
             )}
           </Card>
