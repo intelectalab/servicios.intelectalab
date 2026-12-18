@@ -39,6 +39,17 @@ class TenantRegisterMailsTest extends TestCase
         ];
     }
 
+    public function test_registration_rejects_a_ruc_that_is_not_eleven_digits(): void
+    {
+        Mail::fake();
+
+        foreach (['2015203487', '201520348712', '30152034871', '2015203487A'] as $ruc) {
+            $this->postJson('/api/v1/tenants/register', $this->payload(['ruc' => $ruc]))
+                ->assertStatus(422)->assertJsonValidationErrors('ruc');
+        }
+        Mail::assertNothingSent();
+    }
+
     public function test_registration_sends_a_welcome_and_notifies_the_super_admins(): void
     {
         Mail::fake();

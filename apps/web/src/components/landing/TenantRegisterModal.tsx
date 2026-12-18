@@ -149,7 +149,9 @@ export function TenantRegisterModal({ isOpen, onClose, selectedPlan }: TenantReg
                   <input
                     type="text"
                     value={formData.ruc}
-                    onChange={(e) => setFormData({ ...formData, ruc: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, ruc: e.target.value.replace(/\D/g, "").slice(0, 11) })}
+                    inputMode="numeric"
+                    maxLength={11}
                     placeholder="20123456789"
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:border-[var(--app-brand)]"
                   />
@@ -232,6 +234,11 @@ export function TenantRegisterModal({ isOpen, onClose, selectedPlan }: TenantReg
                   onClick={() => {
                     if (!formData.ruc || !formData.razon_social) {
                       setErrorMessage("El RUC y la Razón social son obligatorios.");
+                      return;
+                    }
+                    // El mismo formato que exige la API: con un RUC incompleto no funcionan el SIRE ni la emisión.
+                    if (!/^(10|15|16|17|20)\d{9}$/.test(formData.ruc)) {
+                      setErrorMessage("El RUC tiene 11 dígitos y empieza con 10, 15, 16, 17 o 20.");
                       return;
                     }
                     setErrorMessage("");

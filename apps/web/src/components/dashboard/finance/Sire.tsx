@@ -167,7 +167,10 @@ export default function Sire() {
                   options={index.opportunities.map((item) => [item.key, item.label] as [string, string])}
                 />
               </Field>
-              <Field label="RUC del emisor" hint={index.issuer.ruc ? undefined : "Complétalo en Facturación electrónica."}>
+              <Field
+                label="RUC del emisor"
+                hint={!index.issuer.ruc ? "Complétalo en Facturación electrónica." : /^\d{11}$/.test(index.issuer.ruc) ? undefined : `Tiene ${index.issuer.ruc.replace(/\D/g, "").length} dígitos y debe tener 11: corrígelo en Facturación electrónica.`}
+              >
                 <input className={INPUT} value={index.issuer.ruc || "—"} readOnly />
               </Field>
             </FormGrid>

@@ -158,8 +158,12 @@ class SireController extends Controller
         $name = (string) ($company?->legal_name ?: '');
 
         if ($required && ! preg_match('/^\d{11}$/', $ruc)) {
+            // Sin RUC o con uno incompleto (p. ej. el que se escribió al registrar la empresa): se dice cuál.
+            $digits = strlen(preg_replace('/\D/', '', $ruc));
             throw ValidationException::withMessages([
-                'ruc' => ['Falta el RUC de la empresa. Complétalo en Facturación electrónica antes de generar el SIRE.'],
+                'ruc' => [$ruc === ''
+                    ? 'Falta el RUC de la empresa. Complétalo en Facturación electrónica antes de generar el SIRE.'
+                    : "El RUC de la empresa ({$ruc}) no es válido: tiene {$digits} dígitos y debe tener 11. Corrígelo en Facturación electrónica → Editar configuración antes de generar el SIRE."],
             ]);
         }
 

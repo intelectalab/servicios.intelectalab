@@ -15,6 +15,9 @@ import { PickSelect } from "@/components/ui/pick-select";
 import { ReasonModal } from "@/components/dashboard/crm/CrmModals";
 import type { FiscalContingency, FiscalSettings, FiscalSummary, FiscalVoid } from "@/types/finance";
 
+// Formato del RUC (el mismo que exige la API al guardar). Uno que no lo cumpla vino de otro lado, como el registro.
+const RUC_FORMAT = /^(10|15|16|17|20)\d{9}$/;
+
 type Tab = "CFG" | "CONT" | "VOID";
 
 const LINK = "text-[color:var(--p-brand-text)] hover:underline";
@@ -290,7 +293,12 @@ export default function Fiscal() {
                   rows={[
                     ["Proveedor", settings.provider.connected ? settings.provider.name : <span key="provider" className="app-muted">Sin proveedor conectado</span>],
                     ["Conexión", settings.provider.connected ? <Chip key="connection" tone="success">Conectado</Chip> : <Chip key="connection" tone="warning">Pendiente de configurar</Chip>],
-                    ["RUC del emisor", settings.tax_identifier ? `${settings.tax_identifier}${settings.legal_name ? ` · ${settings.legal_name}` : ""}` : <span key="ruc" className="app-muted">Sin registrar</span>],
+                    ["RUC del emisor", settings.tax_identifier ? (
+                      <span key="ruc" className="inline-flex flex-wrap items-center gap-2">
+                        <span>{`${settings.tax_identifier}${settings.legal_name ? ` · ${settings.legal_name}` : ""}`}</span>
+                        {!RUC_FORMAT.test(settings.tax_identifier) && <Chip tone="danger">No válido</Chip>}
+                      </span>
+                    ) : <span key="ruc" className="app-muted">Sin registrar</span>],
                     ["Ambiente", settings.environment === "PRODUCTION" ? "Producción" : "Pruebas"],
                     // Sin proveedor no hay formato ni certificado que mostrar: los define y los gestiona él.
                     ["Formato", <span key="format" className="app-muted">Lo define el proveedor</span>],
@@ -298,6 +306,11 @@ export default function Fiscal() {
                     ["Credenciales", "No se guardan en la configuración"],
                   ]}
                 />
+                {settings.tax_identifier && !RUC_FORMAT.test(settings.tax_identifier) && (
+                  <Notice tone="warn">
+                    El RUC del emisor ({settings.tax_identifier}) tiene {settings.tax_identifier.replace(/\D/g, "").length} dígitos: debe tener 11 y empezar con 10, 15, 16, 17 o 20. Corrígelo con <strong className="font-semibold">Editar configuración</strong>; mientras tanto no se puede generar el SIRE.
+                  </Notice>
+                )}
                 {!settings.provider.connected && <Notice tone="warn">Sin proveedor, los comprobantes se emiten en el sistema y quedan <strong className="font-semibold">sin enviar a SUNAT</strong>.</Notice>}
                 <Btn variant="secondary" onClick={() => setModal("settings")} permission="fiscal.configure">
                   <Settings size={16} />

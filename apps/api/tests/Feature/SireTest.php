@@ -412,6 +412,20 @@ class SireTest extends TestCase
             ->assertStatus(422)->assertJsonValidationErrors('ruc');
     }
 
+    public function test_un_ruc_incompleto_se_avisa_como_incompleto_y_no_como_faltante(): void
+    {
+        $user = $this->makeUser('Contador', ['fiscal.view']);
+        // Un RUC de 10 dígitos, como el que dejaba pasar el registro de empresas.
+        DB::table('companies')->where('tenant_id', $this->tenantId)->update(['tax_identifier' => '2015203487']);
+
+        $response = $this->actingAs($user)->getJson('/api/v1/sire/preview?book=RVIE&period='.self::PERIOD)
+            ->assertStatus(422)->assertJsonValidationErrors('ruc');
+        $message = $response->json('errors.ruc.0');
+        $this->assertStringContainsString('2015203487', $message);
+        $this->assertStringContainsString('10 dígitos', $message);
+        $this->assertStringNotContainsString('Falta', $message);
+    }
+
     public function test_cotejar_el_layout_exige_el_permiso_de_configurar(): void
     {
         $viewer = $this->makeUser('Solo ve', ['fiscal.view']);
