@@ -53,3 +53,9 @@ La SUNAT recibe el `.TXT` comprimido en un `.zip` que se llama igual (solo cambi
   - Ahora usa el nombre que da la API.
 - **En pantalla**, bajo el periodo, se ve el nombre del TXT y el del ZIP que se sube.
 - **Prueba:** `SireTest::test_se_descarga_un_zip_con_el_txt_adentro_y_el_mismo_nombre`.
+
+## Después: Guzzle 7.19.1 por un aviso de seguridad
+
+- El 17/12 se publicó un aviso de gravedad alta para `guzzlehttp/guzzle` (GHSA-jxpx-53gf-mvvw), la librería con la que la API llama a servicios externos. `composer audit` detuvo el CI de la empresa.
+- Se actualizó `guzzlehttp/guzzle` de 7.18.0 a 7.19.1 y `guzzlehttp/psr7` de 2.13.7 a 2.13.8. Solo cambia `composer.lock`.
+- `composer audit` sale limpio y pasan las 555 pruebas de la API.
