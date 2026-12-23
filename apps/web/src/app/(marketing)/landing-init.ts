@@ -54,25 +54,6 @@ export function initLanding() {
     msProbe();
   }
 
-  /* Theme Toggle (Claro / Oscuro) - sincronización pasiva con React */
-  const themeBtn = $("#theme-toggle");
-  function syncThemeAttributes(theme: string) {
-    if (themeBtn) {
-      themeBtn.setAttribute(
-        "title",
-        theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"
-      );
-      themeBtn.setAttribute(
-        "aria-label",
-        theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"
-      );
-    }
-  }
-
-  const initialTheme =
-    document.documentElement.dataset.theme || store.get("theme") || "light";
-  syncThemeAttributes(initialTheme);
-
   /* Mobile nav */
   const burger = $("#burger");
   const mnav = $("#mnav");
@@ -80,8 +61,6 @@ export function initLanding() {
     if (!mnav || !burger) return;
     mnav.hidden = !o;
     burger.setAttribute("aria-expanded", String(o));
-    const icon = burger.querySelector(".ms");
-    if (icon) icon.textContent = o ? "close" : "menu";
   }
   if (burger) {
     burger.addEventListener("click", () => setNav(mnav ? mnav.hidden : false));
@@ -157,28 +136,10 @@ export function initLanding() {
   }
 
   function closeModals() {
-    const clip: any = document.getElementById("clip-v");
-    if (clip && !clip.paused) clip.pause();
     $$(".overlay").forEach((o: any) => (o.hidden = true));
     document.body.style.overflow = "";
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
-
-  // Tarjetas de videos cortos: cada una abre su video (public/videos/{clave}.mp4) en el mismo modal.
-  document.addEventListener("click", (e: any) => {
-    const card = e.target?.closest?.("[data-clip]");
-    if (!card) return;
-    const key = card.dataset.clip;
-    const v: any = document.getElementById("clip-v");
-    const t: any = document.getElementById("t-clip");
-    if (t) t.textContent = card.querySelector("b")?.textContent || "Video";
-    if (v && v.dataset.key !== key) {
-      v.dataset.key = key;
-      v.poster = "/videos/" + key + ".jpg";
-      v.src = "/videos/" + key + ".mp4";
-    }
-    if (v) setTimeout(() => v.play().catch(() => undefined), 150);
-  }, true);
 
   document.addEventListener("click", (e: any) => {
     const o = e.target?.closest?.("[data-open]");
@@ -265,6 +226,9 @@ export function initLanding() {
             : ex?.errors ? (Object.values(ex.errors)[0] as any)?.[0] : "No se pudo enviar la solicitud. Inténtelo de nuevo en unos minutos.";
           err.hidden = false;
         }
+        // El dato observado puede estar en la parte plegada.
+        const more: any = fDemo.querySelector("details.more");
+        if (more && Object.keys(ex?.errors ?? {}).some((k) => /^(preferred_|team_size|interest|modality|message)/.test(k))) more.open = true;
         if (submit) submit.disabled = false;
       }
     });
@@ -379,19 +343,6 @@ export function initLanding() {
       }
     });
 
-  /* Module filter */
-  $$("[data-f]").forEach((b: any) =>
-    b.addEventListener("click", () => {
-      const f = b.dataset.f;
-      $$("[data-f]").forEach((x: any) =>
-        x.setAttribute("aria-pressed", String(x === b))
-      );
-      $$(".mod").forEach((m: any) => {
-        m.hidden = !(f === "all" || m.dataset.cat === f);
-      });
-    })
-  );
-
   /* FAQ */
   $$(".faq-q").forEach((q: any) =>
     q.addEventListener("click", () => {
@@ -408,49 +359,20 @@ export function initLanding() {
     })
   );
 
-  /* Billing */
-  $$("[data-bill]").forEach((b: any) =>
-    b.addEventListener("click", () => {
-      const a = b.dataset.bill === "a";
-      const prices = $$(".price b[data-m]");
-      const notes = $$("[data-note]");
-      $$("[data-bill]").forEach((x: any) =>
-        x.setAttribute("aria-pressed", String(x === b))
-      );
-      prices.forEach((p: any, i: number) => {
-        p.textContent = "$" + (a ? p.dataset.a : p.dataset.m);
-        if (notes[i]) {
-          notes[i].textContent = a
-            ? "Pago anual de $" +
-              (Number(p.dataset.m) * 10).toLocaleString("en-US") +
-              " + IGV"
-            : "";
-        }
-      });
-    })
-  );
-
   /* Chat */
   const box = $("#chatbox");
-  const fab = $("#fab-chat");
   const body = $("#chat-body");
+  // El chat se abre desde Preguntas y desde el pie.
+  let chatOpener: any = null;
   function toggleChat(force?: boolean) {
-    if (!box || !fab) return;
+    if (!box) return;
     const o = typeof force === "boolean" ? force : box.hidden;
+    if (o && box.hidden) chatOpener = document.activeElement;
     box.hidden = !o;
-    const fabLr = $(".fab-lr");
-    if (fabLr) fabLr.hidden = o;
-    fab.setAttribute("aria-expanded", String(o));
-    const fabIc = $("#fab-ic");
-    if (fabIc) fabIc.textContent = o ? "close" : "forum";
-    fab.classList.toggle("open", o);
-    if (o) {
-      const chatIn = $("#chat-input");
-      if (chatIn) chatIn.focus();
-    }
+    if (o) $("#chat-input")?.focus();
+    else chatOpener?.focus?.();
   }
 
-  if (fab) fab.addEventListener("click", () => toggleChat());
   const chatX = $("#chat-x");
   if (chatX) chatX.addEventListener("click", () => toggleChat(false));
   const faqChat = $("#faq-chat");
@@ -462,7 +384,7 @@ export function initLanding() {
   const replies: Record<string, string> = {
     demo: "Con gusto. Puede elegir fecha en el formulario de demo; la sesión dura 30 minutos.",
     precio:
-      "Servicios desde $299 y Empresa desde $499 al mes, más IGV. En pago anual, dos meses son gratis.",
+      "Los precios de cada plan están en la sección Planes, por empresa y más IGV. En pago anual, dos meses son gratis.",
     sunat:
       "Emitimos facturas, boletas y notas en UBL 2.1, con CDR y detracciones. Sin cobro por comprobante.",
     migr: "Entregamos plantillas de importación y un consultor acompaña la carga y la cuadra con los saldos de su contabilidad.",
@@ -496,10 +418,23 @@ export function initLanding() {
     if (href) a.href = href;
   }
 
+  // Enlaces directos a WhatsApp de Preguntas y del pie: solo si la plataforma tiene un número.
+  function showWhatsAppLinks() {
+    const href = waLink("");
+    if (!href) return;
+    $$("[data-wa]").forEach((a: any) => {
+      a.href = href;
+      a.hidden = false;
+      const item = a.closest("li");
+      if (item) item.hidden = false;
+    });
+  }
+
   apiFetch("/v1/public/contact")
     .then((data: any) => {
       contact = data && data.contact ? data.contact : null;
       refreshWhatsApp();
+      showWhatsAppLinks();
       const alt: any = $("#chat-alt");
       if (alt && contact && (contact.email || contact.schedule)) {
         const mail: any = $("#chat-mail");

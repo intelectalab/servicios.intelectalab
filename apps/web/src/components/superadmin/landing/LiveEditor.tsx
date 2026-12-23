@@ -7,6 +7,7 @@ import { Badge, Btn, Field, INPUT, LoadError, Modal, Notice, useToasts } from "@
 import { LANDING_TEXTS, LANDING_TEXT_GROUPS } from "@/app/(marketing)/landing-texts";
 import type { LandingData } from "@/components/landing/LandingContent";
 import { isLiveMessage, liveContent, type FromLanding, type ToLanding } from "@/components/landing/live";
+import { currentBlocks } from "@/components/landing/blocks";
 import { FIXED_BLOCKS, MODEL_BY_TYPE } from "./sectionModels";
 import { NameAndBackground, STATUS, SectionFields, errorsOf, type AdminSection, type Errors, type Lang, type Obj } from "./SectionEditor";
 import { NewSection, englishDefault, firstError, fullOrder } from "./LandingEditorView";
@@ -80,7 +81,7 @@ export function LiveEditor({ onDirtyChange }: { onDirtyChange?: (dirty: boolean)
         const res = await apiFetch<Payload>("/v1/superadmin/landing/sections");
         if (cancelled) return;
         setData(res);
-        setBlocks({ order: fullOrder(res.blocks, res.data), hidden: res.blocks?.hidden ?? [] });
+        setBlocks({ order: fullOrder(res.blocks, res.data), hidden: currentBlocks(res.blocks)?.hidden ?? [] });
         setTexts(res.texts.draft);
         setBlocksDirty(false);
         setTextsDirty(false);

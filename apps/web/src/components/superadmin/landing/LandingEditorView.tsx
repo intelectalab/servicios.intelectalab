@@ -10,6 +10,7 @@ import { PickSelect } from "@/components/ui/pick-select";
 import { ClientTable, type ClientColumn } from "@/components/superadmin/ClientTable";
 import { EN } from "@/app/(marketing)/landing-en";
 import { LANDING_TEXTS, LANDING_TEXT_GROUPS } from "@/app/(marketing)/landing-texts";
+import { currentBlocks } from "@/components/landing/blocks";
 import { FIXED_BLOCKS, MODELS, MODEL_BY_TYPE } from "./sectionModels";
 import { STATUS, SectionEditor, type AdminSection } from "./SectionEditor";
 
@@ -36,7 +37,7 @@ export function englishDefault(es: string): string {
 /** Orden completo: el guardado, con los bloques que falten (las secciones nuevas, antes del llamado final). */
 export function fullOrder(blocks: Blocks | null, sections: AdminSection[]): string[] {
   const known = new Set([...FIXED_KEYS, ...sections.map((s) => s.key)]);
-  const order = (blocks?.order ?? FIXED_KEYS).filter((k) => known.has(k));
+  const order = (currentBlocks(blocks)?.order ?? FIXED_KEYS).filter((k) => known.has(k));
   for (const k of FIXED_KEYS) if (!order.includes(k)) order.push(k);
   for (const s of sections) {
     if (order.includes(s.key)) continue;
