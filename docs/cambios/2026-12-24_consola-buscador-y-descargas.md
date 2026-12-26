@@ -22,3 +22,9 @@ Se vio al probar los guardados de la consola con el rediseño. Los cuatro puntos
 
 - `PlatformDashboardTest` revisa que todas las tablas de la consola estén en la lista de descargas permitidas.
 - Guardados, descargas y confirmaciones de la consola, sobre una copia de la base y sin enviar correos reales.
+
+## Después (26/12): cinco librerías de la API por avisos de seguridad
+
+- El 23 y el 25/12 se publicaron avisos nuevos (uno de gravedad alta, en `mtdowling/jmespath.php`). `composer audit` detuvo el CI de la empresa.
+- Se actualizaron `league/commonmark` de 2.10.11 a 2.11.5, `mtdowling/jmespath.php` de 2.9.2 a 2.11.0, `nesbot/carbon` de 3.15.2 a 3.17.0, `predis/predis` de 3.8.1 a 3.8.2 y `spomky-labs/pki-framework` de 1.6.4 a 1.7.0. Solo cambia `composer.lock`.
+- `composer audit` sale limpio y pasan las 555 pruebas de la API.
