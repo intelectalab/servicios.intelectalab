@@ -51,7 +51,7 @@ function lineAmounts(line: Line) {
   return { gross, discount, base, tax, total: base + tax };
 }
 
-const NUM_INPUT = "app-surface app-text h-8 w-[76px] rounded-md border border-[color:var(--p-field-border)] px-2 text-right outline-none focus:border-[#1B8FC9]";
+const NUM_INPUT = "app-surface app-text h-8 w-[76px] rounded-md border border-[color:var(--p-field-border)] px-2 text-right outline-none focus:border-[color:var(--p-accent)]";
 
 /** Nueva cotización, o edición de una en borrador cuando la ruta trae su id. */
 export default function QuotationEditor() {
@@ -208,7 +208,7 @@ export default function QuotationEditor() {
   function changeCurrency(next: Currency) {
     if (next === currency) return;
     if (!(rate > 0)) {
-      toast("Registra el tipo de cambio del dólar en Finanzas → Monedas y tipo de cambio", "warning");
+      toast("Registra el tipo de cambio del dólar en Caja e impuestos → Monedas y tipo de cambio", "warning");
       return;
     }
     setLines((current) =>
@@ -344,7 +344,7 @@ export default function QuotationEditor() {
                 required
                 span={2}
                 error={errors.customer_id}
-                hint={<>Solo clientes activos. <Link href="/actors" className="text-[color:var(--p-brand-text)] hover:underline">¿No existe? Créalo en Clientes y actores</Link></>}
+                hint={<>Solo clientes activos. <Link href="/actors" className="text-[color:var(--p-brand-text)] hover:underline">¿No existe? Créalo en Clientes y contactos</Link></>}
               >
                 <SearchSelect
                   value={customerId}
@@ -446,7 +446,7 @@ export default function QuotationEditor() {
                               type="button"
                               onClick={() => setLines((current) => current.filter((item) => item.key !== line.key))}
                               aria-label="Quitar línea"
-                              className="app-muted grid h-9 w-9 cursor-pointer place-items-center rounded-[10px] hover:bg-[var(--app-surface-muted)]"
+                              className="app-muted grid h-9 w-9 cursor-pointer place-items-center rounded-lg hover:bg-[var(--app-surface-muted)]"
                             >
                               <X size={16} />
                             </button>

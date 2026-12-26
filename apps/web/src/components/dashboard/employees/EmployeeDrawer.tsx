@@ -245,7 +245,7 @@ export function EmployeeDrawer({ isOpen, onClose, onSuccess }: EmployeeDrawerPro
 
                 {/* Datos del Empleado */}
                 <div className="space-y-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Datos Laborales</h3>
+                  <h3 className="text-xs font-semibold text-slate-500">Datos Laborales</h3>
                   
                   <div className="grid grid-cols-2 gap-4">
                     <div>
@@ -275,7 +275,7 @@ export function EmployeeDrawer({ isOpen, onClose, onSuccess }: EmployeeDrawerPro
 
                 {/* Datos Personales */}
                 <div className="space-y-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Datos Personales</h3>
+                  <h3 className="text-xs font-semibold text-slate-500">Datos Personales</h3>
                   
                   <div className="grid grid-cols-2 gap-4">
                     <div>
@@ -333,7 +333,7 @@ export function EmployeeDrawer({ isOpen, onClose, onSuccess }: EmployeeDrawerPro
                 {/* INFORMACIÓN ADICIONAL & NUEVO CAMPO */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Información Adicional</h3>
+                    <h3 className="text-xs font-semibold text-slate-500">Información Adicional</h3>
                     <button
                       type="button"
                       onClick={() => setShowNewFieldModal(true)}

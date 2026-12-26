@@ -77,7 +77,7 @@ export function WebhookModal({
             {data.events.map((event) => (
               <label key={event.key} className="flex cursor-pointer items-center gap-2 rounded-lg border border-[color:var(--app-border)] px-2.5 py-2 text-[13px]">
                 <input
-                  type="checkbox" className="h-4 w-4 accent-[#1B8FC9]" checked={events.includes(event.key)} disabled={busy}
+                  type="checkbox" className="h-4 w-4 accent-[var(--p-accent)]" checked={events.includes(event.key)} disabled={busy}
                   onChange={(e) => setEvents((list) => (e.target.checked ? [...list, event.key] : list.filter((k) => k !== event.key)))}
                 />
                 <span>{event.label}</span>
@@ -86,7 +86,7 @@ export function WebhookModal({
           </div>
           {errors.events && <small className="mt-1 block text-xs text-[color:var(--p-danger-text)]">{errors.events}</small>}
         </fieldset>
-        <p className="app-muted text-xs">Solo direcciones https públicas (no se permiten redes internas). Cada aviso va firmado con la clave del webhook, que se guarda en el Credential Vault.</p>
+        <p className="app-muted text-xs">Solo direcciones https públicas (no se permiten redes internas). Cada aviso va firmado con la clave del webhook, que se guarda en el Bóveda de claves.</p>
       </div>
     </Modal>
   );
@@ -183,7 +183,7 @@ export function DeliveryModal({ id, onClose, onRetry, canRetry }: { id: string; 
           </div>
           <div>
             <p className="mb-1 text-[13px] font-semibold">Lo que se envía</p>
-            <pre className="max-h-[260px] overflow-auto whitespace-pre-wrap rounded-[9px] border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] p-3 font-mono text-[12px] [overflow-wrap:anywhere]">{JSON.stringify(detail.payload, null, 2)}</pre>
+            <pre className="max-h-[260px] overflow-auto whitespace-pre-wrap rounded-md border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] p-3 font-mono text-[12px] [overflow-wrap:anywhere]">{JSON.stringify(detail.payload, null, 2)}</pre>
           </div>
         </div>
       )}

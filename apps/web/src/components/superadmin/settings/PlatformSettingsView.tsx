@@ -206,7 +206,7 @@ export function PlatformSettingsView() {
             <div className="space-y-3 rounded-xl border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] p-3.5 text-xs">
               <div className="flex items-center justify-between border-b border-[color:var(--app-border)] pb-2.5">
                 <div>
-                  <span className="app-muted block text-[10.5px] uppercase font-medium">Empresa ejemplo</span>
+                  <span className="app-muted block text-[12px] font-medium">Empresa ejemplo</span>
                   <span className="font-semibold text-xs">Tu Cliente SAC</span>
                 </div>
                 <Chip tone="success">Plan Activo</Chip>

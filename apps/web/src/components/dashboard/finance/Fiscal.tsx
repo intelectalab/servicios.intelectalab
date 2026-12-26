@@ -110,7 +110,7 @@ function SettingsModal({ settings, onClose, onSaved }: { settings: FiscalSetting
                 label="Token del proveedor" span={3} error={errors.provider_token}
                 hint={settings.provider.token_set
                   ? "Ya hay un token guardado. Déjalo vacío para no cambiarlo; si escribes uno nuevo, reemplaza al anterior."
-                  : "Se guarda cifrado en el Credential Vault, con su historial. No vuelve a mostrarse."}
+                  : "Se guarda cifrado en el Bóveda de claves, con su historial. No vuelve a mostrarse."}
               >
                 <input
                   className={INPUT} type="password" autoComplete="off" value={providerToken} onChange={(e) => setProviderToken(e.target.value)}
@@ -133,10 +133,10 @@ function SettingsModal({ settings, onClose, onSaved }: { settings: FiscalSetting
           </Field>
         </FormGrid>
         <label className="relative mt-3.5 flex cursor-pointer items-start gap-2 text-[13px]">
-          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#1B8FC9]" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--p-accent)]" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
           <span>Aplicar detracción en ventas</span>
         </label>
-        <p className="app-muted mt-2 text-xs">El token del proveedor se guarda cifrado en el Credential Vault; aquí solo queda su referencia. Valida los códigos y porcentajes vigentes con tu área contable.</p>
+        <p className="app-muted mt-2 text-xs">El token del proveedor se guarda cifrado en el Bóveda de claves; aquí solo queda su referencia. Valida los códigos y porcentajes vigentes con tu área contable.</p>
       </form>
     </Modal>
   );

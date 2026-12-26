@@ -76,7 +76,7 @@ function WeekTooltip({ active, payload }: Pick<TooltipContentProps<ValueType, Na
   );
 }
 
-/** Finanzas → Flujo de caja proyectado: 13 semanas desde hoy, en soles. */
+/** Caja e impuestos → Flujo de caja proyectado: 13 semanas desde hoy, en soles. */
 export default function CashFlowView() {
   const { toast, toasts } = useToasts();
   const [flow, setFlow] = useState<Flow | null>(null);
@@ -163,7 +163,7 @@ export default function CashFlowView() {
             flush
             actions={
               <label className="flex cursor-pointer items-center gap-2 text-[12.5px]">
-                <input type="checkbox" className="h-4 w-4 cursor-pointer accent-[#1B8FC9]" checked={withOverdue} onChange={(e) => setWithOverdue(e.target.checked)} />
+                <input type="checkbox" className="h-4 w-4 cursor-pointer accent-[var(--p-accent)]" checked={withOverdue} onChange={(e) => setWithOverdue(e.target.checked)} />
                 <span>Sumar lo vencido a la primera semana</span>
               </label>
             }

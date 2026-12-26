@@ -12,8 +12,8 @@ type Toast = (text: string, tone?: "success" | "danger" | "warning", detail?: st
 
 export type WorkflowDraft = { id?: string; name: string; trigger: string; condition: WorkflowCondition; actions: WorkflowAction[] };
 
-const SECTION = "rounded-[10px] border border-[color:var(--app-border)] p-3";
-const STEP = "mb-2 text-[11px] font-semibold uppercase tracking-[.05em] text-[color:var(--p-brand-text)]";
+const SECTION = "rounded-lg border border-[color:var(--app-border)] p-3";
+const STEP = "mb-2 text-[12px] font-semibold text-[color:var(--p-brand-text)]";
 
 /** Nueva regla o edición: Cuando (disparador) → Si (condición del catálogo) → Entonces (1 a 3 acciones). */
 export function WorkflowModal({
@@ -75,13 +75,13 @@ export function WorkflowModal({
         method: draft.id ? "PUT" : "POST",
         body: JSON.stringify(body),
       });
-      toast(draft.id ? "Workflow actualizado" : "Workflow creado y activo");
+      toast(draft.id ? "Automatización actualizada" : "Automatización creada y activa");
       onSaved(saved);
       onClose();
     } catch (err) {
       const fields = fieldErrors(err);
       setErrors(fields);
-      if (!Object.keys(fields).length) toast(firstError(err, "No se pudo guardar el workflow."), "danger");
+      if (!Object.keys(fields).length) toast(firstError(err, "No se pudo guardar la automatización."), "danger");
     } finally {
       setBusy(false);
     }
@@ -92,13 +92,13 @@ export function WorkflowModal({
 
   return (
     <Modal
-      title={draft.id ? "Editar workflow" : "Nuevo workflow"}
+      title={draft.id ? "Editar automatización" : "Nueva automatización"}
       size="lg"
       onClose={onClose}
       footer={
         <>
           <Btn variant="ghost" onClick={onClose}>Cancelar</Btn>
-          <Btn onClick={save} disabled={busy}>{draft.id ? "Guardar cambios" : "Crear workflow"}</Btn>
+          <Btn onClick={save} disabled={busy}>{draft.id ? "Guardar cambios" : "Crear automatización"}</Btn>
         </>
       }
     >

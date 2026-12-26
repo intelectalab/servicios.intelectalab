@@ -78,7 +78,7 @@ function CostCenterField({
         <PickSelect className={INPUT} ariaLabel="Centro de costo" searchable disabled={disabled} value={value} onChange={onChange} options={centerOptions(centers, value)} />
       </Field>
       {creating ? (
-        <div className="grid gap-2 rounded-[10px] border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] p-2.5">
+        <div className="grid gap-2 rounded-lg border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] p-2.5">
           <input className={INPUT} aria-label="Código del centro de costo" placeholder="Código (p. ej. CC-OPS)" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={30} autoFocus />
           <input
             className={INPUT} aria-label="Nombre del centro de costo" placeholder="Nombre" value={name} onChange={(e) => setName(e.target.value)} maxLength={150}
@@ -204,7 +204,7 @@ export function PurchaseOrderFormModal({
       <form onSubmit={(event) => { event.preventDefault(); save(false); }}>
         {error && <Notice tone="warn">{error}</Notice>}
         <FormGrid>
-          <Field label="Proveedor" required span={2} error={errors.supplier_id} hint="De Clientes y actores, con rol Proveedor.">
+          <Field label="Proveedor" required span={2} error={errors.supplier_id} hint="De Clientes y contactos, con rol Proveedor.">
             <PickSelect className={INPUT} ariaLabel="Proveedor" searchable disabled={!options} value={supplierId} onChange={setSupplierId} options={supplierOptions(options)} />
           </Field>
           <CostCenterField
@@ -840,7 +840,7 @@ export function PaySuppliersModal({ payables, onClose, onPaid }: { payables: Pay
             ["Total de documentos", `${money(gross, currency)} · ${payables.length} ${payables.length === 1 ? "documento" : "documentos"}`],
             ["Detracción a depositar (BN del proveedor)", money(detraction)],
             ["Neto a transferir", <strong key="net" className="font-semibold tabular-nums">{money(net, currency)}</strong>],
-            ["Cuenta BN del proveedor", first.supplier.detraction_account ?? <span key="bn" className="app-muted">No registrada (se indica en Clientes y actores, rol Proveedor)</span>],
+            ["Cuenta BN del proveedor", first.supplier.detraction_account ?? <span key="bn" className="app-muted">No registrada (se indica en Clientes y contactos, rol Proveedor)</span>],
           ]}
         />
         <FormGrid>
@@ -874,7 +874,7 @@ export function PaySuppliersModal({ payables, onClose, onPaid }: { payables: Pay
           )}
         </FormGrid>
         <label className={`relative mt-3.5 flex items-start gap-2 text-[13px] ${detraction > 0 ? "cursor-pointer" : "opacity-60"}`}>
-          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#1B8FC9]" disabled={detraction <= 0} checked={withDeposit} onChange={(e) => setDeposit(e.target.checked)} />
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--p-accent)]" disabled={detraction <= 0} checked={withDeposit} onChange={(e) => setDeposit(e.target.checked)} />
           <span>
             Incluir el depósito de la detracción
             <small className="app-muted block text-xs">
@@ -938,7 +938,7 @@ export function SupplierPaymentModal({
 
   const currency = payment?.currency ?? "PEN";
   const withDetraction = (payment?.detraction_amount ?? 0) > 0;
-  const TH = "app-muted border-b border-[color:var(--app-border)] px-2.5 py-2 text-left text-[10.5px] font-semibold uppercase tracking-[.06em]";
+  const TH = "app-muted border-b border-[color:var(--app-border)] px-2.5 py-2 text-left text-[12px] font-semibold";
   const TD = "border-b border-[color:var(--app-border)] px-2.5 py-2 align-top";
 
   return (

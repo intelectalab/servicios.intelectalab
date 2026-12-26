@@ -22,12 +22,12 @@ const usersOf = (plan: SaasPlan) => plan.limits?.users ?? plan.limits?.max_users
 function CardsSwitch({ value, onChange }: { value: "kanban" | "table"; onChange: (mode: "kanban" | "table") => void }) {
   const options: ["kanban" | "table", string, ReactNode][] = [["kanban", "Tarjetas", <LayoutGrid key="c" size={15} />], ["table", "Tabla", <List key="t" size={15} />]];
   return (
-    <div role="group" aria-label="Tipo de vista" className="app-surface inline-flex h-[38px] items-center gap-0.5 rounded-[9px] border border-[color:var(--app-border)] p-[3px]">
+    <div role="group" aria-label="Tipo de vista" className="app-surface inline-flex h-[38px] items-center gap-0.5 rounded-md border border-[color:var(--app-border)] p-[3px]">
       {options.map(([mode, label, icon]) => (
         <button
           key={mode} type="button" aria-pressed={value === mode} onClick={() => onChange(mode)}
-          className={`inline-flex h-full cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-[12.5px] font-medium transition-colors ${
-            value === mode ? "bg-[#1B8FC9] text-[#fff]" : "app-muted hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-text)]"
+          className={`inline-flex h-full cursor-pointer items-center gap-1.5 rounded-[5px] px-2.5 text-[12.5px] font-medium transition-colors ${
+            value === mode ? "bg-[var(--p-accent)] text-[#fff]" : "app-muted hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-text)]"
           }`}
         >
           {icon}{label}

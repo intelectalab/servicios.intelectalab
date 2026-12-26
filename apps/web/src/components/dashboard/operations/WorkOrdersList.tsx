@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
+import { useOpenNew } from "@/lib/open-new";
 import { apiFetch, apiFetchLater } from "@/lib/api";
 import { customerName, excelTone, setFlash, stateOf, takeFlash } from "@/lib/commercial";
 import { dateTime, firstError, type ViewMode } from "@/lib/crm";
@@ -51,7 +52,7 @@ export function ChecklistBar({ order }: { order: Pick<WorkOrder, "checklist"> })
   return (
     <div className="grid gap-1">
       <div className="h-1.5 overflow-hidden rounded-full bg-[var(--app-surface-muted)]" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label="Avance del checklist">
-        <div className={`h-full rounded-full ${percent === 100 ? "bg-[var(--p-success)]" : "bg-[#1B8FC9]"}`} style={{ width: `${percent}%` }} />
+        <div className={`h-full rounded-full ${percent === 100 ? "bg-[var(--p-success)]" : "bg-[var(--p-accent)]"}`} style={{ width: `${percent}%` }} />
       </div>
       <small className="app-muted text-xs">Checklist {percent}%</small>
     </div>
@@ -60,7 +61,7 @@ export function ChecklistBar({ order }: { order: Pick<WorkOrder, "checklist"> })
 
 const COLUMNS: Column<WorkOrder>[] = [
   {
-    label: "OT", sortKey: "order", filter: "text",
+    label: "Orden", sortKey: "order", filter: "text",
     render: (order) => (
       <div className="min-w-[180px]">
         <strong className="font-semibold">{order.code}</strong>
@@ -86,7 +87,7 @@ const COLUMNS: Column<WorkOrder>[] = [
 ];
 
 const EXPORT_COLUMNS: ExportColumn<WorkOrder>[] = [
-  { label: "OT", value: (order) => order.code, width: 16, kind: "center" },
+  { label: "Orden", value: (order) => order.code, width: 16, kind: "center" },
   { label: "Título", value: (order) => order.title, width: 38 },
   { label: "Cliente", value: (order) => customerName(order.customer), width: 34 },
   { label: "Programada", value: (order) => (order.scheduled_start ? dateTime(order.scheduled_start) : ""), width: 22, kind: "center" },
@@ -142,6 +143,7 @@ export default function WorkOrdersList() {
   const [error, setError] = useState("");
 
   const [creating, setCreating] = useState(false);
+  useOpenNew(() => setCreating(true), "work_orders.create");
   const [assigning, setAssigning] = useState<WorkOrder | null>(null);
   const [reasoning, setReasoning] = useState<{ order: WorkOrder; move: WorkOrderMove } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -277,14 +279,14 @@ export default function WorkOrdersList() {
             <ViewSwitch value={view} onChange={changeView} />
             <Btn onClick={() => setCreating(true)} permission="work_orders.create">
               <Plus size={16} />
-              <span>Nueva OT</span>
+              <span>Nueva orden de trabajo</span>
             </Btn>
           </>
         }
       />
 
       <Filters>
-        <SearchInput value={searchInput} onChange={setSearchInput} placeholder="Buscar OT, título o cliente" />
+        <SearchInput value={searchInput} onChange={setSearchInput} placeholder="Buscar orden, título o cliente" />
         <FilterSelect
           label="Técnico"
           value={technician}

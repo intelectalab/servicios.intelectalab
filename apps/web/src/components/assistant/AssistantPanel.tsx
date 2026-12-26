@@ -147,7 +147,7 @@ export function AssistantPanel({
           onClick={toggle}
           title="Asistente (Alt+K)"
           aria-label="Abrir el asistente (Alt+K)"
-          className="fixed bottom-4 right-4 z-[250] grid size-12 cursor-pointer place-items-center rounded-full bg-[var(--p-accent,#1B8FC9)] text-[color:var(--p-on-accent,#fff)] shadow-[0_10px_25px_rgba(8,25,55,.28)] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p-accent,#1B8FC9)] print:hidden"
+          className="fixed bottom-4 right-4 z-[250] grid size-12 cursor-pointer place-items-center rounded-full bg-[var(--p-accent)] text-[color:var(--p-on-accent)] shadow-[0_10px_25px_rgba(8,25,55,.28)] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p-accent)] print:hidden"
         >
           <Bot size={24} aria-hidden="true" />
         </button>
@@ -201,7 +201,7 @@ export function AssistantPanel({
                   if (message.from === "user") {
                     return (
                       <div key={message.id} className="flex justify-end">
-                        <p className="max-w-[85%] rounded-2xl rounded-br-md bg-[var(--p-accent,#1B8FC9)] px-3 py-2 text-[13px] text-[color:var(--p-on-accent,#fff)]">{message.text}</p>
+                        <p className="max-w-[85%] rounded-2xl rounded-br-md bg-[var(--p-accent)] px-3 py-2 text-[13px] text-[color:var(--p-on-accent)]">{message.text}</p>
                       </div>
                     );
                   }
@@ -233,11 +233,11 @@ export function AssistantPanel({
                     onChange={(event) => setText(event.target.value)}
                     maxLength={200}
                     placeholder="Escribe tu pregunta, por ejemplo: ¿Qué vence esta semana?"
-                    className="app-surface w-full rounded-xl border border-[color:var(--app-border)] px-3 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent,#1B8FC9)]"
+                    className="app-surface w-full rounded-xl border border-[color:var(--app-border)] px-3 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)]"
                   />
                 </label>
                 <button type="submit" disabled={!text.trim() || thinking} aria-label="Enviar pregunta"
-                  className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-[var(--p-accent,#1B8FC9)] text-[color:var(--p-on-accent,#fff)] disabled:cursor-not-allowed disabled:opacity-40">
+                  className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-[var(--p-accent)] text-[color:var(--p-on-accent)] disabled:cursor-not-allowed disabled:opacity-40">
                   <SendHorizontal size={17} />
                 </button>
               </form>
@@ -298,7 +298,7 @@ function BotAnswer({
             <div className="mt-2 space-y-2.5">
               {topics.map(({ section, topic }) => (
                 <div key={topic.id} className="rounded-lg border border-[color:var(--app-border)] p-2.5">
-                  <p className="app-muted text-[10.5px] font-semibold uppercase tracking-[.06em]">{section.title}</p>
+                  <p className="app-muted text-[12px] font-semibold">{section.title}</p>
                   <p className="text-[13px] font-semibold">{topic.title}</p>
                   {topic.steps.length > 0 && (
                     <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-[12.5px]">
@@ -431,7 +431,7 @@ function TeachView({ endpoint, onUse }: { endpoint: string; onUse: (question: st
     }
   }
 
-  const input = "app-surface w-full rounded-lg border border-[color:var(--app-border)] px-2.5 py-1.5 text-[13px] outline-none focus:border-[color:var(--p-accent,#1B8FC9)]";
+  const input = "app-surface w-full rounded-lg border border-[color:var(--app-border)] px-2.5 py-1.5 text-[13px] outline-none focus:border-[color:var(--p-accent)]";
 
   return (
     <div className="flex-1 space-y-3 overflow-y-auto p-3">
@@ -443,7 +443,7 @@ function TeachView({ endpoint, onUse }: { endpoint: string; onUse: (question: st
           <span className="app-muted text-[12px]">=</span>
           <label><span className="sr-only">Significa</span><input className={input} value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder="orden de trabajo" maxLength={80} required /></label>
           <button type="submit" disabled={saving || term.trim().length < 2 || meaning.trim().length < 2}
-            className="col-span-3 mt-1 cursor-pointer rounded-lg bg-[var(--p-accent,#1B8FC9)] px-3 py-1.5 text-[12.5px] font-semibold text-[color:var(--p-on-accent,#fff)] disabled:cursor-not-allowed disabled:opacity-40">
+            className="col-span-3 mt-1 cursor-pointer rounded-lg bg-[var(--p-accent)] px-3 py-1.5 text-[12.5px] font-semibold text-[color:var(--p-on-accent)] disabled:cursor-not-allowed disabled:opacity-40">
             {saving ? "Guardando…" : "Enseñar"}
           </button>
         </form>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Clock, LifeBuoy, Plus } from "lucide-react";
+import { useOpenNew } from "@/lib/open-new";
 import { apiFetch, apiFetchLater } from "@/lib/api";
 import { customerName, excelTone, setFlash, stateOf, takeFlash } from "@/lib/commercial";
 import { dateTime, type ViewMode } from "@/lib/crm";
@@ -56,7 +57,7 @@ function columns(now: number): Column<Ticket>[] {
     },
     { label: "Cliente", sortKey: "customer", filter: "text", render: (ticket) => customerName(ticket.customer) },
     { label: "Prioridad", sortKey: "priority", filter: { top: "Prioridad" }, render: (ticket) => <PriorityTag priority={ticket.priority} /> },
-    { label: "SLA", sortKey: "sla", filter: { top: "SLA" }, render: (ticket) => <SlaCell sla={ticket.sla} now={now} /> },
+    { label: "Plazo", sortKey: "sla", filter: { top: "Plazo" }, render: (ticket) => <SlaCell sla={ticket.sla} now={now} /> },
     { label: "Asignado", sortKey: "assignee", render: (ticket) => <Who name={ticket.assignee?.name} /> },
     { label: "Estado", sortKey: "status", filter: { top: "Estado" }, render: (ticket) => <StatusBadge status={ticket.status} /> },
   ];
@@ -69,7 +70,7 @@ const EXPORT_COLUMNS: ExportColumn<Ticket>[] = [
   { label: "Canal", value: (ticket) => CHANNELS[ticket.channel] ?? ticket.channel, width: 13, kind: "center" },
   { label: "Categoría", value: (ticket) => CATEGORIES[ticket.category] ?? ticket.category, width: 15, kind: "center" },
   { label: "Prioridad", value: (ticket) => (ticket.priority ? `${ticket.priority} ${PRIORITY_LABELS[ticket.priority]}` : ""), width: 13, kind: "center" },
-  { label: "SLA", value: (ticket) => slaView(ticket.sla).label, width: 28 },
+  { label: "Plazo", value: (ticket) => slaView(ticket.sla).label, width: 28 },
   { label: "Vence", value: (ticket) => (ticket.sla.resolution_due_at ? dateTime(ticket.sla.resolution_due_at) : ""), width: 22, kind: "center" },
   { label: "Asignado", value: (ticket) => ticket.assignee?.name ?? "", width: 26 },
   {
@@ -164,6 +165,7 @@ export default function TicketsList() {
     setCreating(true);
     if (!options) apiFetch<TicketOptions>("/v1/tickets/options").then(setOptions).catch(() => toast("No se pudieron cargar las listas del formulario.", "danger"));
   }
+  useOpenNew(openNew, "tickets.create");
 
   function changeView(mode: ViewMode) {
     if (mode === view) return;
@@ -178,7 +180,7 @@ export default function TicketsList() {
       const rows = picked ?? (await fetchAllPages<Ticket>("/v1/tickets", applySort(columnFilters.apply(withTopFilters(new URLSearchParams(), { search, status, priority, sla })), sort)));
       // La API comprueba el permiso de exportar y deja la exportación en auditoría.
       await recordExport("tickets", format, rows.length, Boolean(picked));
-      if (format === "xlsx") await exportXlsx("tickets", "Tickets y SLA", EXPORT_COLUMNS, rows);
+      if (format === "xlsx") await exportXlsx("tickets", "Tickets de atención", EXPORT_COLUMNS, rows);
       else exportCsv("tickets", EXPORT_COLUMNS, rows);
       toast(`${rows.length} ${rows.length === 1 ? "fila exportada" : "filas exportadas"}`);
     } catch {
@@ -194,7 +196,7 @@ export default function TicketsList() {
   return (
     <Screen>
       <PageHead
-        title="Tickets y SLA"
+        title="Tickets de atención"
         actions={
           <>
             <ViewSwitch value={view} onChange={changeView} />
@@ -208,7 +210,7 @@ export default function TicketsList() {
 
       <Kpis>
         <Kpi label="Tickets abiertos" value={kpi(summary?.open)} icon={<LifeBuoy size={22} />} />
-        <Kpi label="SLA vencido" value={kpi(summary?.breached)} icon={<AlertTriangle size={22} />} tone="danger" />
+        <Kpi label="Fuera de plazo" value={kpi(summary?.breached)} icon={<AlertTriangle size={22} />} tone="danger" />
         <Kpi label="En riesgo" value={kpi(summary?.risk)} icon={<Clock size={22} />} tone="warning" />
         <Kpi label="Resueltos" value={kpi(summary?.resolved)} icon={<CheckCircle2 size={22} />} tone="success" />
       </Kpis>
@@ -217,7 +219,7 @@ export default function TicketsList() {
         <SearchInput value={searchInput} onChange={setSearchInput} placeholder="Buscar ticket, asunto o cliente" />
         <FilterSelect label="Estado" value={status} onChange={(value) => { setStatus(value); setPage(1); }} options={TICKET_STATUS_FILTER} />
         <FilterSelect label="Prioridad" value={priority} onChange={(value) => { setPriority(value); setPage(1); }} options={PRIORITY_FILTER} />
-        <FilterSelect label="SLA" value={sla} onChange={(value) => { setSla(value); setPage(1); }} options={SLA_FILTER} />
+        <FilterSelect label="Plazo" value={sla} onChange={(value) => { setSla(value); setPage(1); }} options={SLA_FILTER} />
         {!board && (
           <ColumnFilterBar
             filters={columnFilters}

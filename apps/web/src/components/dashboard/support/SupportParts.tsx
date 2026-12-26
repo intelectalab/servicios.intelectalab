@@ -29,8 +29,8 @@ const BAR: Record<Tone, string> = {
   danger: "bg-[#E5484D]",
   neutral: "bg-[var(--p-muted-text)]",
   muted: "bg-[var(--p-muted-text)]",
-  info: "bg-[#1B8FC9]",
-  accent: "bg-[#1B8FC9]",
+  info: "bg-[var(--p-accent)]",
+  accent: "bg-[var(--p-accent)]",
 };
 
 const TEXT: Record<Tone, string> = {
@@ -73,7 +73,7 @@ export function SlaCell({ sla, now }: { sla: TicketSla; now: number }) {
   const view = slaView(sla, now);
   return (
     <div className="grid min-w-[130px] gap-[3px]">
-      <ProgressBar pct={view.pct} tone={view.tone} label="Avance del plazo del SLA" />
+      <ProgressBar pct={view.pct} tone={view.tone} label="Avance del plazo" />
       <small className={`text-[11.5px] ${TEXT[view.tone]}`}>{view.label}</small>
     </div>
   );
@@ -84,7 +84,7 @@ export function SlaBig({ sla, now }: { sla: TicketSla; now: number }) {
   const view = slaView(sla, now);
   return (
     <div className="mb-2.5 grid gap-1.5">
-      <ProgressBar pct={view.pct} tone={view.tone} big label="Avance del plazo del SLA" />
+      <ProgressBar pct={view.pct} tone={view.tone} big label="Avance del plazo" />
       <strong className={`text-[15px] font-semibold ${view.tone === "neutral" ? "" : TEXT[view.tone]}`}>{view.label}</strong>
     </div>
   );

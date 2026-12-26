@@ -51,7 +51,7 @@ function withTopFilters(params: URLSearchParams, top: TopFilters) {
   return params;
 }
 
-/** Comercial → Bolsas de horas: indicadores, filtros, tabla con exportación al pie y alta. */
+/** Clientes y contratos → Bolsas de horas: indicadores, filtros, tabla con exportación al pie y alta. */
 export default function HourBanksList() {
   const router = useRouter();
   const { toast, toasts } = useToasts();

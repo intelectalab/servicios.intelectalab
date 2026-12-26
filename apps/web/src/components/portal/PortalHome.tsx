@@ -12,7 +12,7 @@ import { PortalTitle, usePortal } from "./PortalShell";
 import { OfflineNote } from "./PortalCommercial";
 import { portalRead } from "@/lib/portal-offline";
 
-const SHADOW = "shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)]";
+const SHADOW = "border border-[color:var(--app-border)]";
 
 // La .plain-list del prototipo: filas separadas por una línea y el detalle debajo, en gris.
 const LIST_ITEM = "flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-[color:var(--app-border)] py-[7px] last:border-b-0";
@@ -20,10 +20,10 @@ const LIST_SMALL = "app-muted w-full text-xs";
 
 /** Tarjeta-enlace del inicio (el .p-tile del prototipo): borde izquierdo de color, ícono, texto y número. */
 function Tile({ href, label, value, icon, tone }: { href: string; label: string; value: ReactNode; icon: ReactNode; tone?: "warn" | "info" }) {
-  const border = tone === "warn" ? "border-l-[#B26E00]" : tone === "info" ? "border-l-[color:var(--p-accent,#1B8FC9)]" : "border-l-[color:var(--p-brand-line)]";
+  const border = tone === "warn" ? "border-l-[#B26E00]" : tone === "info" ? "border-l-[color:var(--p-accent)]" : "border-l-[color:var(--p-brand-line)]";
   return (
     <Link href={href} className={`app-surface grid gap-1.5 rounded-xl border-l-4 p-4 transition-transform hover:-translate-y-px ${border} ${SHADOW}`}>
-      <span className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[var(--p-brand-soft)] text-[color:var(--p-brand-soft-text)]">{icon}</span>
+      <span className="grid h-[34px] w-[34px] place-items-center rounded-lg bg-[var(--p-brand-soft)] text-[color:var(--p-brand-soft-text)]">{icon}</span>
       <span className="app-muted text-[13px]">{label}</span>
       <strong className="text-[26px] font-semibold leading-none tabular-nums">{value}</strong>
     </Link>

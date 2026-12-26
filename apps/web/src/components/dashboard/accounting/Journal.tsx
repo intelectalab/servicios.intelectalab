@@ -376,7 +376,7 @@ export function JournalEntryModal({
       <button type="button" className="cursor-pointer font-medium text-[color:var(--p-brand-text)] hover:underline" onClick={() => onOpen(target.id)}>{target.number}</button>
     ) : <strong className="font-semibold">{target.number}</strong>
   );
-  const TH = "app-muted border-b border-[color:var(--app-border)] px-2.5 py-2 text-left text-[10.5px] font-semibold uppercase tracking-[.06em]";
+  const TH = "app-muted border-b border-[color:var(--app-border)] px-2.5 py-2 text-left text-[12px] font-semibold";
   const TD = "border-b border-[color:var(--app-border)] px-2.5 py-2 align-top";
 
   return (

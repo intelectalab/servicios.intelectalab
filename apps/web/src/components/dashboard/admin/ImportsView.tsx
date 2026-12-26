@@ -294,7 +294,7 @@ export default function ImportsView() {
                     onDragLeave={() => setDragging(false)}
                     onDrop={(event: DragEvent<HTMLLabelElement>) => { event.preventDefault(); setDragging(false); pick(event.dataTransfer.files?.[0]); }}
                     className={`relative mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors ${
-                      dragging ? "border-[#1B8FC9] bg-[var(--p-brand-soft)]" : "border-[color:var(--app-border)] hover:bg-[var(--app-surface-muted)]"
+                      dragging ? "border-[color:var(--p-accent)] bg-[var(--p-brand-soft)]" : "border-[color:var(--app-border)] hover:bg-[var(--app-surface-muted)]"
                     }`}
                   >
                     {file ? <FileSpreadsheet size={26} className="mb-2 text-[color:var(--p-brand)]" /> : <Upload size={26} className="app-muted mb-2" />}

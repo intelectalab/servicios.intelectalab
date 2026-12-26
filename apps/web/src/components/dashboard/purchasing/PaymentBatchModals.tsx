@@ -364,19 +364,19 @@ export function PaymentBatchDetailModal({
 
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-[color:var(--app-border)] p-2.5">
-            <span className="app-muted block text-[11px] uppercase tracking-wide">Estado</span>
+            <span className="app-muted block text-[12px]">Estado</span>
             <Chip tone={stateTone}>{stateLabel}</Chip>
           </div>
           <div className="rounded-xl border border-[color:var(--app-border)] p-2.5">
-            <span className="app-muted block text-[11px] uppercase tracking-wide">Monto total</span>
+            <span className="app-muted block text-[12px]">Monto total</span>
             <strong className="text-[14px] font-semibold">{money(batch.total_amount, batch.currency)}</strong>
           </div>
           <div className="rounded-xl border border-[color:var(--app-border)] p-2.5">
-            <span className="app-muted block text-[11px] uppercase tracking-wide">Formato</span>
+            <span className="app-muted block text-[12px]">Formato</span>
             <strong className="text-[13px]">{batch.file_format}</strong>
           </div>
           <div className="rounded-xl border border-[color:var(--app-border)] p-2.5">
-            <span className="app-muted block text-[11px] uppercase tracking-wide">Fecha pago</span>
+            <span className="app-muted block text-[12px]">Fecha pago</span>
             <span className="text-[13px]">{shortDate(batch.payment_date)}</span>
           </div>
         </div>

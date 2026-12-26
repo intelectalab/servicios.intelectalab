@@ -11,37 +11,32 @@ import { loginCardIcon } from "@/lib/login-cards";
 
 /**
  * ─────────────────────────────────────────────────────────
- * Paleta del sistema — medida sobre el logo de Grupo de Soluciones Creativas (quien lo
- * desarrolla): azul de marca + negro cálido sobre blanco. El logo es el de IntelectaERP
- * (public/brand/intelectaerp-logo.png y …-logo-blanco.png); los colores se conservan.
- * BRAND_DARK / BRAND_DEEP son el mismo azul oscurecido, para hover
- * y para el fondo del panel de marca. Si el logo cambia, edita aquí.
+ * Color de acción de las pantallas de ingreso: el mismo de todo el sistema (--p-accent en
+ * globals.css). El logo es public/brand/intelectaerp-logo.png y …-logo-blanco.png.
  * ─────────────────────────────────────────────────────────
  */
-export const BRAND = "#1B8FC9";
-export const BRAND_DARK = "#1679AB";
-export const BRAND_DEEP = "#0F5A82";
+export const BRAND = "#13688F";
 export const BRAND_SOFT = "var(--p-brand-soft)";
 export const INK = "#1D1D1B";
 
 /** Estilos de formulario compartidos por las pantallas de auth. */
 export const authLabel = "mb-1.5 block text-[12.5px] font-medium text-[color:var(--app-muted)]";
 export const authInput =
-  "min-h-[42px] w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-white px-3 py-2 pr-[42px] text-[14px] text-[color:var(--app-text)] transition-[border-color,box-shadow] placeholder:text-[#8A93A3] focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_var(--p-brand-soft)] focus:outline-none";
+  "min-h-[42px] w-full rounded-md border border-[color:var(--p-field-border)] bg-white px-3 py-2 pr-[42px] text-[14px] text-[color:var(--app-text)] transition-[border-color,box-shadow] placeholder:text-[#8A93A3] focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-brand-soft)] focus:outline-none";
 export const authInputIcon = "pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#8A93A3]";
 export const authGhostButton =
-  "flex h-9 w-full items-center justify-center rounded-[9px] text-[13.5px] font-medium text-[color:var(--app-muted)] transition-colors hover:bg-[var(--app-surface-muted)] hover:text-[color:var(--app-text)]";
+  "flex h-9 w-full items-center justify-center rounded-md text-[13.5px] font-medium text-[color:var(--app-muted)] transition-colors hover:bg-[var(--app-surface-muted)] hover:text-[color:var(--app-text)]";
 export const authButton =
-  "flex h-[46px] w-full items-center justify-center gap-2 rounded-[9px] bg-[#1B8FC9] text-[14px] font-semibold text-white transition-colors hover:bg-[#1679AB] disabled:cursor-not-allowed disabled:opacity-60";
+  "flex h-[46px] w-full items-center justify-center gap-2 rounded-md bg-[var(--p-accent)] text-[14px] font-semibold text-white transition-colors hover:bg-[var(--p-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60";
 
 export const container: Variants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.07, delayChildren: 0.05 } },
+  show: {},
 };
 
 export const item: Variants = {
-  hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: "easeOut" } },
+  hidden: { opacity: 1 },
+  show: { opacity: 1 },
 };
 
 /** Logo de IntelectaERP: el de color sobre fondo claro y el blanco sobre el panel oscuro (public/brand/). */
@@ -61,9 +56,9 @@ export function Logo({ variant = "dark" }: { variant?: "dark" | "light" }) {
 }
 
 const FEATURES = [
-  { icon: FileText, title: "Cotiza y contrata", text: "Precios con snapshot y aprobación por roles" },
-  { icon: Wrench, title: "Ejecuta con SLA", text: "OT, proyectos, checklists y evidencias" },
-  { icon: Receipt, title: "Factura y cobra", text: "SUNAT, cuentas por cobrar y pagos en línea" },
+  { icon: FileText, title: "Cotice y cierre contratos", text: "De la propuesta a la firma, sin rehacer nada." },
+  { icon: Wrench, title: "Siga cada trabajo", text: "Quién va, cuándo y qué dejó hecho en la visita." },
+  { icon: Receipt, title: "Facture y cobre a tiempo", text: "Comprobantes ante SUNAT y avisos de cobro." },
 ];
 
 /** Logo de la empresa (pantalla de ingreso propia) o, sin logo, sus iniciales y su nombre. */
@@ -75,7 +70,7 @@ function CompanyLogo({ brand }: { brand: LoginBrand }) {
   const initials = brand.name.split(/\s+/).filter((w) => /^[\p{L}\d]/u.test(w)).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "E";
   return (
     <span className="flex items-center gap-2.5">
-      <span className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--p-accent,#1B8FC9)] text-[15px] font-bold text-[color:var(--p-on-accent,#fff)]">{initials}</span>
+      <span className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--p-accent)] text-[15px] font-bold text-[color:var(--p-on-accent)]">{initials}</span>
       <strong className="app-text text-[17px] font-semibold">{brand.name}</strong>
     </span>
   );
@@ -92,14 +87,7 @@ const WAVES = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://
  * el color liso, o una imagen con el color encima para que el texto blanco se lea.
  */
 function panelBackground(brand: LoginBrand | null | undefined): string {
-  if (!brand) {
-    return [
-      "radial-gradient(circle at 80% 15%, rgba(142,205,235,.55), transparent 40%)",
-      "radial-gradient(circle at 10% 90%, rgba(27,143,201,.45), transparent 45%)",
-      "repeating-linear-gradient(135deg, rgba(255,255,255,.04) 0 2px, transparent 2px 22px)",
-      `linear-gradient(150deg, ${BRAND} 0%, ${BRAND_DARK} 40%, ${BRAND_DEEP} 100%)`,
-    ].join(", ");
-  }
+  if (!brand) return "#0B2F45";
   const base = readableOnWhite(brand.primary_color);
   const deep = base.map((v) => v * 0.6) as Rgb;
   const gradient = `linear-gradient(150deg, ${css(base)} 0%, ${css(base.map((v) => v * 0.8) as Rgb)} 45%, ${css(deep)} 100%)`;
@@ -126,7 +114,7 @@ function panelBackground(brand: LoginBrand | null | undefined): string {
 /** Aviso temporal de la empresa sobre el formulario (mantenimiento, horarios…). */
 function LoginNotice({ text }: { text: string }) {
   return (
-    <div role="status" className="mb-5 flex items-start gap-2.5 rounded-[9px] border border-[color:var(--p-notice-line)] bg-[var(--p-notice-bg)] px-3 py-2.5 text-[13px] text-[color:var(--p-notice-text)]">
+    <div role="status" className="mb-5 flex items-start gap-2.5 rounded-md border border-[color:var(--p-notice-line)] bg-[var(--p-notice-bg)] px-3 py-2.5 text-[13px] text-[color:var(--p-notice-text)]">
       <Megaphone size={16} aria-hidden="true" className="mt-px shrink-0" />
       <span className="whitespace-pre-line">{text}</span>
     </div>
@@ -193,7 +181,7 @@ export default function AuthShell({
           brand.logo_dark ? (
             // eslint-disable-next-line @next/next/no-img-element -- data URL del logo limpio (versión para fondo oscuro).
             <img src={brand.logo_dark} alt={brand.name} className="max-h-12 max-w-[220px] object-contain object-left" />
-          ) : <span className="text-[13px] font-semibold uppercase tracking-[.08em] text-white/80">Acceso de la empresa</span>
+          ) : <span className="text-[13px] font-semibold text-white/80">Acceso de la empresa</span>
         ) : <Logo variant="light" />}
 
         {pending ? <span /> : brand ? (
@@ -229,27 +217,20 @@ export default function AuthShell({
           </div>
         ) : (
         <div>
-          <h1 className="max-w-[16ch] text-[24px] font-bold lg:text-[clamp(28px,3.2vw,40px)] leading-[1.12] tracking-[-0.02em]">
-            Servicios bajo control, <span className="text-[#BFE6F8]">clientes satisfechos.</span>
+          <h1 className="max-w-[18ch] text-[24px] font-semibold leading-[1.18] tracking-[-0.01em] lg:text-[clamp(28px,2.9vw,38px)]">
+            Todo su servicio, del pedido al cobro
           </h1>
-          <p className="mt-3.5 hidden max-w-[46ch] text-[14.5px] leading-relaxed text-white/90 lg:block">
-            Plataforma SaaS para empresas de servicios: CRM, cotizaciones, contratos,
-            órdenes de trabajo, facturación electrónica, cobranza, soporte y portal de
-            clientes en un solo lugar.
-          </p>
-
-          <div className="mt-6 hidden max-w-[620px] grid-cols-3 gap-3 lg:grid">
+          <ul className="mt-8 hidden max-w-[46ch] lg:grid">
             {FEATURES.map(({ icon: Icon, title, text }) => (
-              <div
-                key={title}
-                className="rounded-xl border border-white/20 bg-[rgba(255,255,255,.07)] p-3 text-[12px] leading-[1.35]"
-              >
-                <Icon size={20} className="mb-1.5 text-[#BFE6F8]" />
-                <strong className="block text-[12.5px]">{title}</strong>
-                <span className="text-white/85">{text}</span>
-              </div>
+              <li key={title} className="flex gap-3.5 border-t border-white/15 py-4 text-[14px] leading-snug">
+                <Icon size={20} strokeWidth={1.8} className="mt-px shrink-0 text-white/75" aria-hidden="true" />
+                <span>
+                  <strong className="block font-semibold">{title}</strong>
+                  <span className="text-white/75">{text}</span>
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
         )}
 
@@ -291,7 +272,7 @@ export default function AuthShell({
 
           {notice && <LoginNotice text={notice} />}
           <motion.div variants={item}>
-            <h2 className="app-text text-[24px] font-bold tracking-[-0.01em]">{title}</h2>
+            <h2 className="app-text text-[24px] font-semibold">{title}</h2>
             <p className="app-muted mt-1 text-[13px]">{subtitle}</p>
           </motion.div>
 

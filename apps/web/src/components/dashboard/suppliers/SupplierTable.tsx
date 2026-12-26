@@ -760,7 +760,7 @@ export function SupplierTable({
                 <GripVertical size={13} className="text-slate-400 group-hover/th:text-slate-600 transition-colors" aria-hidden="true" />
               </span>
             )}
-            <span className="text-xs uppercase tracking-wider">{title}</span>
+            <span className="text-xs">{title}</span>
             {isSorted && (
               <span className="text-[var(--app-brand-deep)] font-bold">
                 {sortDirection === "asc" ? "↑" : "↓"}
@@ -841,7 +841,7 @@ export function SupplierTable({
     <div className="relative w-full">
       <table className="w-full border-separate border-spacing-0 text-left text-sm">
         <thead className="sticky top-0 z-50 bg-slate-50">
-          <tr className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <tr className="text-xs font-semibold text-slate-500">
             <th
               ref={selectionCellRef}
               style={{ left: 0, position: "sticky", zIndex: 70 }}
@@ -891,7 +891,7 @@ export function SupplierTable({
                       <Plus size={14} className="text-slate-400" /> Agregar columna nueva
                     </button>
                     <div className="my-1 border-t border-slate-100" />
-                    <p className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Columnas ocultas</p>
+                    <p className="px-3 py-1 text-[12px] font-semibold text-slate-400">Columnas ocultas</p>
                     {customFieldDefinitions.filter((definition) => hiddenCustomColumns.includes(definition.id)).length === 0 ? (
                       <p className="px-3 py-2 text-slate-400">No hay columnas ocultas</p>
                     ) : (

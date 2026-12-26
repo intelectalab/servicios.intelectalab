@@ -321,9 +321,9 @@ export function AppearanceSettings({
 
       <Card title="Vista previa">
         <div className="grid gap-3">
-          <span className="app-muted text-[12px] font-semibold uppercase tracking-[.04em]">Modo claro</span>
+          <span className="app-muted text-[12px] font-semibold">Modo claro</span>
           <MiniSystem form={form} branding={branding} mode="light" />
-          <span className="app-muted text-[12px] font-semibold uppercase tracking-[.04em]">Modo oscuro</span>
+          <span className="app-muted text-[12px] font-semibold">Modo oscuro</span>
           <MiniSystem form={form} branding={branding} mode="dark" />
           <p className="app-muted text-[12.5px]">
             Con los valores del formulario. Se aplican a todos al pulsar «Guardar para todos»; con «Probar en el sistema» los ves tú solo, en esta pestaña.

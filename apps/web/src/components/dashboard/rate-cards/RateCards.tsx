@@ -81,7 +81,7 @@ const cardKey = (card: RateCard) => card.id;
 
 // ====================================================================== Listado
 
-/** Comercial → Tarifarios: precios por servicio, generales o de un cliente. */
+/** Clientes y contratos → Tarifarios: precios por servicio, generales o de un cliente. */
 export function RateCardsList() {
   const router = useRouter();
   const { toast, toasts } = useToasts();

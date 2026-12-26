@@ -243,7 +243,7 @@ function KardexTab({ options, reload, toast }: { options: Opts; reload: number; 
   return (
     <>
       <Filters>
-        <SearchInput value={searchInput} onChange={setSearchInput} placeholder="Buscar movimiento, artículo, OT o motivo" />
+        <SearchInput value={searchInput} onChange={setSearchInput} placeholder="Buscar movimiento, artículo, orden o motivo" />
         <FilterSelect label="Artículo" value={item} onChange={setItem} options={(options?.items ?? []).map((i): [string, string] => [i.id, `${i.code} · ${i.name}`])} />
         <FilterSelect label="Almacén" value={warehouse} onChange={setWarehouse} options={(options?.warehouses ?? []).map((w): [string, string] => [w.id, `${w.code} · ${w.name}`])} />
         <FilterSelect label="Tipo" value={type} onChange={setType} options={MOVEMENT_TYPES} />

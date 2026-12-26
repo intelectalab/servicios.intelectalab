@@ -7,7 +7,7 @@ export const ADMIN_SECTIONS: HelpSection[] = [
   {
     id: "control",
     title: "Control",
-    summary: "Documentos, Credential Vault, integraciones, workflows, reportes y auditoría.",
+    summary: "Documentos, Bóveda de claves, integraciones, workflows, reportes y auditoría.",
     icon: "ShieldCheck",
     topics: [
       {
@@ -27,7 +27,7 @@ export const ADMIN_SECTIONS: HelpSection[] = [
           { label: "Exportar a Excel", text: "Al pie del listado descargas las filas filtradas en Excel o CSV; si marcas filas, exportas solo esas." },
         ],
         steps: [
-          "Entra a Control → Documentos y pulsa \"Subir documento\".",
+          "Entra a Informes y control → Documentos y pulsa \"Subir documento\".",
           "Elige el archivo (hasta 20 MB) o arrástralo al recuadro.",
           "Escribe el título, elige la categoría y, si corresponde, vincúlalo a un cliente, contrato, proyecto u orden de trabajo.",
           "Elige la visibilidad: Interno, o Visible en portal si el cliente debe verlo.",
@@ -43,7 +43,7 @@ export const ADMIN_SECTIONS: HelpSection[] = [
       },
       {
         id: "credential-vault",
-        title: "Credential Vault",
+        title: "Bóveda de claves",
         href: "/credentials",
         permission: "credentials.view",
         roles: ["ADMIN", "MANAGER", "OPERATIONS", "TECHNICIAN", "FINANCE"],
@@ -57,7 +57,7 @@ export const ADMIN_SECTIONS: HelpSection[] = [
           { label: "Historial", text: "Muestra las versiones y los accesos (quién reveló, usó o rotó, sin mostrar valores)." },
         ],
         steps: [
-          "Entra a Control → Credential Vault y revisa arriba los permisos de tu rol (Ver metadatos, Usar, Revelar, Rotar, Revocar).",
+          "Entra a Informes y control → Bóveda de claves y revisa arriba los permisos de tu rol (Ver metadatos, Usar, Revelar, Rotar, Revocar).",
           "Para registrar una, pulsa \"Nueva credencial\", completa los datos y pulsa \"Guardar cifrado\".",
           "Cuando necesites la clave, pulsa \"Usar\" (la copia sin mostrarla) o \"Revelar\" si debes leerla.",
           "Escribe el motivo del acceso; queda en el historial.",
@@ -85,7 +85,7 @@ export const ADMIN_SECTIONS: HelpSection[] = [
           { label: "Reprocesar ahora", text: "En «Cola de envíos» o «Fallidos», abre un envío y vuelve a intentarlo; sale en el próximo minuto." },
         ],
         steps: [
-          "Entra a Control → Integraciones; en «Conexiones» ves cada conexión con su estado y lo ocurrido en las últimas 24 horas.",
+          "Entra a Administración → Integraciones; en «Conexiones» ves cada conexión con su estado y lo ocurrido en las últimas 24 horas.",
           "Para avisar a otro sistema, pulsa \"Nuevo webhook\".",
           "Escribe el nombre, la dirección https del otro sistema y marca los eventos; pulsa \"Crear webhook\".",
           "Copia la clave de firma que aparece y pulsa \"Ya la guardé\".",
@@ -100,20 +100,20 @@ export const ADMIN_SECTIONS: HelpSection[] = [
       },
       {
         id: "workflows",
-        title: "Workflows",
+        title: "Automatizaciones",
         href: "/workflows",
         permission: "workflows.view",
         roles: ["ADMIN", "MANAGER"],
         what: "Creas reglas automáticas del tipo «Cuando pasa algo, si se cumple una condición, entonces avisar». Por ejemplo: cuando se crea un ticket crítico, avisar a Gerencia.",
         actions: [
-          { label: "Nuevo workflow", text: "Abre el formulario con tres partes: Cuando (el disparador), la condición opcional y Entonces (hasta 3 acciones). Sin permiso, sale con candado." },
+          { label: "Nueva automatización", text: "Abre el formulario con tres partes: Cuando (el disparador), la condición opcional y Entonces (hasta 3 acciones). Sin permiso, sale con candado." },
           { label: "Interruptor de activación", text: "Activa o desactiva cada regla sin borrarla." },
           { label: "Editar", text: "Cambia el nombre, el disparador, la condición o las acciones de la regla." },
           { label: "Ver ejecuciones", text: "Filtra la tabla «Últimas ejecuciones» por esa regla: ves si la condición se cumplió y el resultado." },
           { label: "Usar", text: "En «Plantillas», carga una regla prearmada para revisarla y guardarla." },
         ],
         steps: [
-          "Entra a Control → Workflows y pulsa \"Nuevo workflow\" o \"Usar\" en una plantilla.",
+          "Entra a Administración → Automatizaciones y pulsa \"Nueva automatización\" o \"Usar\" en una plantilla.",
           "En «Cuando», elige lo que dispara la regla (orden completada, ticket creado, cotización aprobada, pago aplicado, etc.).",
           "Si quieres, agrega una condición (por ejemplo, prioridad o monto) o deja «Siempre».",
           "En «Entonces», elige la acción: Avisar a un rol, Avisar al responsable o Aviso en el portal del cliente, y escribe el texto.",
@@ -140,7 +140,7 @@ export const ADMIN_SECTIONS: HelpSection[] = [
           { label: "Mis exportaciones", text: "Muestra lo que descargaste: reporte, formato, filas y fecha." },
         ],
         steps: [
-          "Entra a Control → Reportes y elige el reporte en la lista.",
+          "Entra a Informes y control → Reportes y elige el reporte en la lista.",
           "Si lo necesitas, indica las fechas «desde» y «hasta».",
           "Revisa los indicadores y el gráfico; abajo ves las filas dentro de tu alcance.",
           "Haz clic en una fila para abrir su ficha.",
@@ -148,13 +148,13 @@ export const ADMIN_SECTIONS: HelpSection[] = [
         ],
         faqs: [
           { q: "¿Por qué no veo un reporte que ve mi compañero?", a: "Cada reporte exige poder ver lo que muestra (cotizaciones, cuentas por cobrar, proyectos, tickets…). Además, las filas se limitan al alcance de tu rol." },
-          { q: "¿Por qué el saldo en dólares no entra en el gráfico de antigüedad?", a: "No hay tipo de cambio registrado para convertirlo a soles. Regístralo en Finanzas → Monedas y tipo de cambio." },
+          { q: "¿Por qué el saldo en dólares no entra en el gráfico de antigüedad?", a: "No hay tipo de cambio registrado para convertirlo a soles. Regístralo en Caja e impuestos → Monedas y tipo de cambio." },
         ],
         keywords: ["informes", "indicadores", "kpi", "estadísticas", "gráficos", "pdf"],
       },
       {
         id: "auditoria",
-        title: "Auditoría",
+        title: "Historial de cambios",
         href: "/audit",
         permission: "audit.view",
         roles: ["ADMIN", "MANAGER"],
@@ -167,7 +167,7 @@ export const ADMIN_SECTIONS: HelpSection[] = [
           { label: "Exportar a Excel", text: "Al pie descargas los registros filtrados en Excel o CSV." },
         ],
         steps: [
-          "Entra a Control → Auditoría.",
+          "Entra a Informes y control → Historial de cambios.",
           "Escribe en el buscador o filtra por entidad y usuario.",
           "Haz clic en la fila que te interesa para ver el detalle.",
           "Compara «Antes» y «Después» para ver qué cambió.",
@@ -309,7 +309,7 @@ export const ADMIN_SECTIONS: HelpSection[] = [
       },
       {
         id: "seguridad-y-aislamiento",
-        title: "Seguridad y aislamiento",
+        title: "Seguridad",
         href: "/security",
         permission: "audit.view",
         roles: ["ADMIN", "MANAGER"],
@@ -322,7 +322,7 @@ export const ADMIN_SECTIONS: HelpSection[] = [
           { label: "Exportar a Excel", text: "Descarga la actividad de acceso." },
         ],
         steps: [
-          "Entra a Administración → Seguridad y aislamiento.",
+          "Entra a Administración → Seguridad.",
           "Pulsa \"Probar aislamiento\" y confirma que todos los resultados salen bloqueados.",
           "Revisa la actividad de acceso de los últimos 7 días.",
           "En «Política de la empresa», elige la duración de la sesión y el cierre por inactividad.",
@@ -395,7 +395,7 @@ export const ADMIN_SECTIONS: HelpSection[] = [
       },
       {
         id: "calendario-laboral-sla",
-        title: "Calendario laboral y SLA",
+        title: "Horario laboral y feriados",
         href: "/sla-calendar",
         module: "SOPORTE",
         permission: "sla.view",
@@ -409,7 +409,7 @@ export const ADMIN_SECTIONS: HelpSection[] = [
           { label: "Historial", text: "Lista los cambios hechos al calendario." },
         ],
         steps: [
-          "Entra a Administración → Calendario laboral y SLA.",
+          "Entra a Administración → Horario laboral y feriados.",
           "Marca los días de atención, sus horas y el modo de cálculo por prioridad; pulsa \"Guardar horario\".",
           "En «Tiempos por prioridad», escribe las horas de respuesta y resolución; pulsa \"Guardar tiempos\".",
           "Agrega los feriados de tu empresa con \"Agregar feriado\".",
@@ -454,7 +454,7 @@ export const ADMIN_SECTIONS: HelpSection[] = [
         href: "/imports",
         permission: "imports.view",
         roles: ["ADMIN", "MANAGER", "SALES", "FINANCE"],
-        what: "Cargas muchos registros de una vez desde Excel o CSV (clientes y actores, catálogo de servicios o leads), revisando antes cada fila.",
+        what: "Cargas muchos registros de una vez desde Excel o CSV (clientes y contactos, catálogo de servicios o leads), revisando antes cada fila.",
         actions: [
           { label: "Qué vas a importar", text: "Elige el tipo de registro. Solo aparecen los que tu rol puede crear." },
           { label: "Descargar plantilla", text: "Descarga el Excel con las columnas esperadas, instrucciones y ejemplos." },
@@ -550,11 +550,11 @@ export const ADMIN_SECTIONS: HelpSection[] = [
         steps: [
           "Pulsa Ctrl K o haz clic en «Buscar en la plataforma…».",
           "Escribe al menos 2 letras del nombre de la pantalla o del cliente.",
-          "Muévete con las flechas entre «Pantallas» y «Clientes y actores».",
+          "Muévete con las flechas entre «Pantallas» y «Clientes y contactos».",
           "Pulsa Enter para abrir el resultado.",
         ],
         faqs: [
-          { q: "¿Por qué el buscador solo me muestra pantallas?", a: "Buscar clientes y actores requiere poder ver Clientes y actores. Las pantallas que aparecen son solo las que tu rol y tu plan permiten abrir." },
+          { q: "¿Por qué el buscador solo me muestra pantallas?", a: "Buscar clientes y contactos requiere poder ver Clientes y contactos. Las pantallas que aparecen son solo las que tu rol y tu plan permiten abrir." },
         ],
         keywords: ["buscar", "atajos de teclado", "ctrl k", "búsqueda rápida"],
       },
@@ -585,7 +585,7 @@ export const GLOBAL_FAQS: HelpFaq[] = [
   },
   {
     q: "¿Por qué me piden un código al ingresar?",
-    a: "Es la verificación en dos pasos: te llega un código a tu correo y vale 10 minutos. Los administradores siempre la tienen, y tu empresa puede exigirla a todos en Seguridad y aislamiento.",
+    a: "Es la verificación en dos pasos: te llega un código a tu correo y vale 10 minutos. Los administradores siempre la tienen, y tu empresa puede exigirla a todos en Seguridad.",
   },
   {
     q: "Me equivoqué varias veces de contraseña y no puedo entrar.",
@@ -613,7 +613,7 @@ export const GLOBAL_FAQS: HelpFaq[] = [
   },
   {
     q: "¿Por qué se cerró mi sesión sola?",
-    a: "Tu empresa define cuánto dura la sesión y si se cierra por inactividad, en Seguridad y aislamiento. Si se permite, marca «Recordarme» al ingresar para mantenerla 30 días en ese navegador.",
+    a: "Tu empresa define cuánto dura la sesión y si se cierra por inactividad, en Seguridad. Si se permite, marca «Recordarme» al ingresar para mantenerla 30 días en ese navegador.",
   },
   {
     q: "¿Cómo busco algo rápido?",

@@ -95,7 +95,7 @@ function GatewayModal({ row, onClose, onSaved }: { row: PaymentGatewayRow; onClo
 
   const secretHint = (set: boolean) => set
     ? "Ya hay una guardada. Déjala vacía para no cambiarla."
-    : "Se guarda cifrada en el Credential Vault. No vuelve a mostrarse.";
+    : "Se guarda cifrada en el Bóveda de claves. No vuelve a mostrarse.";
 
   return (
     <Modal
@@ -182,7 +182,7 @@ function GatewayCard({ row, onEdit, onChanged }: { row: PaymentGatewayRow; onEdi
   const missing = row.status !== "NONE" && (!row.secret_set || (row.needs_webhook_secret && !row.webhook_secret_set));
 
   return (
-    <section className="app-surface flex flex-col rounded-xl p-4 shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)]">
+    <section className="app-surface flex flex-col rounded-xl p-4 border border-[color:var(--app-border)]">
       {toasts}
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -212,7 +212,7 @@ function GatewayCard({ row, onEdit, onChanged }: { row: PaymentGatewayRow; onEdi
 
       {row.webhook_url && (
         <div className="mt-3">
-          <p className="app-muted text-[11.5px] font-semibold uppercase tracking-wide">Dirección para sus avisos</p>
+          <p className="app-muted text-[12px] font-semibold">Dirección para sus avisos</p>
           <div className="mt-1 flex items-start gap-1.5">
             <code className="min-w-0 flex-1 rounded bg-[var(--app-surface-muted)] px-1.5 py-1 text-[11.5px] [overflow-wrap:anywhere]">{row.webhook_url}</code>
             <Btn size="sm" variant="ghost" onClick={copyUrl} title="Copiar la dirección"><Copy size={14} /></Btn>
@@ -331,7 +331,7 @@ function IntentsTable() {
   );
 }
 
-/** Finanzas → Pasarelas de pago: conectar Izipay, Mercado Pago o PayPal y seguir los pagos del portal. */
+/** Facturar y cobrar → Pagos en línea: conectar Izipay, Mercado Pago o PayPal y seguir los pagos del portal. */
 export default function PaymentGateways() {
   const [data, setData] = useState<PaymentGatewaysData | null>(null);
   const [error, setError] = useState("");
@@ -362,7 +362,7 @@ export default function PaymentGateways() {
   return (
     <Screen>
       <PageHead
-        title="Pasarelas de pago"
+        title="Pagos en línea"
         sub="El cliente paga sus comprobantes desde el portal. El cobro lo confirma el proveedor, nunca el navegador."
       />
 

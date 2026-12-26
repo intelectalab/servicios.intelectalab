@@ -285,10 +285,10 @@ export default function PlanModules() {
         <div className="grid gap-5">
           {groups.map(([category, modules]) => (
             <div key={category}>
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[.05em] text-[color:var(--p-brand-text)]">{CATEGORIES[category] ?? category}</p>
+              <p className="mb-2 text-[12px] font-semibold text-[color:var(--p-brand-text)]">{CATEGORIES[category] ?? category}</p>
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {modules.map((module) => (
-                  <section key={module.code} className={`rounded-xl border p-3.5 ${module.enabled ? "border-[color:var(--p-accent,#1B8FC9)]" : "border-[color:var(--app-border)]"}`}>
+                  <section key={module.code} className={`rounded-xl border p-3.5 ${module.enabled ? "border-[color:var(--p-accent)]" : "border-[color:var(--app-border)]"}`}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <strong className="font-semibold">{module.name}</strong>

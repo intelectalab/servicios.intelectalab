@@ -233,7 +233,7 @@ export default function PayrollExportsList() {
                 ["Versión", `v${preview.next_version}`],
               ] as [string, string][]).map(([label, value]) => (
                 <div key={label} className="min-w-0 rounded-xl bg-[var(--app-surface-muted)] px-3 py-2.5">
-                  <span className="app-muted block text-[10.5px] font-semibold uppercase tracking-[.04em]">{label}</span>
+                  <span className="app-muted block text-[12px] font-semibold">{label}</span>
                   <strong className="block text-[16px] font-semibold tabular-nums [overflow-wrap:anywhere]">{value}</strong>
                 </div>
               ))}

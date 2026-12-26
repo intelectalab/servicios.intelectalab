@@ -203,7 +203,7 @@ export default function Receivables() {
     setReminding(true);
     try {
       const result = await apiFetch<{ receivables: number; sent: number; skipped: number; failed: number; rules?: number }>("/v1/collection-rules/run", { method: "POST" });
-      if (!result.receivables) toast("No hay recordatorios pendientes: cada regla ya se aplicó o ninguna cuenta la alcanza.", "warning", "Las reglas están en Finanzas → Cobranza automática.");
+      if (!result.receivables) toast("No hay recordatorios pendientes: cada regla ya se aplicó o ninguna cuenta la alcanza.", "warning", "Las reglas están en Facturar y cobrar → Cobranza automática.");
       else toast(`${result.sent} ${result.sent === 1 ? "envío" : "envíos"} a ${result.receivables} ${result.receivables === 1 ? "cuenta" : "cuentas"}`,
         result.failed ? "warning" : "success",
         [result.skipped ? `${result.skipped} omitidos` : null, result.failed ? `${result.failed} fallidos (se reintentan mañana)` : null].filter(Boolean).join(" · ") || "Revisa la bitácora en Cobranza automática.");

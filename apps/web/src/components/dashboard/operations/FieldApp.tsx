@@ -52,7 +52,7 @@ function RouteMap({ orders, statusOf }: { orders: FieldOrder[]; statusOf: (order
 
   return (
     <div className="px-3 pt-2.5">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Mapa de visitas del día" className="block h-auto w-full rounded-[14px]">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Mapa de visitas del día" className="block h-auto w-full rounded-lg">
         <rect width={W} height={H} fill="var(--app-surface-muted)" />
         {[40, 95, 150].map((y) => <path key={`h${y}`} d={`M0 ${y} C 80 ${y - 18}, 160 ${y + 22}, ${W} ${y - 6}`} fill="none" stroke="var(--app-surface)" strokeWidth={6} />)}
         {[70, 170, 260].map((x) => <path key={`v${x}`} d={`M${x} 0 C ${x - 15} 60, ${x + 20} 120, ${x - 5} ${H}`} fill="none" stroke="var(--app-surface)" strokeWidth={6} />)}
@@ -282,7 +282,7 @@ export default function FieldApp() {
 
       <div className="grid gap-2.5 px-3 pb-4 pt-2.5">
         {!route ? (
-          <div className="h-28 animate-pulse rounded-[14px] bg-[var(--app-surface)]" aria-busy="true" />
+          <div className="h-28 animate-pulse rounded-lg bg-[var(--app-surface)]" aria-busy="true" />
         ) : orders.length ? (
           orders.map((order, index) => (
             <VisitCard
@@ -364,11 +364,11 @@ export default function FieldApp() {
         {appBody}
         {log.length > 0 && (
           <section className="px-3 pb-3" aria-label="Últimas sincronizaciones">
-            <h2 className="app-muted px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-[.06em]">Últimas sincronizaciones</h2>
-            <div className="app-surface rounded-[14px] p-3 shadow-[0_1px_3px_rgba(8,25,55,.08)]">{syncList}</div>
+            <h2 className="app-muted px-1 pb-1.5 text-[12px] font-semibold">Últimas sincronizaciones</h2>
+            <div className="app-surface rounded-lg p-3 shadow-[0_1px_3px_rgba(8,25,55,.08)]">{syncList}</div>
           </section>
         )}
-        <details className="app-muted mx-3 mb-5 rounded-[14px] px-1 text-[12.5px]">
+        <details className="app-muted mx-3 mb-5 rounded-lg px-1 text-[12.5px]">
           <summary className="cursor-pointer py-2 font-medium">Cómo funciona el modo sin conexión</summary>
           {howItWorks}
         </details>
@@ -385,7 +385,7 @@ export default function FieldApp() {
         <Filters>
           <div className="flex-[1_1_200px] sm:w-[280px] sm:flex-none">
             <PickSelect
-              className="app-surface app-text flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-[9px] border border-[color:var(--app-border)] px-2.5 text-left text-[13px] outline-none focus:border-[#1B8FC9]"
+              className="app-surface app-text flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-[color:var(--app-border)] px-2.5 text-left text-[13px] outline-none focus:border-[color:var(--p-accent)]"
               ariaLabel="Técnico" searchable value={technicianId || route?.technician.id || ""} onChange={setTechnicianId} disabled={offline}
               options={technicians.map((item): [string, string] => [item.id, `Ver como ${item.name}`])}
             />
@@ -406,15 +406,15 @@ export default function FieldApp() {
             </span>
           </div>
 
-          <div className="flex items-center justify-between gap-2.5 bg-[#1B8FC9] px-4 pb-3 pt-2.5 text-[#fff]">
+          <div className="flex items-center justify-between gap-2.5 bg-[var(--p-accent)] px-4 pb-3 pt-2.5 text-[#fff]">
             <div className="min-w-0">
               <strong className="block truncate text-[15px] font-semibold">{route?.technician.name ?? "—"}</strong>
               <small className="text-xs opacity-80">{orders.length} visita(s) pendientes</small>
             </div>
             <button
               type="button" onClick={toggleNetwork} disabled={busy}
-              className={`h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-[9px] border px-3 text-[12.5px] font-medium disabled:cursor-wait disabled:opacity-60 ${
-                offline ? "border-[#fff] bg-[#fff] text-[#1B8FC9]" : "border-[rgba(255,255,255,.35)] bg-[rgba(255,255,255,.14)] text-[#fff]"
+              className={`h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-md border px-3 text-[12.5px] font-medium disabled:cursor-wait disabled:opacity-60 ${
+                offline ? "border-[#fff] bg-[#fff] text-[color:var(--p-brand-text)]" : "border-[rgba(255,255,255,.35)] bg-[rgba(255,255,255,.14)] text-[#fff]"
               }`}
             >
               {offline ? "Volver a conectar" : "Trabajar sin conexión"}
@@ -566,9 +566,9 @@ function VisitCard({
   const previewTarget = preview ? items.find((item) => item.id === preview.itemId) : null;
 
   return (
-    <article className={`app-surface rounded-[14px] border-l-4 p-3 shadow-[0_1px_3px_rgba(8,25,55,.08)] ${status === "IN_PROGRESS" ? "border-l-[color:var(--p-warning-text)] outline outline-2 outline-[#1B8FC9]" : "border-l-[#1B8FC9]"}`}>
+    <article className={`app-surface rounded-lg border-l-4 p-3 shadow-[0_1px_3px_rgba(8,25,55,.08)] ${status === "IN_PROGRESS" ? "border-l-[color:var(--p-warning-text)] outline outline-2 outline-[color:var(--p-accent)]" : "border-l-[color:var(--p-accent)]"}`}>
       <div className="grid grid-cols-[auto_1fr_auto] items-start gap-2.5">
-        <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-[#1B8FC9] text-xs font-bold text-[#fff]">{number}</span>
+        <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-[var(--p-accent)] text-xs font-bold text-[#fff]">{number}</span>
         <div className="min-w-0">
           <strong className="block text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{order.title}</strong>
           <small className="app-muted block text-xs [overflow-wrap:anywhere]">{[order.customer, order.location].filter(Boolean).join(" · ") || "—"}</small>
@@ -592,7 +592,7 @@ function VisitCard({
         <div className="mt-2.5 rounded-lg border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] p-2.5 text-xs">
           <div className="flex items-center justify-between gap-2 mb-1.5 font-semibold text-[color:var(--app-foreground)]">
             <span className="flex items-center gap-1.5 text-[color:var(--p-brand-text)]">
-              <Package size={14} className="text-[#1B8FC9]" />
+              <Package size={14} className="text-[color:var(--p-brand-text)]" />
               Materiales / Repuestos utilizados ({totalMaterials})
             </span>
           </div>
@@ -610,7 +610,7 @@ function VisitCard({
                   {op.quantity} · {op.label.replace(/^Material:\s*/, "").split(" · ")[0]}
                 </span>
                 <div className="flex items-center gap-2">
-                  <span className="rounded bg-[var(--app-surface)] px-1 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[color:var(--p-warning-text)]">
+                  <span className="rounded bg-[var(--app-surface)] px-1 py-0.5 text-[12px] font-bold text-[color:var(--p-warning-text)]">
                     en teléfono
                   </span>
                   <button
@@ -646,7 +646,7 @@ function VisitCard({
                       // Con foto obligatoria, se marca al tomarla (botón de la cámara).
                       disabled={busy || approved || (item.evidence_required && !item.photo && !item.done)}
                       onChange={(event) => onAct("check", { itemId: item.id, done: event.target.checked })}
-                      className="mt-0.5 h-[18px] w-[18px] shrink-0 cursor-pointer accent-[#1B8FC9] disabled:cursor-not-allowed"
+                      className="mt-0.5 h-[18px] w-[18px] shrink-0 cursor-pointer accent-[var(--p-accent)] disabled:cursor-not-allowed"
                     />
                     <span className="min-w-0 [overflow-wrap:anywhere]">
                       {item.label}{item.required && <em className="not-italic text-[color:var(--p-danger-text)]" title="Obligatorio"> *</em>}
@@ -672,9 +672,9 @@ function VisitCard({
                         type="button"
                         onClick={() => setPreview({ itemId: item.id, itemLabel: item.label, index: idx })}
                         title="Previsualizar foto de evidencia"
-                        className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border border-[color:var(--app-border)] bg-[var(--app-surface)] px-2 py-1 text-xs font-medium text-[color:var(--p-brand-text)] transition-colors hover:border-[#1B8FC9] hover:bg-[var(--p-brand-soft)]"
+                        className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border border-[color:var(--app-border)] bg-[var(--app-surface)] px-2 py-1 text-xs font-medium text-[color:var(--p-brand-text)] transition-colors hover:border-[color:var(--p-accent)] hover:bg-[var(--p-brand-soft)]"
                       >
-                        <ImageIcon size={13} className="shrink-0 text-[#1B8FC9]" />
+                        <ImageIcon size={13} className="shrink-0 text-[color:var(--p-brand-text)]" />
                         <span className="max-w-[180px] truncate">
                           {item.photoEntries.length > 1 ? `Foto ${idx + 1}: ${entry.file_name}` : entry.file_name}
                         </span>
@@ -691,7 +691,7 @@ function VisitCard({
             ))}
           </ul>
           {evidenceItem && (
-            <label className={`relative mt-2 flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#1B8FC9] p-2 text-[13px] text-[color:var(--p-brand-text)] ${busy || approved ? "pointer-events-none opacity-50" : ""}`}>
+            <label className={`relative mt-2 flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[color:var(--p-accent)] p-2 text-[13px] text-[color:var(--p-brand-text)] ${busy || approved ? "pointer-events-none opacity-50" : ""}`}>
               <Upload size={16} aria-hidden="true" />
               <span>Adjuntar foto(s) de evidencia</span>
               <input type="file" accept="image/*" multiple className="sr-only" disabled={busy || approved} onChange={pickPhoto(evidenceItem.id)} />
@@ -731,12 +731,12 @@ function VisitCard({
           <span>Horas</span>
         </Btn>
         {way && (
-          <a href={way} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-[9px] px-2.5 text-[13px] font-medium text-[color:var(--p-brand-text)] hover:bg-[var(--p-brand-soft)]">
+          <a href={way} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium text-[color:var(--p-brand-text)] hover:bg-[var(--p-brand-soft)]">
             <Navigation size={15} aria-hidden="true" />
             Cómo llegar
           </a>
         )}
-        <Link href={`/work-orders/${order.id}`} className="inline-flex h-10 items-center gap-1.5 rounded-[9px] px-2.5 text-[13px] font-medium text-[color:var(--p-brand-text)] hover:bg-[var(--p-brand-soft)]">
+        <Link href={`/work-orders/${order.id}`} className="inline-flex h-10 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium text-[color:var(--p-brand-text)] hover:bg-[var(--p-brand-soft)]">
           <MapPin size={15} aria-hidden="true" />
           Detalle
         </Link>

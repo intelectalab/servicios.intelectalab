@@ -257,7 +257,7 @@ export function SupplierDrawer({ isOpen, onClose, onSuccess }: SupplierDrawerPro
 
                 {/* Tipo de Proveedor */}
                 <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <label className="mb-2 block text-xs font-semibold text-slate-500">
                     Tipo de Proveedor
                   </label>
                   <div className="grid grid-cols-2 gap-3">
@@ -297,7 +297,7 @@ export function SupplierDrawer({ isOpen, onClose, onSuccess }: SupplierDrawerPro
 
                 {/* Datos Principales */}
                 <div className="space-y-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Datos Principales</h3>
+                  <h3 className="text-xs font-semibold text-slate-500">Datos Principales</h3>
                   
                   {partyType === "ORGANIZATION" ? (
                     <>
@@ -398,7 +398,7 @@ export function SupplierDrawer({ isOpen, onClose, onSuccess }: SupplierDrawerPro
                 {/* INFORMACIÓN ADICIONAL & NUEVO CAMPO */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Información Adicional</h3>
+                    <h3 className="text-xs font-semibold text-slate-500">Información Adicional</h3>
                     <button
                       type="button"
                       onClick={() => setShowNewFieldModal(true)}

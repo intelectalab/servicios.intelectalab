@@ -75,12 +75,12 @@ const RESOURCES: Record<string, string> = {
   quotations: "Cotizaciones",
   contracts: "Contratos",
   orders: "Órdenes",
-  portal: "Solicitudes del portal",
+  portal: "Solicitudes de clientes",
   leads: "Leads",
   opportunities: "Oportunidades",
   activities: "Actividades",
   campaigns: "Campañas",
-  scoring: "Puntuación de leads",
+  scoring: "Prioridad de leads",
   contracted_services: "Servicios contratados",
   work_orders: "Órdenes de trabajo",
   checklists: "Plantillas de checklist",
@@ -98,17 +98,17 @@ const RESOURCES: Record<string, string> = {
   fiscal: "Facturación electrónica y tipo de cambio",
   treasury: "Bancos y caja",
   finance: "Finanzas",
-  recurring: "Recurrencia",
+  recurring: "Servicios recurrentes",
   purchases: "Órdenes de compra",
   payables: "Comprobantes de proveedor, cuentas por pagar y pagos",
   accounting: "Contabilidad (plan, diario, estados)",
   budgets: "Centros de costo y presupuestos",
-  tickets: "Tickets y SLA",
+  tickets: "Tickets de atención",
   warranty: "Garantías",
-  sla: "Calendario laboral y SLA",
-  credentials: "Credential Vault",
+  sla: "Horario laboral y tiempos de atención",
+  credentials: "Bóveda de claves",
   reports: "Reportes",
-  audit: "Auditoría",
+  audit: "Historial de cambios",
   users: "Usuarios y roles",
   portal_users: "Usuarios del portal",
   tenant: "Empresa",
@@ -128,7 +128,7 @@ const actionLabel = (resource: string, action: string) => ROW_ACTIONS[`${resourc
 const SCOPE_OPTIONS = (["OWN", "TEAM", "BRANCH", "TENANT"] as Scope[]).map((scope): [string, string] => [scope, SCOPE_LABELS[scope]]);
 
 const SCOPE_SELECT =
-  "h-8 w-full min-w-[150px] rounded-lg border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 text-[12.5px] outline-none focus:border-[#1B8FC9] disabled:bg-[var(--app-surface-muted)] disabled:opacity-70";
+  "h-8 w-full min-w-[150px] rounded-lg border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 text-[12.5px] outline-none focus:border-[color:var(--p-accent)] disabled:bg-[var(--app-surface-muted)] disabled:opacity-70";
 
 function firstError(err: unknown, fallback: string) {
   if (err instanceof ApiError) return (err.errors && Object.values(err.errors)[0]?.[0]) || err.message;
@@ -400,9 +400,9 @@ export default function RolesPermissions() {
                   role="tab"
                   aria-selected={on}
                   onClick={() => setSelected(item.id)}
-                  className={`grid cursor-pointer rounded-[7px] border px-3 py-[7px] text-left transition-colors duration-200 ${
+                  className={`grid cursor-pointer rounded-[5px] border px-3 py-[7px] text-left transition-colors duration-200 ${
                     on
-                      ? "border-[#1B8FC9] bg-[var(--p-brand-soft)] text-[color:var(--p-brand-soft-text)]"
+                      ? "border-[color:var(--p-accent)] bg-[var(--p-brand-soft)] text-[color:var(--p-brand-soft-text)]"
                       : "app-surface border-[color:var(--app-border)] hover:bg-[var(--app-surface-muted)]"
                   }`}
                 >
@@ -419,9 +419,9 @@ export default function RolesPermissions() {
                 role="tab"
                 aria-selected={selected === CUSTOMER_TAB}
                 onClick={() => setSelected(CUSTOMER_TAB)}
-                className={`grid cursor-pointer rounded-[7px] border px-3 py-[7px] text-left transition-colors duration-200 ${
+                className={`grid cursor-pointer rounded-[5px] border px-3 py-[7px] text-left transition-colors duration-200 ${
                   selected === CUSTOMER_TAB
-                    ? "border-[#1B8FC9] bg-[var(--p-brand-soft)] text-[color:var(--p-brand-soft-text)]"
+                    ? "border-[color:var(--p-accent)] bg-[var(--p-brand-soft)] text-[color:var(--p-brand-soft-text)]"
                     : "app-surface border-[color:var(--app-border)] hover:bg-[var(--app-surface-muted)]"
                 }`}
               >
@@ -466,7 +466,7 @@ export default function RolesPermissions() {
                                 <span className="inline-flex flex-col items-center gap-0.5">
                                   <input
                                     type="checkbox"
-                                    className="h-[17px] w-[17px] cursor-pointer accent-[#1B8FC9] disabled:cursor-not-allowed"
+                                    className="h-[17px] w-[17px] cursor-pointer accent-[var(--p-accent)] disabled:cursor-not-allowed"
                                     checked={role.permissions.includes(code)}
                                     disabled={!canEdit || saving}
                                     onChange={(event) => toggle(code, event.target.checked)}
@@ -537,7 +537,7 @@ export default function RolesPermissions() {
                   <label key={rule.key} className="flex cursor-pointer items-start gap-2.5">
                     <input
                       type="checkbox"
-                      className="mt-0.5 h-[17px] w-[17px] accent-[#1B8FC9] disabled:cursor-not-allowed"
+                      className="mt-0.5 h-[17px] w-[17px] accent-[var(--p-accent)] disabled:cursor-not-allowed"
                       checked={settings[rule.key]}
                       disabled={!can("tenant.manage")}
                       title={can("tenant.manage") ? undefined : deniedText("tenant.manage")}
@@ -652,7 +652,7 @@ function CustomerRoleCard({ customer, actions }: { customer: CustomerRole; actio
                     <td key={action} className={`${TD} text-center`} data-label={ACTIONS[action]}>
                       <input
                         type="checkbox"
-                        className="h-[17px] w-[17px] cursor-not-allowed accent-[#1B8FC9]"
+                        className="h-[17px] w-[17px] cursor-not-allowed accent-[var(--p-accent)]"
                         checked={row.actions.includes(action)}
                         disabled
                         readOnly

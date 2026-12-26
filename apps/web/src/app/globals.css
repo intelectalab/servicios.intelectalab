@@ -1,27 +1,27 @@
 @import "tailwindcss";
 
 :root {
-  /* Barra lateral: el azul del logo; en oscuro baja de tono y el azul vivo queda para lo activo. */
-  --side-bg: linear-gradient(180deg, #1B8FC9 0%, #1679AB 22%, #0F5A82 100%);
-  --side-flyout: linear-gradient(180deg, #1679AB 0%, #0F5A82 100%);
-  --side-active: rgb(255 255 255 / 0.16);
-  --side-group-active: rgb(255 255 255 / 0.20);
-  --side-ring: #1679AB;
+  /* Barra lateral: azul profundo de un solo tono; en oscuro, apenas más clara que la página. */
+  --side-bg: #0B2F45;
+  --side-flyout: #0B2F45;
+  --side-active: rgb(255 255 255 / 0.13);
+  --side-group-active: rgb(255 255 255 / 0.13);
+  --side-ring: #0B2F45;
   /* Barra superior del portal de clientes: el mismo azul, de lado; la línea inferior, el celeste del logo. */
-  --portal-top: linear-gradient(90deg, #0F5A82 0%, #1679AB 60%, #1B8FC9 100%);
-  --portal-line: #BFE6F8;
-  --background: #eaf4f8;
-  --foreground: #171717;
+  --portal-top: #0B3A55;
+  --portal-line: #13688F;
+  --background: #f4f6f8;
+  --foreground: #14232e;
   --app-surface: #ffffff;
-  --app-surface-muted: #f2f8fa;
-  --app-page: #eaf5f8;
-  --app-text: #171717;
-  --app-muted: #526778;
-  --app-border: #cfe0e8;
-  --app-brand: #0c74a6;
-  --app-brand-deep: #064d6e;
-  --app-brand-soft: #dff3f8;
-  --app-tooltip: #171717;
+  --app-surface-muted: #f3f6f8;
+  --app-page: #f4f6f8;
+  --app-text: #14232e;
+  --app-muted: #536471;
+  --app-border: #dbe2e8;
+  --app-brand: #13688f;
+  --app-brand-deep: #0b3a55;
+  --app-brand-soft: #e4f0f5;
+  --app-tooltip: #14232e;
   --app-tooltip-text: #ffffff;
   --app-action-text: #ffffff;
   --status-active-bg: #e8f5ec;
@@ -34,12 +34,17 @@
   /* Paleta de las pantallas (colores del logo y de estado). En claro son los de siempre;
      el tema oscuro los redefine abajo para que se lean sobre fondo oscuro. */
   color-scheme: light;
-  --p-brand: #1B8FC9;
-  --p-brand-text: #1679AB;
-  --p-brand-soft: #E3F2FA;
-  --p-brand-soft-text: #0F5A82;
-  --p-brand-line: #BFE6F8;
-  --p-field-border: #CFD5DE;
+  /* Acción principal (botones, casillas, pestaña activa) y halo del campo con el cursor. */
+  --p-accent: #13688F;
+  --p-accent-hover: #0F5576;
+  --p-on-accent: #fff;
+  --p-focus: rgb(19 104 143 / 0.2);
+  --p-brand: #13688F;
+  --p-brand-text: #13688F;
+  --p-brand-soft: #E6F1F6;
+  --p-brand-soft-text: #0B4766;
+  --p-brand-line: #B9D7E4;
+  --p-field-border: #C5CFD7;
   --p-danger-text: #D93A40;
   --p-danger-strong-text: #B4262C;
   --p-danger-soft: #FDECEC;
@@ -53,38 +58,38 @@
   --p-notice-bg: #FFF6DE;
   --p-notice-line: #F6DE9C;
   --p-notice-text: #6B4300;
-  --p-neutral-soft: #E6EAF0;
+  --p-neutral-soft: #E9EDF1;
   --p-neutral-text: #4B5566;
-  --p-muted-soft: #EEF0F4;
-  --p-muted-text: #7B8494;
+  --p-muted-soft: #EEF1F4;
+  --p-muted-text: #667582;
   /* Aviso emergente: oscuro sobre la página clara. */
   --p-toast-bg: #1C2533;
   --p-toast-line: transparent;
   --p-toast-shadow: 0 20px 50px rgba(8, 25, 55, .28);
   /* Series de los gráficos (ingresos / gastos): dos azules del logo, validados para daltonismo y contraste. */
-  --p-chart-1: #1B8FC9;
-  --p-chart-2: #0B5C92;
+  --p-chart-1: #13688F;
+  --p-chart-2: #8FA9B8;
 }
 
 [data-theme="dark"] {
-  --side-bg: linear-gradient(180deg, #14658F 0%, #0F4C6E 22%, #0A344D 100%);
-  --side-flyout: linear-gradient(180deg, #0F4C6E 0%, #0A344D 100%);
-  --side-active: rgb(27 143 201 / 0.62);
-  --side-group-active: rgb(27 143 201 / 0.42);
-  --side-ring: #0F4C6E;
-  --portal-top: linear-gradient(90deg, #0A344D 0%, #0F4C6E 60%, #14658F 100%);
-  --portal-line: #1B8FC9;
-  --background: #111b22;
-  --foreground: #f4fbfd;
-  --app-surface: #182b35;
-  --app-surface-muted: #203b47;
-  --app-page: #0e1c24;
-  --app-text: #f4fbfd;
-  --app-muted: #a9c1cc;
-  --app-border: #34515d;
-  --app-brand: #7fd4f5;
-  --app-brand-deep: #0c74a6;
-  --app-brand-soft: #224c5d;
+  --side-bg: #0A151D;
+  --side-flyout: #13212B;
+  --side-active: rgb(255 255 255 / 0.10);
+  --side-group-active: rgb(255 255 255 / 0.10);
+  --side-ring: #0A151D;
+  --portal-top: #0A151D;
+  --portal-line: #2C4453;
+  --background: #0e1a22;
+  --foreground: #e8eff3;
+  --app-surface: #15242e;
+  --app-surface-muted: #1c2e3a;
+  --app-page: #0e1a22;
+  --app-text: #e8eff3;
+  --app-muted: #9fb2be;
+  --app-border: #2a3e4b;
+  --app-brand: #7cc0dd;
+  --app-brand-deep: #13688f;
+  --app-brand-soft: #1b3a4a;
   --app-tooltip: #e8f8fc;
   --app-tooltip-text: #071116;
   --app-action-text: #ffffff;
@@ -97,12 +102,15 @@
 
   /* Controles nativos (casillas, fechas, barras de desplazamiento) también en oscuro. */
   color-scheme: dark;
-  --p-brand: #4DB4E8;
-  --p-brand-text: #7CCBF2;
-  --p-brand-soft: #1A4158;
-  --p-brand-soft-text: #B5E1F7;
-  --p-brand-line: #2E6584;
-  --p-field-border: #47626F;
+  --p-accent: #1C7AA6;
+  --p-accent-hover: #2589B7;
+  --p-focus: rgb(109 185 218 / 0.28);
+  --p-brand: #6DB9DA;
+  --p-brand-text: #86C8E4;
+  --p-brand-soft: #1A3646;
+  --p-brand-soft-text: #BFE0EF;
+  --p-brand-line: #2E5669;
+  --p-field-border: #3D5462;
   --p-danger-text: #FF8F88;
   --p-danger-strong-text: #FFB0AA;
   --p-danger-soft: #4A2529;
@@ -116,16 +124,16 @@
   --p-notice-bg: #47380F;
   --p-notice-line: #6E5718;
   --p-notice-text: #F5D48F;
-  --p-neutral-soft: #2B414C;
+  --p-neutral-soft: #263A46;
   --p-neutral-text: #C6D5DC;
-  --p-muted-soft: #243740;
+  --p-muted-soft: #21333E;
   --p-muted-text: #9FB4BE;
   /* En oscuro el aviso emergente se despega del fondo: más claro que las tarjetas, con borde y sombra fuerte. */
   --p-toast-bg: #2C4C5B;
   --p-toast-line: #5A8194;
   --p-toast-shadow: 0 14px 36px rgba(0, 0, 0, .6);
-  --p-chart-1: #3A9FD5;
-  --p-chart-2: #1E6A9B;
+  --p-chart-1: #4FA3C7;
+  --p-chart-2: #6F8796;
 }
 
 @theme inline {
@@ -133,6 +141,9 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  /* Esquinas contenidas en todo el sistema. */
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
 }
 
 body {
@@ -141,8 +152,8 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
-/* Tipografía del sistema: la de la empresa (Configuración → Apariencia) o Poppins, la del prototipo. */
-.app-font { font-family: var(--app-font, var(--font-poppins)), ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+/* Tipografía del sistema: la de la empresa (Configuración → Apariencia) o Libre Franklin. */
+.app-font { font-family: var(--app-font, var(--font-franklin)), ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
 
 .app-page { background-color: var(--app-page); color: var(--app-text); }
 .app-surface { background-color: var(--app-surface); }
@@ -231,21 +242,6 @@ body {
   --side-active: var(--bd-side-active); --side-group-active: var(--bd-side-group-active); --side-ring: var(--bd-side-ring);
   --side-indicator: var(--bd-side-indicator, #fff);
 }
-/* Piezas que tenían el azul #1B8FC9 fijo (selectores Tabla/Kanban, avatar, casillas, bordes, contadores)
-   toman automáticamente el color de la empresa cuando hay marca activa. */
-.tenant-brand [class*="bg-[#1B8FC9]"] { background-color: var(--p-accent) !important; color: var(--p-on-accent) !important; }
-.tenant-brand [class*="hover:bg-[#1679AB]"]:hover,
-.tenant-brand [class*="hover:bg-[#1B8FC9]"]:hover { background-color: var(--p-accent-hover) !important; }
-.tenant-brand [class*="text-[#1B8FC9]"],
-.tenant-brand [class*="text-[#0F5A82]"] { color: var(--p-brand-text) !important; }
-.tenant-brand [class*="border-[#1B8FC9]"] { border-color: var(--p-accent) !important; }
-.tenant-brand [class*="border-l-[#1B8FC9]"] { border-left-color: var(--p-accent) !important; }
-.tenant-brand [class*="hover:border-[#1B8FC9]"]:hover { border-color: var(--p-accent) !important; }
-.tenant-brand [class*="focus:border-[#1B8FC9]"]:focus,
-.tenant-brand [class*="focus-within:border-[#1B8FC9]"]:focus-within { border-color: var(--p-accent) !important; }
-.tenant-brand [class*="accent-[#1B8FC9]"] { accent-color: var(--p-accent) !important; }
-.tenant-brand [class*="outline-[#1B8FC9]"] { outline-color: var(--p-accent) !important; }
-
 /* Entrada suave de los modales del prototipo (fondo y cuadro). */
 @keyframes proto-fade-in { from { opacity: 0; } }
 @keyframes proto-pop-in { from { opacity: 0; transform: translateY(14px) scale(.97); } }
@@ -265,7 +261,7 @@ body {
   .proto-tbl tr { border: 1px solid var(--app-border); border-radius: 12px; padding: 4px 14px; margin-bottom: 10px; }
   .proto-tbl td { display: grid; grid-template-columns: 38% 1fr; gap: 0 10px; align-items: start; border: 0 !important; border-bottom: 1px solid color-mix(in srgb, var(--app-border) 55%, transparent) !important; padding: 9px 0 !important; text-align: left !important; white-space: normal !important; }
   .proto-tbl td:last-child { border-bottom: 0 !important; }
-  .proto-tbl td::before { content: attr(data-label); grid-row: 1 / span 6; font-size: 11.5px; color: var(--app-muted); text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
+  .proto-tbl td::before { content: attr(data-label); grid-row: 1 / span 6; font-size: 12px; color: var(--app-muted); padding-top: 2px; }
   .proto-tbl td > * { grid-column: 2; min-width: 0; }
   .proto-tbl td > span { justify-self: start; }
   .proto-tbl td[data-label=""]::before { content: none; }

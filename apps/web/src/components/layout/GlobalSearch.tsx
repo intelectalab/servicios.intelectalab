@@ -10,7 +10,8 @@ import type { Actor } from "@/types/actor";
 import type { PaginatedResponse } from "@/types/customer";
 import { poppins } from "@/lib/fonts";
 
-export type SearchScreen = { label: string; href: string; group?: string };
+/** `words`: qué hace la pantalla y su nombre anterior, para encontrarla con otras palabras. */
+export type SearchScreen = { label: string; href: string; group?: string; words?: string };
 
 const RECORD_LIMIT = 8;
 
@@ -26,7 +27,7 @@ type Entry = {
 type GlobalSearchProps = {
   /** Pantallas a las que el usuario puede entrar. */
   screens: SearchScreen[];
-  /** Si el usuario puede buscar en Clientes y actores (permiso core.view). */
+  /** Si el usuario puede buscar en Clientes y contactos (permiso core.view). */
   canSearchRecords: boolean;
 };
 
@@ -105,7 +106,7 @@ export default function GlobalSearch({ screens, canSearchRecords }: GlobalSearch
     const needle = term.toLowerCase();
 
     const screenEntries: Entry[] = screens
-      .filter((screen) => !needle || `${screen.label} ${screen.group ?? ""}`.toLowerCase().includes(needle))
+      .filter((screen) => !needle || `${screen.label} ${screen.group ?? ""} ${screen.words ?? ""}`.toLowerCase().includes(needle))
       .map((screen) => ({
         key: `screen-${screen.href}`,
         title: screen.label,
@@ -120,7 +121,7 @@ export default function GlobalSearch({ screens, canSearchRecords }: GlobalSearch
       key: `actor-${actor.id}`,
       title: actor.name,
       subtitle: [actorDocument(actor), rolesText(actor)].filter(Boolean).join(" · ") || null,
-      section: "Clientes y actores",
+      section: "Clientes y contactos",
       icon: actor.kind === "ORGANIZATION" ? Building2 : UserRound,
       run: () => router.push(`/actors/${actor.id}`),
     }));
@@ -155,7 +156,7 @@ export default function GlobalSearch({ screens, canSearchRecords }: GlobalSearch
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Buscar (Ctrl+K)"
-        className="app-surface-muted app-border app-muted hidden h-10 w-[min(300px,30vw)] cursor-pointer items-center gap-2.5 rounded-[10px] border pl-3 pr-2 text-[13px] transition-colors hover:border-[#1B8FC9] lg:flex"
+        className="app-surface-muted app-border app-muted hidden h-10 w-[min(300px,30vw)] cursor-pointer items-center gap-2.5 rounded-lg border pl-3 pr-2 text-[13px] transition-colors hover:border-[color:var(--p-accent)] lg:flex"
       >
         <Search size={17} className="shrink-0" />
         <span className="flex-1 truncate text-left">Buscar en la plataforma…</span>
@@ -167,7 +168,7 @@ export default function GlobalSearch({ screens, canSearchRecords }: GlobalSearch
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Buscar"
-        className="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-[color:var(--p-brand)] transition-colors hover:bg-[rgb(27_143_201/0.1)] lg:hidden"
+        className="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[color:var(--p-brand)] transition-colors hover:bg-[rgb(27_143_201/0.1)] lg:hidden"
       >
         <Search size={20} />
       </button>
@@ -213,7 +214,7 @@ export default function GlobalSearch({ screens, canSearchRecords }: GlobalSearch
                   return (
                     <div key={entry.key}>
                       {firstOfSection && (
-                        <div className="app-muted px-4 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.09em]">
+                        <div className="app-muted px-4 pb-1 pt-2 text-[12px] font-semibold">
                           {entry.section}
                         </div>
                       )}
@@ -223,7 +224,7 @@ export default function GlobalSearch({ screens, canSearchRecords }: GlobalSearch
                         onMouseMove={() => setSelected(index)}
                         aria-current={index === selected}
                         className={`flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-left ${
-                          index === selected ? "bg-[rgb(27_143_201/0.12)]" : ""
+                          index === selected ? "bg-[var(--p-brand-soft)]" : ""
                         }`}
                       >
                         <span className="app-surface-muted flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[color:var(--p-brand)]">

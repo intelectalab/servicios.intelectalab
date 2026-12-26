@@ -106,10 +106,4 @@ export const BUTTON_ACTIONS: [string, string][] = [
   ["none", "Sin botón"], ["demo", "Abrir «Agendar demo»"], ["register", "Ir a planes y registro"], ["link", "Ir a un enlace"],
 ];
 
-/** Bloques fijos de la landing, en su orden de siempre (los data-block de page.tsx). */
-export const FIXED_BLOCKS: [string, string][] = [
-  ["cifras", "Cifras clave"], ["sectores", "Sectores"], ["problema", "Antes y después"], ["video", "Video demostración"],
-  ["precios", "Precios"], ["proceso", "Cómo funciona"], ["modulos", "Módulos"], ["beneficios", "Beneficios por área"],
-  ["comparativa", "Comparativa"], ["arquitectura", "Seguridad y arquitectura"], ["implementacion", "Implementación"],
-  ["casos", "Casos"], ["faq", "Preguntas frecuentes"], ["blog", "Blog"], ["integraciones", "Integraciones"], ["cta", "Llamado final"],
-];
+export { FIXED_BLOCKS } from "@/components/landing/blocks";

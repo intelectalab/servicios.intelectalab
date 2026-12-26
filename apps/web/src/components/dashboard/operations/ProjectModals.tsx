@@ -13,7 +13,7 @@ import type {
 type Toast = (text: string, tone?: "success" | "danger" | "warning", detail?: string) => void;
 
 const number = (value: string) => (value === "" ? 0 : Number(value));
-const CHECKBOX = "mt-0.5 h-4 w-4 cursor-pointer rounded border-[color:var(--p-field-border)] accent-[#1B8FC9]";
+const CHECKBOX = "mt-0.5 h-4 w-4 cursor-pointer rounded border-[color:var(--p-field-border)] accent-[var(--p-accent)]";
 
 /** Alta o edición de un proyecto. Al crear se elige el servicio contratado del que nace. */
 export function ProjectFormModal({

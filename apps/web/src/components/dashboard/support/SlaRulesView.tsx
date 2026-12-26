@@ -65,7 +65,7 @@ const COMPLIANCE_EXPORT: ExportColumn<ComplianceRow>[] = [
 
 const thisMonth = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Lima" }).slice(0, 7);
 
-/** Soporte → SLA por contrato: reglas por contrato o servicio y cumplimiento con penalidades. */
+/** Atención al cliente → Tiempos de atención: reglas por contrato o servicio y cumplimiento con penalidades. */
 export default function SlaRulesView() {
   const { toast, toasts } = useToasts();
   const [data, setData] = useState<Overview | null>(null);
@@ -81,7 +81,7 @@ export default function SlaRulesView() {
     let cancelled = false;
     apiFetch<Overview>("/v1/sla-rules")
       .then((next) => { if (!cancelled) { setData(next); setError(""); } })
-      .catch(() => { if (!cancelled) setError("No se pudo cargar el SLA por contrato."); });
+      .catch(() => { if (!cancelled) setError("No se pudo cargar los tiempos de atención."); });
     return () => { cancelled = true; };
   }, [reload]);
 
@@ -130,7 +130,7 @@ export default function SlaRulesView() {
   return (
     <Screen>
       <PageHead
-        title="SLA por contrato"
+        title="Tiempos de atención"
         actions={
           <Btn onClick={() => setForm({})} permission="sla.manage">
             <Plus size={16} />
@@ -140,7 +140,7 @@ export default function SlaRulesView() {
       />
       <Kpis>
         <Kpi label="Reglas activas" value={data ? active.length : "—"} icon={<Scale size={22} />} />
-        <Kpi label="Contratos con SLA propio" value={data ? new Set(active.filter((r) => r.contract).map((r) => r.contract!.id)).size : "—"} icon={<ShieldCheck size={22} />} />
+        <Kpi label="Contratos con tiempos propios" value={data ? new Set(active.filter((r) => r.contract).map((r) => r.contract!.id)).size : "—"} icon={<ShieldCheck size={22} />} />
         <Kpi label="Cumplimiento del mes" value={compliance?.totals.compliance != null ? `${compliance.totals.compliance}%` : "—"} icon={<CalendarCheck size={22} />}
           tone={compliance?.totals.compliance != null && compliance.totals.compliance < 90 ? "warning" : "success"} sub={compliance ? `${compliance.totals.met} de ${compliance.totals.resolved} a tiempo` : undefined} />
         <Kpi label="Penalidad estimada" value={compliance ? money(penalty) : "—"} icon={<Gavel size={22} />} tone={penalty > 0 ? "danger" : "brand"} sub="del mes, en soles" />
@@ -309,7 +309,7 @@ function RuleModal({ rule, data, onClose, onSaved }: { rule?: Rule; data: Overvi
   }
 
   return (
-    <Modal title={rule ? "Editar regla de SLA" : "Nueva regla de SLA"} onClose={onClose} footer={
+    <Modal title={rule ? "Editar tiempos de atención" : "Nuevos tiempos de atención"} onClose={onClose} footer={
       <>
         <Btn variant="ghost" onClick={onClose}>Cancelar</Btn>
         <Btn onClick={save} disabled={saving} permission="sla.manage">Guardar</Btn>

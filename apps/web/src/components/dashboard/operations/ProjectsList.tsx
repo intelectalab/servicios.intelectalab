@@ -42,7 +42,7 @@ export function ProgressBar({ percent, label }: { percent: number; label?: strin
   return (
     <div className="grid min-w-[90px] gap-1">
       <div className="h-1.5 overflow-hidden rounded-full bg-[var(--app-surface-muted)]" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={label ?? "Avance"}>
-        <div className={`h-full rounded-full ${value === 100 ? "bg-[var(--p-success)]" : "bg-[#1B8FC9]"}`} style={{ width: `${value}%` }} />
+        <div className={`h-full rounded-full ${value === 100 ? "bg-[var(--p-success)]" : "bg-[var(--p-accent)]"}`} style={{ width: `${value}%` }} />
       </div>
       <small className="app-muted text-xs tabular-nums">{value}%</small>
     </div>

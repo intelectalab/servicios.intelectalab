@@ -46,7 +46,7 @@ export function HelpDrawer({
 
   const tabClass = (on: boolean) =>
     `-mb-px cursor-pointer whitespace-nowrap border-b-2 px-3 py-2 text-[13px] font-medium ${
-      on ? "border-[color:var(--p-accent,#1B8FC9)] text-[color:var(--p-brand-text)]" : "app-muted border-transparent hover:text-[var(--app-text)]"
+      on ? "border-[color:var(--p-accent)] text-[color:var(--p-brand-text)]" : "app-muted border-transparent hover:text-[var(--app-text)]"
     }`;
 
   return (
@@ -58,11 +58,11 @@ export function HelpDrawer({
         aria-label="Autoayuda contextual"
         className="app-surface app-text absolute inset-y-0 right-0 flex w-[min(520px,100vw)] flex-col shadow-[0_20px_50px_rgba(8,25,55,.28)]"
       >
-        <header className="flex items-center justify-between gap-2.5 bg-[var(--p-accent,#1B8FC9)] px-[18px] py-3 text-[color:var(--p-on-accent,#fff)]">
+        <header className="flex items-center justify-between gap-2.5 bg-[var(--p-accent)] px-[18px] py-3 text-[color:var(--p-on-accent)]">
           <div className="flex min-w-0 items-center gap-2">
             <LifeBuoy size={18} aria-hidden="true" />
             <div className="min-w-0">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[.08em] opacity-85">Autoayuda contextual</p>
+              <p className="text-[12px] font-semibold opacity-85">Autoayuda contextual</p>
               {shown && (
                 <p className="flex min-w-0 items-center gap-1 truncate text-[14px] font-medium">
                   <span className="truncate">{shown.section.title}</span>
@@ -72,7 +72,7 @@ export function HelpDrawer({
               )}
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar ayuda" className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-[10px] hover:bg-[rgb(255_255_255/0.12)]">
+          <button type="button" onClick={onClose} aria-label="Cerrar ayuda" className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-[rgb(255_255_255/0.12)]">
             <X size={18} />
           </button>
         </header>
@@ -105,7 +105,7 @@ export function HelpDrawer({
               <HelpTopicBody topic={shown.topic} compact />
               {shown.section.topics.length > 1 && (
                 <div className="mt-5">
-                  <p className="app-muted mb-2 text-[10.5px] font-semibold uppercase tracking-[.08em]">Otras pantallas de {shown.section.title}</p>
+                  <p className="app-muted mb-2 text-[12px] font-semibold">Otras pantallas de {shown.section.title}</p>
                   <div className="flex flex-wrap gap-1.5">
                     {shown.section.topics.filter((item) => item.id !== shown.topic.id).map((item) => (
                       <button
@@ -153,7 +153,7 @@ export function HelpDrawer({
           <Link
             href={shown ? `${helpHref}#${shown.topic.id}` : helpHref}
             onClick={onClose}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-[9px] border border-[color:var(--p-brand-line)] px-3 text-[12.5px] font-medium text-[color:var(--p-brand-text)] hover:bg-[var(--p-brand-soft)]"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[color:var(--p-brand-line)] px-3 text-[12.5px] font-medium text-[color:var(--p-brand-text)] hover:bg-[var(--p-brand-soft)]"
           >
             Ver manual completo <ArrowUpRight size={14} aria-hidden="true" />
           </Link>
@@ -161,7 +161,7 @@ export function HelpDrawer({
             type="button"
             onClick={download}
             disabled={downloading}
-            className="app-muted inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[9px] px-3 text-[12.5px] font-medium hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-text)] disabled:cursor-wait"
+            className="app-muted inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md px-3 text-[12.5px] font-medium hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-text)] disabled:cursor-wait"
           >
             <FileDown size={14} aria-hidden="true" /> {downloading ? "Generando…" : "Descargar manual PDF"}
           </button>

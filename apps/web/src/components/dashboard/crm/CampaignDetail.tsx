@@ -287,7 +287,7 @@ export default function CampaignDetail() {
                         type="checkbox"
                         checked={consent}
                         onChange={(event) => setConsent(event.target.checked)}
-                        className="mt-0.5 h-4 w-4 cursor-pointer rounded border-[color:var(--p-field-border)] accent-[#1B8FC9]"
+                        className="mt-0.5 h-4 w-4 cursor-pointer rounded border-[color:var(--p-field-border)] accent-[var(--p-accent)]"
                       />
                       <span>El lead dio su consentimiento para recibir comunicaciones</span>
                     </label>

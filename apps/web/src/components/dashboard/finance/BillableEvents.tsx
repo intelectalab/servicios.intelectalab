@@ -275,7 +275,7 @@ export default function BillableEvents() {
           {count > 0 && (
             // La barra del prototipo: lo seleccionado, su total, su cliente y qué comprobante generar.
             <div className="flex flex-wrap items-center gap-2 border-b border-[color:var(--p-brand-line)] bg-[var(--p-brand-soft)] px-3.5 py-2 text-[13px] text-[color:var(--p-brand-soft-text)]">
-              <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[#1B8FC9] px-1.5 text-xs font-semibold text-[#fff]">{count}</span>
+              <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[var(--p-accent)] px-1.5 text-xs font-semibold text-[#fff]">{count}</span>
               <span className="mr-auto font-medium">
                 {count === 1 ? "seleccionado" : "seleccionados"}
                 {currencies.size === 1 && <> · {money(selectedTotal, selectedRows[0].currency)}</>}

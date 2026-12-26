@@ -450,7 +450,7 @@ export function EmployeeOverviewDrawer({ employeeId, onClose, onUpdate }: Employ
                         {/* Información General */}
                         <div className="rounded-2xl border border-slate-200 p-6 space-y-4">
                           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Información General y Laboral</h3>
+                            <h3 className="text-xs font-semibold text-slate-500">Información General y Laboral</h3>
                             <button
                               onClick={() => setIsEditingGeneral(!isEditingGeneral)}
                               className="flex items-center gap-1 text-xs font-medium text-[var(--app-brand-deep)] hover:underline"
@@ -559,7 +559,7 @@ export function EmployeeOverviewDrawer({ employeeId, onClose, onUpdate }: Employ
                         {/* Información Adicional (EAV) */}
                         <div className="rounded-2xl border border-slate-200 p-6 space-y-4">
                           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Información Adicional (Campos Dinámicos)</h3>
+                            <h3 className="text-xs font-semibold text-slate-500">Información Adicional (Campos Dinámicos)</h3>
                             <div className="flex items-center gap-3">
                               <button
                                 onClick={() => setShowNewFieldModal(true)}
@@ -631,7 +631,7 @@ export function EmployeeOverviewDrawer({ employeeId, onClose, onUpdate }: Employ
                                 const currentValue = editableCustomValues[def.id] ?? "";
                                 return (
                                   <div key={def.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                                    <span className="block text-[10px] uppercase font-semibold text-slate-400 mb-1">
+                                    <span className="block text-[12px] font-semibold text-slate-400 mb-1">
                                       {def.label}
                                     </span>
                                     {isEditingCustom ? (
@@ -677,7 +677,7 @@ export function EmployeeOverviewDrawer({ employeeId, onClose, onUpdate }: Employ
                         {/* Contactos */}
                         <div className="rounded-2xl border border-slate-200 p-6 space-y-4 bg-white">
                           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Contactos</h3>
+                            <h3 className="text-xs font-semibold text-slate-500">Contactos</h3>
                             <button
                               onClick={() => { setEditingContact(null); setIsContactModalOpen(true); }}
                               className="flex items-center gap-1 text-xs font-medium text-[var(--app-brand-deep)] hover:underline"
@@ -718,7 +718,7 @@ export function EmployeeOverviewDrawer({ employeeId, onClose, onUpdate }: Employ
                                     </div>
 
                                     <div className="flex items-center gap-3">
-                                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{contact.contact_type}</span>
+                                      <span className="text-[12px] font-bold text-slate-400">{contact.contact_type}</span>
                                       <div className="flex items-center gap-1 border-l border-slate-200 pl-3">
                                         <button onClick={() => handleOpenEditContact(contact)} className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-blue-600 transition-colors" title="Editar">
                                           <Edit3 size={14} />
@@ -737,7 +737,7 @@ export function EmployeeOverviewDrawer({ employeeId, onClose, onUpdate }: Employ
 
                         {/* Notas Internas */}
                         <div className="rounded-2xl border border-slate-200 p-6 space-y-3">
-                          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-3">Notas Internas</h3>
+                          <h3 className="text-xs font-semibold text-slate-500 border-b border-slate-100 pb-3">Notas Internas</h3>
                           <textarea
                             value={noteText}
                             onChange={(e) => setNoteText(e.target.value)}
@@ -758,7 +758,7 @@ export function EmployeeOverviewDrawer({ employeeId, onClose, onUpdate }: Employ
 
                         {/* Detalles de Registro */}
                         <div className="rounded-2xl border border-slate-200 p-6 space-y-4">
-                          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Detalles de Registro</h3>
+                          <h3 className="text-xs font-semibold text-slate-500">Detalles de Registro</h3>
                           <div className="grid grid-cols-2 gap-4 text-sm">
                             <div>
                               <span className="block text-xs text-slate-400">ID del Sistema</span>

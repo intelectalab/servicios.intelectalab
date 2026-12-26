@@ -68,7 +68,7 @@ const ACTION_FILTER: [string, string][] = Object.entries(ACTION_LABELS);
 
 const runKey = (run: Run) => run.id;
 
-/** Finanzas → Cobranza automática: la escalera de reglas, la corrida a mano y la bitácora de envíos. */
+/** Facturar y cobrar → Cobranza automática: la escalera de reglas, la corrida a mano y la bitácora de envíos. */
 export default function CollectionsView() {
   const { can } = useAccess();
   const { toast, toasts } = useToasts();

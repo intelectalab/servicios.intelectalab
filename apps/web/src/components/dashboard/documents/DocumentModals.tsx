@@ -58,20 +58,20 @@ function VersionsExport({ document, toast }: { document: DocumentDetail; toast: 
 export type StepKey = "upload" | "scan" | "hash" | "version" | "link";
 export type StepState = { tone: "pending" | "running" | "done" | "warn" | "bad"; text: string };
 
-const STEPS: [StepKey, string][] = [["upload", "Subida"], ["scan", "Antivirus"], ["hash", "Hash"], ["version", "Versión"], ["link", "Vínculo"]];
+const STEPS: [StepKey, string][] = [["upload", "Subida"], ["scan", "Antivirus"], ["hash", "Verificación"], ["version", "Versión"], ["link", "Vínculo"]];
 export const PENDING_STEP: StepState = { tone: "pending", text: "Pendiente" };
 export const IDLE_STEPS: Record<StepKey, StepState> = { upload: PENDING_STEP, scan: PENDING_STEP, hash: PENDING_STEP, version: PENDING_STEP, link: PENDING_STEP };
 
 const STEP_BORDER: Record<StepState["tone"], string> = {
   pending: "border-[color:var(--app-border)]",
-  running: "border-[#1B8FC9]",
+  running: "border-[color:var(--p-accent)]",
   done: "border-[color:color-mix(in_srgb,var(--p-success)_45%,transparent)]",
   warn: "border-[color:color-mix(in_srgb,var(--p-warning-text)_55%,transparent)]",
   bad: "border-[color:var(--p-danger-text)]",
 };
 const STEP_DOT: Record<StepState["tone"], string> = {
   pending: "bg-[var(--app-border)]",
-  running: "animate-pulse bg-[#1B8FC9]",
+  running: "animate-pulse bg-[var(--p-accent)]",
   done: "bg-[var(--p-success)]",
   warn: "bg-[var(--p-warning-text)]",
   bad: "bg-[var(--p-danger-text)]",
@@ -88,7 +88,7 @@ export function UploadSteps({ steps }: { steps: Record<StepKey, StepState> }) {
   return (
     <ol className="mt-3.5 grid grid-cols-2 gap-1.5 sm:grid-cols-5" aria-live="polite">
       {STEPS.map(([key, label]) => (
-        <li key={key} data-step={key} data-tone={steps[key].tone} className={`grid content-start gap-0.5 rounded-[7px] border p-2 text-xs ${STEP_BORDER[steps[key].tone]}`}>
+        <li key={key} data-step={key} data-tone={steps[key].tone} className={`grid content-start gap-0.5 rounded-[5px] border p-2 text-xs ${STEP_BORDER[steps[key].tone]}`}>
           <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${STEP_DOT[steps[key].tone]}`} />
           <strong className="font-semibold">{label}</strong>
           <small className="app-muted text-[11px] [overflow-wrap:anywhere]">{steps[key].text}</small>
@@ -114,7 +114,7 @@ export function DropZone({
           onPick(event.dataTransfer.files?.[0]);
         }}
         className={`relative mt-3 grid cursor-pointer place-items-center gap-1 rounded-xl border-[1.5px] border-dashed p-[18px] text-center transition-colors ${
-          dragging ? "border-[#1B8FC9] bg-[var(--p-brand-soft)]" : error ? "border-[color:var(--p-danger-text)]" : "border-[color:var(--app-border)] hover:border-[#1B8FC9]"
+          dragging ? "border-[color:var(--p-accent)] bg-[var(--p-brand-soft)]" : error ? "border-[color:var(--p-danger-text)]" : "border-[color:var(--app-border)] hover:border-[color:var(--p-accent)]"
         }`}
       >
         <span className="inline-flex max-w-full items-center gap-2 font-medium [overflow-wrap:anywhere]">
@@ -281,7 +281,7 @@ export function DocumentUploadModal({
                 onChange={(value) => { setLink(value); setErrors((current) => ({ ...current, link_id: "", visibility: "" })); }}
                 disabled={busy || !options}
                 placeholder={options ? "Sin vínculo" : "Cargando…"}
-                searchPlaceholder="Buscar cliente, contrato, proyecto u OT…"
+                searchPlaceholder="Buscar cliente, contrato, proyecto u orden de trabajo…"
                 options={[
                   { value: "", label: "Sin vínculo" },
                   ...(options?.targets ?? []).map((target) => ({ value: targetKey(target), label: target.label, hint: TYPE_HINT[target.type] })),
@@ -294,7 +294,7 @@ export function DocumentUploadModal({
             error={errors.visibility}
             hint={!canPublish ? (
               <span className="inline-flex items-center gap-1"><Lock size={11} aria-hidden="true" />Tu rol no tiene permiso documents.manage</span>
-            ) : visibility === "PORTAL" && portalBlocked ? "Vincúlalo a un cliente o a su contrato, proyecto u OT." : undefined}
+            ) : visibility === "PORTAL" && portalBlocked ? "Vincúlalo a un cliente o a su contrato, proyecto u orden de trabajo." : undefined}
           >
             <PickSelect
               className={INPUT} ariaLabel="Visibilidad" value={visibility} disabled={busy || !canPublish}

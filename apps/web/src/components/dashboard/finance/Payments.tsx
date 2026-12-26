@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenNew } from "@/lib/open-new";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { FileText, Plus } from "lucide-react";
@@ -81,6 +82,7 @@ export default function Payments() {
 
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  useOpenNew(() => setCreating(true), "payments.create");
   const [allocating, setAllocating] = useState<Payment | null>(null);
   const [refunding, setRefunding] = useState<Payment | null>(null);
   const [busy, setBusy] = useState(false);

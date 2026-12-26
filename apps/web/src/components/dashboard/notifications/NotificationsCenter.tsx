@@ -151,7 +151,7 @@ export default function NotificationsCenter() {
                     onClick={() => open(item)}
                     className={`flex w-full cursor-pointer gap-3 border-b border-[color:var(--app-border)] px-5 py-3.5 text-left transition-colors hover:bg-[var(--app-surface-muted)] ${item.read ? "" : "bg-[var(--p-brand-soft)]/50"}`}
                   >
-                    <span aria-hidden="true" className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${item.read ? "bg-transparent" : "bg-[#1B8FC9]"}`} />
+                    <span aria-hidden="true" className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${item.read ? "bg-transparent" : "bg-[var(--p-accent)]"}`} />
                     <span className="grid min-w-0 flex-1 gap-0.5">
                       <strong className={`text-[13.5px] ${item.read ? "font-medium" : "font-semibold"}`}>{item.title}</strong>
                       <span className="app-muted text-[13px] [overflow-wrap:anywhere]">{item.body}</span>

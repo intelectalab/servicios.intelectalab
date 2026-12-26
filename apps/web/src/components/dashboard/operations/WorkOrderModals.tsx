@@ -117,7 +117,7 @@ export function WorkOrderFormModal({
       footer={
         <>
           <Btn variant="ghost" onClick={onClose}>Cancelar</Btn>
-          <Btn onClick={save} disabled={saving} permission={order ? "work_orders.manage" : "work_orders.create"}>{order ? "Guardar" : "Crear OT"}</Btn>
+          <Btn onClick={save} disabled={saving} permission={order ? "work_orders.manage" : "work_orders.create"}>{order ? "Guardar" : "Crear orden de trabajo"}</Btn>
         </>
       }
     >
@@ -377,7 +377,7 @@ export function EvidencePreviewModal({
           <div className="mr-auto flex flex-wrap items-center gap-1.5">
             {canUpload && onUpload && (
               <label
-                className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[9px] border border-[color:var(--app-border)] bg-[var(--app-surface)] px-3 text-[13px] font-medium text-[var(--app-text)] hover:bg-[var(--app-surface-muted)] ${busy ? "pointer-events-none opacity-50" : ""}`}
+                className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-[color:var(--app-border)] bg-[var(--app-surface)] px-3 text-[13px] font-medium text-[var(--app-text)] hover:bg-[var(--app-surface-muted)] ${busy ? "pointer-events-none opacity-50" : ""}`}
               >
                 <Camera size={15} />
                 <span>{busy ? "Subiendo…" : "Subir otra"}</span>
@@ -398,7 +398,7 @@ export function EvidencePreviewModal({
             {canUpload && onReplace && (
               <label
                 title="Reemplazar esta foto por otra (conserva versión anterior)"
-                className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[9px] border border-[color:var(--app-border)] bg-[var(--app-surface)] px-3 text-[13px] font-medium text-[var(--app-text)] hover:bg-[var(--app-surface-muted)] ${busy ? "pointer-events-none opacity-50" : ""}`}
+                className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-[color:var(--app-border)] bg-[var(--app-surface)] px-3 text-[13px] font-medium text-[var(--app-text)] hover:bg-[var(--app-surface-muted)] ${busy ? "pointer-events-none opacity-50" : ""}`}
               >
                 <RefreshCw size={14} />
                 <span>Reemplazar</span>
@@ -417,7 +417,7 @@ export function EvidencePreviewModal({
             )}
             {canUpload && onRemove && (
               confirmingRemove ? (
-                <span className="inline-flex items-center gap-1.5 rounded-[9px] border border-[color:var(--p-danger-line)] bg-[var(--p-danger-soft)] px-2.5 py-1 text-xs">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-[color:var(--p-danger-line)] bg-[var(--p-danger-soft)] px-2.5 py-1 text-xs">
                   <span className="font-medium text-[color:var(--p-danger-text)]">¿Quitar esta foto?</span>
                   <button
                     type="button"
@@ -489,7 +489,7 @@ export function EvidencePreviewModal({
         <div className="relative flex min-h-[280px] max-h-[440px] items-center justify-center overflow-hidden rounded-xl border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] p-3">
           {loadingUrl && !activeUrl ? (
             <div className="flex flex-col items-center gap-2 py-12 text-center">
-              <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#1B8FC9] border-t-transparent" />
+              <div className="h-8 w-8 animate-spin rounded-full border-2 border-[color:var(--p-accent)] border-t-transparent" />
               <span className="app-muted text-[13px]">Cargando imagen…</span>
             </div>
           ) : urlError ? (
@@ -539,8 +539,8 @@ export function EvidencePreviewModal({
                   onClick={() => setIndex(idx)}
                   className={`inline-flex max-w-[220px] cursor-pointer items-center gap-1.5 truncate rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                     selected
-                      ? "border-[#1B8FC9] bg-[#1B8FC9] text-white"
-                      : "border-[color:var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] hover:border-[#1B8FC9]"
+                      ? "border-[color:var(--p-accent)] bg-[var(--p-accent)] text-white"
+                      : "border-[color:var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] hover:border-[color:var(--p-accent)]"
                   }`}
                 >
                   <ImageIcon size={13} className="shrink-0" />

@@ -187,12 +187,12 @@ export default function LeaveRequestsList({
         <SearchInput value={searchInput} onChange={setSearchInput} placeholder="Buscar trabajador o motivo" />
         <FilterSelect label="Estado" value={status} onChange={(value) => { setStatus(value); setPage(1); }} options={LEAVE_STATES.map(([key, label]) => [key, label])} />
         <FilterSelect label="Tipo" value={type} onChange={(value) => { setType(value); setPage(1); }} options={(options?.types ?? []).map((t) => [t.id, t.name])} />
-        <label className="relative inline-flex h-10 cursor-pointer items-center gap-2 rounded-[9px] border border-[color:var(--app-border)] px-3 text-[13px]">
-          <input type="checkbox" checked={mine} onChange={(e) => { setMine(e.target.checked); setPage(1); }} className="h-4 w-4 accent-[color:var(--p-accent,#1B8FC9)]" />
+        <label className="relative inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-[color:var(--app-border)] px-3 text-[13px]">
+          <input type="checkbox" checked={mine} onChange={(e) => { setMine(e.target.checked); setPage(1); }} className="h-4 w-4 accent-[color:var(--p-accent)]" />
           <span>Solo mías</span>
         </label>
         {employee && (
-          <span className="inline-flex h-10 items-center gap-1 rounded-[9px] bg-[var(--p-brand-soft)] pl-3 pr-1 text-[13px] text-[color:var(--p-brand-text)]">
+          <span className="inline-flex h-10 items-center gap-1 rounded-md bg-[var(--p-brand-soft)] pl-3 pr-1 text-[13px] text-[color:var(--p-brand-text)]">
             {employee.name ?? "Un trabajador"}
             <button type="button" onClick={onClearEmployee} aria-label="Ver las de todos" title="Ver las de todos" className="grid h-8 w-8 cursor-pointer place-items-center rounded-md hover:bg-[var(--app-surface-muted)]">
               <X size={14} />

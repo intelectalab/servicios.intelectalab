@@ -132,7 +132,7 @@ export function PaymentFormModal({
           </Field>
         </FormGrid>
         <label className="relative mt-3.5 flex cursor-pointer items-start gap-2 text-[13px]">
-          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#1B8FC9]" checked={autoAllocate} onChange={(e) => setAutoAllocate(e.target.checked)} />
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--p-accent)]" checked={autoAllocate} onChange={(e) => setAutoAllocate(e.target.checked)} />
           <span>Aplicar automáticamente a las CxC más antiguas</span>
         </label>
         <p className="app-muted mt-2 text-xs">Enviar dos veces no duplica el pago. Lo que no se aplique queda como anticipo del cliente.</p>
@@ -209,7 +209,7 @@ export function AllocatePaymentModal({
                     <label className="relative flex cursor-pointer items-start gap-2">
                       <input
                         type="checkbox"
-                        className="mt-0.5 h-4 w-4 accent-[#1B8FC9]"
+                        className="mt-0.5 h-4 w-4 accent-[var(--p-accent)]"
                         checked={!unchecked.has(receivable.id)}
                         onChange={() =>
                           setUnchecked((current) => {

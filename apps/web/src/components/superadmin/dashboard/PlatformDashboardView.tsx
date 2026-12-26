@@ -28,7 +28,7 @@ const trialText = (row: PlatformTrialRow) =>
 /** Uso frente al límite del plan: número y barra (ámbar desde el 80 %, rojo al llegar al límite). */
 function UsageMeter({ used, limit }: { used: number; limit: number | null }) {
   const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-  const color = !limit ? "" : pct >= 100 ? "bg-[#E5484D]" : pct >= 80 ? "bg-[#B26E00]" : "bg-[#1B8FC9]";
+  const color = !limit ? "" : pct >= 100 ? "bg-[#E5484D]" : pct >= 80 ? "bg-[#B26E00]" : "bg-[var(--p-accent)]";
   return (
     <div className="min-w-[96px]">
       <span className="tabular-nums">{limitText(used, limit)}</span>

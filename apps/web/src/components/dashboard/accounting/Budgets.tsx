@@ -17,7 +17,7 @@ import type { BudgetExecution, BudgetLineRow, BudgetOptions, CenterBudget, Cente
 
 type Toast = ReturnType<typeof useToasts>["toast"];
 
-const TH = "app-muted whitespace-nowrap border-b border-[color:var(--app-border)] px-3.5 pb-2.5 pt-3 text-left text-[10.5px] font-semibold uppercase tracking-[.06em]";
+const TH = "app-muted whitespace-nowrap border-b border-[color:var(--app-border)] px-3.5 pb-2.5 pt-3 text-left text-[12px] font-semibold";
 const TD = "border-b border-[color:var(--app-border)] px-3.5 py-2.5 align-middle";
 const NUM = "text-right tabular-nums whitespace-nowrap";
 
@@ -45,7 +45,7 @@ const LINE_EXPORT: ExportColumn<BudgetLineRow>[] = [
 
 /** Barra de avance: con los colores de estado solo cuando se pasa o se acerca al tope. */
 function Progress({ pct, kind }: { pct: number; kind: CostCenterKind }) {
-  const tone = kind === "REVENUE" ? "bg-[var(--p-success)]" : pct > 100 ? "bg-[var(--p-danger-text)]" : pct > 85 ? "bg-[var(--p-warning-text)]" : "bg-[#1B8FC9]";
+  const tone = kind === "REVENUE" ? "bg-[var(--p-success)]" : pct > 100 ? "bg-[var(--p-danger-text)]" : pct > 85 ? "bg-[var(--p-warning-text)]" : "bg-[var(--p-accent)]";
   const value = Math.max(0, Math.min(100, pct));
   return (
     <span className="block h-1.5 min-w-[110px] overflow-hidden rounded-full bg-[var(--app-surface-muted)]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
@@ -452,7 +452,7 @@ function CenterModal({
         </div>
         {center && (
           <label className="relative flex items-center gap-2 self-end pb-2 text-[13px]">
-            <input type="checkbox" className="h-4 w-4 accent-[#1B8FC9]" checked={active} onChange={(event) => setActive(event.target.checked)} />
+            <input type="checkbox" className="h-4 w-4 accent-[var(--p-accent)]" checked={active} onChange={(event) => setActive(event.target.checked)} />
             Activo
           </label>
         )}

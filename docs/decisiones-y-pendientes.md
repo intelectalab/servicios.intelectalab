@@ -227,6 +227,7 @@ Detalle en [cambios/2026-10-23_panel-de-control-y-notificaciones.md](cambios/202
 - El detalle se abre en una ventana sobre el listado (no en una página ni en el panel lateral del prototipo), para no perder los filtros.
 
 ### Menú lateral
+- **Desde el 2026-12-23** el menú vive en `apps/web/src/lib/menu.ts`, ordenado por áreas y con nombres del negocio, y arranca con «Tu día a día» según los permisos (`lib/workspace.ts`). Reemplaza al orden del prototipo que se describe abajo. Detalle en [cambios/2026-12-23_rediseno-del-sistema-por-rol.md](cambios/2026-12-23_rediseno-del-sistema-por-rol.md).
 - `MENU_ITEMS` (en `apps/web/src/components/layout/AppShell.tsx`) replica los grupos y el orden del prototipo.
 - Las pantallas que aún no existen van con `soon: true`: se ven atenuadas y no navegan. En modo íconos la barra muestra un ícono por módulo (los mismos que desplegada) y al pulsarlo abre un panel con sus pantallas (2026-10-06). Al construir una se cambia `soon` por `href` + `module` + `requiredPermission`.
 - Los grupos que cada persona abre o cierra se recuerdan en su navegador (2026-10-08); un grupo que nunca tocó arranca abierto si tiene alguna pantalla construida y plegado si no.

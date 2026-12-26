@@ -143,7 +143,7 @@ export function HelpCenter({ manual: fullManual, access, brand }: { manual: Help
                 onClick={() => setRole(key)}
                 className={`cursor-pointer rounded-full border px-3 py-1 text-[12.5px] font-medium transition ${
                   role === key
-                    ? "border-[color:var(--p-accent,#1B8FC9)] bg-[var(--p-accent,#1B8FC9)] text-[color:var(--p-on-accent,#fff)]"
+                    ? "border-[color:var(--p-accent)] bg-[var(--p-accent)] text-[color:var(--p-on-accent)]"
                     : "border-[color:var(--app-border)] hover:border-[color:var(--p-brand-line)]"
                 }`}
               >
@@ -154,7 +154,7 @@ export function HelpCenter({ manual: fullManual, access, brand }: { manual: Help
         )}
       </Card>
 
-      <p className="app-muted mb-2.5 text-[10.5px] font-semibold uppercase tracking-[.08em]">Áreas de ayuda destacadas</p>
+      <p className="app-muted mb-2.5 text-[12px] font-semibold">Áreas de ayuda destacadas</p>
       <div className="mb-[18px] grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
         {manual.featured.map((item) => {
           const found = findTopic(manual.sections, item.topicId);
@@ -179,7 +179,7 @@ export function HelpCenter({ manual: fullManual, access, brand }: { manual: Help
       <div className="grid gap-[18px] lg:grid-cols-[minmax(250px,320px)_minmax(0,1fr)]">
         {/* Margen propio: si la lista es más alta que el tema, no queda pegada a las preguntas frecuentes. */}
         <div className="min-w-0 lg:mb-[18px]">
-          <p className="app-muted mb-2.5 text-[10.5px] font-semibold uppercase tracking-[.08em]">
+          <p className="app-muted mb-2.5 text-[12px] font-semibold">
             Módulos del sistema ({visible.length}) · {topicCount(visible)} pantallas
           </p>
           {visible.length === 0 ? (
@@ -200,7 +200,7 @@ export function HelpCenter({ manual: fullManual, access, brand }: { manual: Help
                     onClick={() => { setSectionId(section.id); setTopicId(section.topics[0]?.id ?? ""); }}
                     className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
                       on
-                        ? "border-[color:var(--p-accent,#1B8FC9)] bg-[var(--p-accent,#1B8FC9)] text-[color:var(--p-on-accent,#fff)]"
+                        ? "border-[color:var(--p-accent)] bg-[var(--p-accent)] text-[color:var(--p-on-accent)]"
                         : "app-surface border-[color:var(--app-border)] hover:border-[color:var(--p-brand-line)]"
                     }`}
                   >

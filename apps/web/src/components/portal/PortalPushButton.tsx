@@ -59,7 +59,7 @@ export function PortalPushButton() {
         disabled={busy || state === "denied"}
         title={LABEL[state]}
         aria-pressed={state === "on"}
-        className="inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[rgb(255_255_255/0.22)] bg-[rgb(255_255_255/0.12)] px-2.5 text-xs font-medium hover:bg-[rgb(255_255_255/0.2)] disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-[5px] border border-[rgb(255_255_255/0.22)] bg-[rgb(255_255_255/0.12)] px-2.5 text-xs font-medium hover:bg-[rgb(255_255_255/0.2)] disabled:cursor-not-allowed disabled:opacity-60"
       >
         <Icon size={14} aria-hidden="true" />
         <span className="hidden sm:inline">{state === "on" ? "Avisos activos" : "Avisos"}</span>

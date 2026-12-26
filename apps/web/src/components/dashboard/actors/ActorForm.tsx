@@ -15,7 +15,7 @@ import { PhoneField } from "./ActorModals";
 const SUPPLIER_BANKS = ["BCP", "BBVA", "Interbank", "Scotiabank", "BanBif", "Banco Pichincha", "Banco de la Nación", "Mibanco", "Banco GNB", "Caja Arequipa", "Caja Huancayo", "Caja Piura", "Otro"];
 
 const ROLES: ActorRole[] = ["CUSTOMER", "SUPPLIER", "CONTACT", "EMPLOYEE"];
-const CHECK = "h-[17px] w-[17px] accent-[#1B8FC9]";
+const CHECK = "h-[17px] w-[17px] accent-[var(--p-accent)]";
 
 type Values = Record<string, string>;
 
@@ -352,7 +352,7 @@ export function ActorForm({
               <Field label="Sector" error={errors.sector}>
                 <input className={INPUT} value={values.sector} onChange={set("sector")} />
               </Field>
-              <Field label="Nivel de SLA" error={errors.sla_level}>
+              <Field label="Nivel de atención" error={errors.sla_level}>
                 <PickSelect
                   className={INPUT}
                   value={values.sla_level}
@@ -454,7 +454,7 @@ export function ActorForm({
         </FormGrid>
 
         <div className="mt-3.5">
-          <p className="app-muted mb-2 text-[11px] font-semibold uppercase tracking-[.06em]">Condiciones comerciales</p>
+          <p className="app-muted mb-2 text-[12px] font-semibold">Condiciones comerciales</p>
           <FormGrid>
             <Field label="Días de crédito" hint={isCustomer ? undefined : "Se guarda con el rol Cliente"}>
               <PickSelect
@@ -489,7 +489,7 @@ export function ActorForm({
           </FormGrid>
           <label className={`relative mt-3 flex items-start gap-2 text-[13px] ${isCustomer ? "cursor-pointer" : "opacity-60"}`}>
             <input
-              type="checkbox" className="mt-0.5 h-4 w-4 accent-[#1B8FC9]" disabled={!isCustomer} checked={isCustomer && terms.retention}
+              type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--p-accent)]" disabled={!isCustomer} checked={isCustomer && terms.retention}
               onChange={(event) => setTerms((current) => ({ ...current, retention: event.target.checked }))}
             />
             <span>
@@ -523,7 +523,7 @@ export function ActorForm({
 
         {customFields.length > 0 && (
           <div className="mt-3.5">
-            <p className="app-muted mb-2 text-[11px] font-semibold uppercase tracking-[.06em]">Columnas personalizadas</p>
+            <p className="app-muted mb-2 text-[12px] font-semibold">Columnas personalizadas</p>
             <FormGrid>
               {customFields.map((field) => (
                 field.field_type === "boolean" ? (
@@ -551,7 +551,7 @@ export function ActorForm({
           </div>
         )}
 
-        <fieldset className="mt-3.5 rounded-[7px] border border-[color:var(--app-border)] px-3 pb-2.5 pt-2">
+        <fieldset className="mt-3.5 rounded-[5px] border border-[color:var(--app-border)] px-3 pb-2.5 pt-2">
           <legend className="px-1 text-[12.5px] font-medium">Roles en CORE <em className="not-italic text-[color:var(--p-danger-text)]">*</em></legend>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             {availableRoles.map((role) => {
@@ -598,7 +598,7 @@ export function ActorForm({
 
         <div className="mt-4 flex justify-end gap-2">
           <Btn variant="ghost" onClick={onClose}>Cancelar</Btn>
-          <Btn type="submit" disabled={saving}>{saving ? "Guardando…" : "Guardar en CORE"}</Btn>
+          <Btn type="submit" disabled={saving}>{saving ? "Guardando…" : "Guardar"}</Btn>
         </div>
       </form>
     </Modal>

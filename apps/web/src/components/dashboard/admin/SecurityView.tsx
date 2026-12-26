@@ -43,7 +43,7 @@ const EXPORT_COLUMNS: ExportColumn<AccessEvent>[] = [
 function Stat({ label, value, tone }: { label: string; value: number | string; tone?: "warn" }) {
   return (
     <div className="rounded-xl border border-[color:var(--app-border)] px-3 py-2">
-      <p className="app-muted text-[10.5px] font-semibold uppercase tracking-[.04em]">{label}</p>
+      <p className="app-muted text-[12px] font-semibold">{label}</p>
       <p className={`text-lg font-semibold tabular-nums ${tone === "warn" ? "text-[color:var(--p-warning-text)]" : ""}`}>{value}</p>
     </div>
   );
@@ -67,7 +67,7 @@ export default function SecurityView() {
     let cancelled = false;
     apiFetch<SecurityData>("/v1/security")
       .then((response) => { if (!cancelled) { setData(response); setPolicy(response.policy); setError(""); } })
-      .catch(() => { if (!cancelled) setError("No se pudo cargar Seguridad y aislamiento."); });
+      .catch(() => { if (!cancelled) setError("No se pudo cargar Seguridad."); });
     return () => { cancelled = true; };
   }, [reload]);
 
@@ -130,7 +130,7 @@ export default function SecurityView() {
 
   return (
     <Screen>
-      <PageHead title="Seguridad y aislamiento" />
+      <PageHead title="Seguridad" />
 
       {error ? (
         <Card><LoadError text={error} onRetry={() => setReload((n) => n + 1)} /></Card>

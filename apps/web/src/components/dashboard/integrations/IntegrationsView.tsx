@@ -234,7 +234,7 @@ export default function IntegrationsView() {
                 const [label, tone] = CONNECTION_STATES[connection.status];
                 const pending = connection.status === "PENDING_PROVIDER";
                 return (
-                  <section key={connection.key} className="app-surface flex flex-col rounded-xl p-4 shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)]">
+                  <section key={connection.key} className="app-surface flex flex-col rounded-xl p-4 border border-[color:var(--app-border)]">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-2.5">
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[var(--p-brand-soft)] text-[color:var(--p-brand)]">{CONNECTION_ICONS[connection.key] ?? <Webhook size={18} />}</span>
@@ -285,7 +285,7 @@ export default function IntegrationsView() {
             ) : (
               <div className="grid gap-3 lg:grid-cols-2">
                 {data.endpoints.map((endpoint) => (
-                  <section key={endpoint.id} className={`app-surface rounded-xl p-4 shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)] ${endpoint.active ? "" : "opacity-70"}`}>
+                  <section key={endpoint.id} className={`app-surface rounded-xl p-4 border border-[color:var(--app-border)] ${endpoint.active ? "" : "opacity-70"}`}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <strong className="inline-flex items-center gap-1.5 font-semibold"><Webhook size={15} className="text-[color:var(--p-brand)]" />{endpoint.name}</strong>

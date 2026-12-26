@@ -93,7 +93,7 @@ export function SectionGuard({ section, children }: { section: PortalSection; ch
   const { me, can } = usePortal();
   if (can(section)) return <>{children}</>;
   return (
-    <div className="app-surface mx-auto mt-6 grid max-w-[520px] justify-items-center gap-2 rounded-xl px-6 py-10 text-center shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)]">
+    <div className="app-surface mx-auto mt-6 grid max-w-[520px] justify-items-center gap-2 rounded-xl px-6 py-10 text-center border border-[color:var(--app-border)]">
       <span className="grid h-12 w-12 place-items-center rounded-xl bg-[var(--p-brand-soft)] text-[color:var(--p-brand-text)]"><Lock size={22} /></span>
       <h2 className="text-lg font-semibold">Sin acceso</h2>
       <p className="app-muted text-[13.5px]">Tu rol de portal ({me.role_name}) no incluye esta sección.</p>
@@ -247,12 +247,12 @@ export default function PortalShell({ children }: { children: ReactNode }) {
                 <img src={brand.logo_dark} alt={`Logo de ${me.company_name}`} className="max-h-9 max-w-full object-contain" />
               </span>
             ) : brand?.logo ? (
-              <span className="grid h-10 max-w-[150px] shrink-0 place-items-center rounded-[10px] bg-[#fff] px-2 py-1">
+              <span className="grid h-10 max-w-[150px] shrink-0 place-items-center rounded-lg bg-[#fff] px-2 py-1">
                 {/* eslint-disable-next-line @next/next/no-img-element -- data URL del logo limpio. */}
                 <img src={brand.logo} alt={`Logo de ${me.company_name}`} className="max-h-8 max-w-full object-contain" />
               </span>
             ) : (
-              <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[#fff] text-[13px] font-bold" style={{ color: brand ? css(readableOnWhite(brand.primary_color)) : "#0F5A82" }}>
+              <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#fff] text-[13px] font-bold" style={{ color: brand ? css(readableOnWhite(brand.primary_color)) : "#0F5A82" }}>
                 {initials(me.company_name)}
               </span>
             )}
@@ -272,8 +272,8 @@ export default function PortalShell({ children }: { children: ReactNode }) {
                   key={href}
                   href={href}
                   aria-current={on ? "page" : undefined}
-                  className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 py-2 text-[13px] transition-colors ${
-                    on ? "bg-[#fff] font-semibold text-[#0F5A82]" : "font-medium text-[rgb(255_255_255/0.85)] hover:bg-[rgb(255_255_255/0.12)] hover:text-[#fff]"
+                  className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] px-2.5 py-2 text-[13px] transition-colors ${
+                    on ? "bg-[#fff] font-semibold text-[color:var(--p-brand-text)]" : "font-medium text-[rgb(255_255_255/0.85)] hover:bg-[rgb(255_255_255/0.12)] hover:text-[#fff]"
                   }`}
                 >
                   <Icon size={15} aria-hidden="true" />
@@ -293,7 +293,7 @@ export default function PortalShell({ children }: { children: ReactNode }) {
               onClick={toggleTheme}
               aria-label="Cambiar tema"
               title="Cambiar tema"
-              className="grid h-[30px] w-[30px] cursor-pointer place-items-center rounded-[7px] border border-[rgb(255_255_255/0.22)] bg-[rgb(255_255_255/0.12)] hover:bg-[rgb(255_255_255/0.2)]"
+              className="grid h-[30px] w-[30px] cursor-pointer place-items-center rounded-[5px] border border-[rgb(255_255_255/0.22)] bg-[rgb(255_255_255/0.12)] hover:bg-[rgb(255_255_255/0.2)]"
             >
               <Moon size={15} className="theme-moon-icon" aria-hidden="true" />
               <Sun size={15} className="theme-sun-icon" aria-hidden="true" />
@@ -302,7 +302,7 @@ export default function PortalShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setPassword(true)}
-              className="inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[rgb(255_255_255/0.22)] bg-[rgb(255_255_255/0.12)] px-2.5 text-xs font-medium hover:bg-[rgb(255_255_255/0.2)]"
+              className="inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-[5px] border border-[rgb(255_255_255/0.22)] bg-[rgb(255_255_255/0.12)] px-2.5 text-xs font-medium hover:bg-[rgb(255_255_255/0.2)]"
             >
               <KeyRound size={14} aria-hidden="true" /><span>Contraseña</span>
             </button>
@@ -310,7 +310,7 @@ export default function PortalShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={logout}
               disabled={leaving}
-              className="inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[rgb(255_255_255/0.22)] bg-[rgb(255_255_255/0.12)] px-2.5 text-xs font-medium hover:bg-[rgb(255_255_255/0.2)] disabled:opacity-60"
+              className="inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-[5px] border border-[rgb(255_255_255/0.22)] bg-[rgb(255_255_255/0.12)] px-2.5 text-xs font-medium hover:bg-[rgb(255_255_255/0.2)] disabled:opacity-60"
             >
               <LogOut size={14} aria-hidden="true" /><span>Salir</span>
             </button>
@@ -326,7 +326,7 @@ export default function PortalShell({ children }: { children: ReactNode }) {
             </div>
           )}
           {me.enabled ? children : (
-            <div className="app-surface mx-auto mt-6 grid max-w-[520px] justify-items-center gap-2 rounded-xl px-6 py-10 text-center shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)]">
+            <div className="app-surface mx-auto mt-6 grid max-w-[520px] justify-items-center gap-2 rounded-xl px-6 py-10 text-center border border-[color:var(--app-border)]">
               <span className="grid h-12 w-12 place-items-center rounded-xl bg-[var(--p-neutral-soft)] text-[color:var(--p-neutral-text)]"><ToggleLeft size={24} /></span>
               <h2 className="text-lg font-semibold">Portal desactivado</h2>
               <p className="app-muted text-[13.5px]">La empresa desactivó el portal. Contacta a tu ejecutivo.</p>

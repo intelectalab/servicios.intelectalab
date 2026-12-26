@@ -70,7 +70,7 @@ export function MonthChart({ months, toast }: { months: Month[]; toast: Toast })
       {([["chart", "Gráfico"], ["table", "Tabla"]] as const).map(([key, label]) => (
         <button
           key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}
-          className={`cursor-pointer rounded-md px-2.5 py-1 font-medium ${view === key ? "bg-[#1B8FC9] text-[#fff]" : "app-muted hover:bg-[var(--app-surface-muted)]"}`}
+          className={`cursor-pointer rounded-md px-2.5 py-1 font-medium ${view === key ? "bg-[var(--p-accent)] text-[#fff]" : "app-muted hover:bg-[var(--app-surface-muted)]"}`}
         >
           {label}
         </button>
@@ -108,7 +108,7 @@ export function MonthChart({ months, toast }: { months: Month[]; toast: Toast })
               <thead>
                 <tr>
                   {["Mes", "Ingresos", "Gastos", "Resultado"].map((label, index) => (
-                    <th key={label} className={`app-muted whitespace-nowrap border-b border-[color:var(--app-border)] px-3.5 pb-2.5 pt-3 text-[10.5px] font-semibold uppercase tracking-[.06em] ${index ? "text-right" : "text-left"}`}>{label}</th>
+                    <th key={label} className={`app-muted whitespace-nowrap border-b border-[color:var(--app-border)] px-3.5 pb-2.5 pt-3 text-[12px] font-semibold ${index ? "text-right" : "text-left"}`}>{label}</th>
                   ))}
                 </tr>
               </thead>

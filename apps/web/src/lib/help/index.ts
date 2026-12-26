@@ -37,7 +37,7 @@ const BACKUP_TOPIC: HelpTopic = {
     "Si se borró o dañó algo, pulsa «Pedir una restauración», indica la fecha y hora a la que volver, qué recuperar y qué pasó, y envía el pedido.",
   ],
   faqs: [
-    { q: "¿Qué trae la copia y qué no?", a: "Trae todas las tablas de tu empresa en Excel (o en CSV si una tabla es muy grande), la lista de usuarios con sus roles, los archivos subidos y el logo. No trae contraseñas, códigos de invitación ni los secretos del Credential Vault." },
+    { q: "¿Qué trae la copia y qué no?", a: "Trae todas las tablas de tu empresa en Excel (o en CSV si una tabla es muy grande), la lista de usuarios con sus roles, los archivos subidos y el logo. No trae contraseñas, códigos de invitación ni los secretos del Bóveda de claves." },
     { q: "¿Por qué el botón está deshabilitado?", a: "Hay una copia preparándose, tu empresa ya generó su copia del día (se puede pedir otra al día siguiente; las fallidas no cuentan) o tu rol no tiene el permiso de copias completas." },
     { q: "¿Puedo sacar la copia si la suscripción venció?", a: "Sí. Aunque el sistema esté en solo lectura, el administrador puede llevarse los datos de su empresa." },
     { q: "¿Qué pasa con lo que registré después de la fecha que pedí?", a: "Al restaurar, los datos de tu empresa vuelven a cómo estaban en ese momento: lo registrado después se pierde. Descarga antes una copia completa si la necesitas; soporte te lo confirma antes de restaurar." },

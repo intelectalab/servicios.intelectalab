@@ -166,7 +166,7 @@ export function ImportModal({
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
             className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors ${
-              dragging ? "border-[#1B8FC9] bg-[var(--p-brand-soft)]" : "border-[color:var(--app-border)] hover:bg-[var(--app-surface-muted)]"
+              dragging ? "border-[color:var(--p-accent)] bg-[var(--p-brand-soft)]" : "border-[color:var(--app-border)] hover:bg-[var(--app-surface-muted)]"
             }`}
           >
             {file ? <FileSpreadsheet size={28} className="mb-2 text-[color:var(--p-brand)]" /> : <Upload size={28} className="app-muted mb-2" />}

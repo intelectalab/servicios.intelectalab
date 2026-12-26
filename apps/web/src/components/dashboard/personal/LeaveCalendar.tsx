@@ -142,7 +142,7 @@ export default function LeaveCalendar({ reload, onOpen }: { reload: number; onOp
 
           {/* Pantallas medianas y grandes: el mes en cuadrícula. */}
           <div className={`app-surface hidden overflow-hidden rounded-xl border border-[color:var(--app-border)] transition-opacity sm:block ${loading && leaves ? "opacity-60" : ""}`} aria-busy={loading}>
-            <div className="app-muted grid grid-cols-7 border-b border-[color:var(--app-border)] text-center text-[10.5px] font-semibold uppercase tracking-[.06em]">
+            <div className="app-muted grid grid-cols-7 border-b border-[color:var(--app-border)] text-center text-[12px] font-semibold">
               {days.slice(0, 7).map((day) => <span key={day.getDay()} className="px-1 py-2">{day.toLocaleDateString("es-PE", { weekday: "short" })}</span>)}
             </div>
             <div className="grid grid-cols-7">
@@ -157,7 +157,7 @@ export default function LeaveCalendar({ reload, onOpen }: { reload: number; onOp
                   >
                     <strong
                       className={`grid h-6 w-fit min-w-6 place-items-center rounded-full px-1 text-[13px] font-semibold tabular-nums ${
-                        key === today ? "bg-[var(--p-accent,#1B8FC9)] text-[color:var(--p-on-accent,#fff)]" : outside ? "app-muted" : "app-text"
+                        key === today ? "bg-[var(--p-accent)] text-[color:var(--p-on-accent)]" : outside ? "app-muted" : "app-text"
                       }`}
                     >
                       {day.getDate()}

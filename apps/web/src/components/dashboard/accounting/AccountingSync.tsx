@@ -92,7 +92,7 @@ function ConnectionModal({ status, onClose, onSaved }: { status: AccountingSyncS
             label="Token de servicio" span={3} required={!status.token_set} error={errors.token}
             hint={status.token_set
               ? "Ya hay uno guardado. Déjalo vacío para no cambiarlo."
-              : "Se guarda cifrado en el Credential Vault, con su historial. No vuelve a mostrarse."}
+              : "Se guarda cifrado en el Bóveda de claves, con su historial. No vuelve a mostrarse."}
           >
             <input
               className={INPUT} type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)}
@@ -435,7 +435,7 @@ export default function AccountingSync() {
               ) : (
                 <Kv rows={[
                   ["Dirección", <code key="url" className="text-[12.5px] [overflow-wrap:anywhere]">{status.base_url}</code>],
-                  ["Token", status.token_set ? "Guardado en el Credential Vault" : "Falta"],
+                  ["Token", status.token_set ? "Guardado en el Bóveda de claves" : "Falta"],
                   ["Estado", status.status === "ACTIVE" ? "Activo" : "Configurado, sin activar"],
                   status.activated_at ? ["Activado", dateTime(status.activated_at)] : null,
                   ["Qué se envía", "Cada asiento del ERP: ventas, cobros, compras, pagos, caja, banco, depreciación, inventario y extornos. Va cuadrado, con su documento de origen."],

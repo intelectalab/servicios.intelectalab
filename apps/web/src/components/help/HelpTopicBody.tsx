@@ -37,7 +37,7 @@ export function StateChip({ state }: { state: TopicState }) {
 /** "Ir a este módulo": con candado y su motivo si la persona no puede abrir la pantalla. */
 export function GoToModule({ topic, state, onNavigate }: { topic: HelpTopic; state: TopicState; onNavigate?: () => void }) {
   if (!topic.href) return null;
-  const base = "inline-flex min-h-9 items-center gap-1.5 rounded-[9px] border px-3 text-[12.5px] font-medium whitespace-nowrap";
+  const base = "inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-[12.5px] font-medium whitespace-nowrap";
   if (state !== "open") {
     return (
       <span title={STATE_TEXT[state]} aria-disabled="true" className={`${base} app-muted cursor-not-allowed border-[color:var(--app-border)] opacity-70`}>
@@ -65,7 +65,7 @@ export function RoleChips({ topic }: { topic: HelpTopic }) {
   );
 }
 
-const LABEL = "app-muted mb-2 text-[10.5px] font-semibold uppercase tracking-[.08em]";
+const LABEL = "app-muted mb-2 text-[12px] font-semibold";
 
 /** Los cuatro bloques de un tema: qué haces, acciones y botones, pasos y dudas. */
 export function HelpTopicBody({ topic, compact = false }: { topic: HelpTopic; compact?: boolean }) {
@@ -96,7 +96,7 @@ export function HelpTopicBody({ topic, compact = false }: { topic: HelpTopic; co
           <ol className="grid gap-2">
             {topic.steps.map((step, index) => (
               <li key={step} className="flex items-start gap-2.5 text-[13px] leading-relaxed">
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--p-accent,#1B8FC9)] text-[11px] font-semibold text-[color:var(--p-on-accent,#fff)]">{index + 1}</span>
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--p-accent)] text-[11px] font-semibold text-[color:var(--p-on-accent)]">{index + 1}</span>
                 <span className="pt-0.5">{step}</span>
               </li>
             ))}
@@ -137,7 +137,7 @@ export function TopicTabs({ section, value, onChange }: { section: HelpSection; 
             onClick={() => onChange(topic.id)}
             className={`cursor-pointer rounded-full border px-3 py-1 text-[12.5px] font-medium transition ${
               on
-                ? "border-[color:var(--p-accent,#1B8FC9)] bg-[var(--p-accent,#1B8FC9)] text-[color:var(--p-on-accent,#fff)]"
+                ? "border-[color:var(--p-accent)] bg-[var(--p-accent)] text-[color:var(--p-on-accent)]"
                 : "border-[color:var(--app-border)] hover:border-[color:var(--p-brand-line)] hover:text-[color:var(--p-brand-text)]"
             }`}
           >

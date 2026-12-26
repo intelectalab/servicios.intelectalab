@@ -94,7 +94,7 @@ export function CompanySettingsCards({ canManage, toast }: {
   const elsewhere: [string, string, string][] = [
     ["Fiscal (Perú / SUNAT)", "Series de facturas, boletas y notas de crédito, IGV, detracciones y proveedor fiscal.", "/fiscal"],
     ["Reglas de la empresa", "Segregación de funciones, orden directa sin contrato, firma electrónica y límite de crédito.", "/roles"],
-    ["Seguridad y aislamiento", "Código de verificación, duración de la sesión y cierre por inactividad. El portal siempre pide código.", "/security"],
+    ["Seguridad", "Código de verificación, duración de la sesión y cierre por inactividad. El portal siempre pide código.", "/security"],
   ];
 
   return (

@@ -43,7 +43,7 @@ const COLUMNS: Column<Opportunity>[] = [
     ),
   },
   {
-    label: "Cliente CORE", sortKey: "customer", filter: "text",
+    label: "Cliente", sortKey: "customer", filter: "text",
     render: (opportunity) => (opportunity.customer ? customerName(opportunity.customer) : <span className="app-muted text-xs">Por convertir</span>),
   },
   { label: "Etapa", sortKey: "stage", filter: { top: "Etapa" }, render: (opportunity) => <StageCell opportunity={opportunity} /> },
@@ -207,7 +207,7 @@ export default function PipelineList() {
       const rows = picked ?? (await fetchAllPages<Opportunity>("/v1/crm/opportunities", params));
       // La API comprueba el permiso de exportar y deja la exportación en auditoría.
       await recordExport("opportunities", format, rows.length, Boolean(picked));
-      if (format === "xlsx") await exportXlsx("oportunidades", "Pipeline de oportunidades", EXPORT_COLUMNS, rows);
+      if (format === "xlsx") await exportXlsx("oportunidades", "Oportunidades", EXPORT_COLUMNS, rows);
       else exportCsv("oportunidades", EXPORT_COLUMNS, rows);
       toast(`${rows.length} ${rows.length === 1 ? "fila exportada" : "filas exportadas"}`);
     } catch {
@@ -236,7 +236,7 @@ export default function PipelineList() {
   return (
     <Screen>
       <PageHead
-        title="Pipeline de oportunidades"
+        title="Oportunidades"
         actions={
           <>
             <ViewSwitch value={view} onChange={changeView} />
@@ -250,12 +250,12 @@ export default function PipelineList() {
 
       <Kpis>
         <Kpi
-          label="Pipeline abierto"
+          label="Ventas en curso"
           value={shown(compactMoney(summary?.open.amount ?? 0))}
           sub={summary && `${summary.open.count} ${summary.open.count === 1 ? "oportunidad" : "oportunidades"}`}
           icon={<Funnel size={24} />}
         />
-        <Kpi label="Ponderado" value={shown(compactMoney(summary?.open.weighted ?? 0))} icon={<TrendingUp size={24} />} />
+        <Kpi label="Valor probable" value={shown(compactMoney(summary?.open.weighted ?? 0))} icon={<TrendingUp size={24} />} />
         <Kpi
           label="Ganadas"
           value={shown(compactMoney(summary?.won.amount ?? 0))}

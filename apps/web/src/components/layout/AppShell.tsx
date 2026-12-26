@@ -3,16 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  BellRing,
-  Tags,
-  ArrowLeftRight, Boxes, ClipboardCheck, Warehouse,
-  Bell, BookOpen, CalendarOff, FileSpreadsheet, RefreshCw, Users, UsersRound, BriefcaseBusiness, Calendar, CalendarClock, CalendarDays, ChartColumn, ChartLine, ChartPie,
-  Clock, Coins, Contact, CreditCard, Crosshair, Eye, FileSignature, FileText, Filter, Folder, Globe, HandCoins, Home, Hourglass, Key,
-  KeyRound, Landmark, Laptop, Layers, LifeBuoy, ListChecks, ListTree, Lock, Package, Plug, Receipt, ReceiptText, Repeat,
-  Scale, Send, Settings, Shield, ShieldCheck, ShoppingCart, Smartphone, SquareKanban, Target, ToggleLeft,
-  TrendingUp, Upload, UserCog, UserRound, Wallet, Workflow, Wrench, X, Zap, Sparkles,
-} from "lucide-react";
+import { Lock, X } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { PROFILE_NAME_EVENT, clearSession } from "@/lib/auth";
 import { logoutPath } from "@/lib/login-company";
@@ -26,127 +17,16 @@ import Header, { type UserProfile } from "@/components/layout/Header";
 import { HelpDrawer } from "@/components/help/HelpDrawer";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { TENANT_MANUAL } from "@/lib/help";
-import Sidebar, { type BuiltMenuItem, type MenuItem } from "@/components/layout/Sidebar";
+import Sidebar from "@/components/layout/Sidebar";
+import { AREA_ICONS, MENU_ITEMS, visibleMenu } from "@/lib/menu";
+import { useFavorites, workFocus } from "@/lib/workspace";
 import { Card, LinkBtn, LoadError, Screen } from "@/components/ui/proto";
 import { shortDate } from "@/lib/commercial";
 import { RENEWAL_WARNING_DAYS, daysUntil, expiryText } from "@/lib/subscription";
 import { onTenantName } from "@/lib/tenant-name";
 import { FieldModeContext, fieldFullScreenHint, forgetFieldFullScreen, isTechnician, launchedFromInstalledApp, rememberFieldFullScreen } from "@/lib/field-mode";
 
-// Menú con los grupos y el orden del prototipo.
-//  - Ítems con "href": pantallas ya construidas. "module" es el código del catálogo
-//    (module_catalog) y decide si la empresa lo tiene en su plan; "requiredPermission"
-//    decide si el rol del usuario lo ve.
-//  - Ítems con "soon": pantallas del prototipo que aún no existen. Al construir una,
-//    se reemplaza "soon" por su href, module y requiredPermission.
-const MENU_ITEMS: MenuItem[] = [
-  // Sin permiso propio: cada bloque del panel se muestra según los permisos de la persona.
-  { href: "/dashboard", label: "Panel de control", requiredPermission: "", icon: Home, superModule: "Inicio" },
-  { href: "/bienvenida", label: "Puesta en marcha", requiredPermission: "tenant.manage", icon: Sparkles, superModule: "Inicio", badge: "Guía" },
-
-  { href: "/crm/leads", label: "Leads", module: "CRM", requiredPermission: "leads.view", icon: Target, superModule: "CRM" },
-  { href: "/crm/opportunities", label: "Pipeline", module: "CRM", requiredPermission: "opportunities.view", icon: Filter, superModule: "CRM" },
-  { href: "/crm/activities", label: "Actividades", module: "CRM", requiredPermission: "activities.view", icon: CalendarDays, superModule: "CRM" },
-  { href: "/crm/campaigns", label: "Campañas", module: "CRM", requiredPermission: "campaigns.view", icon: Send, superModule: "CRM" },
-  { href: "/crm/scoring", label: "Puntuación de leads", module: "CRM", requiredPermission: "leads.view", icon: ChartColumn, superModule: "CRM" },
-
-  // Clientes, Proveedores y Empleados están desconectados (2026-10-08): sus pantallas siguen
-  // en el repo, pero no salen en el menú y sus rutas llevan a Clientes y actores (proxy.ts).
-  { href: "/actors", label: "Clientes y actores", module: "CLIENTES", requiredPermission: "core.view", icon: Contact, superModule: "Comercial" },
-  { href: "/services", label: "Catálogo de servicios", module: "SERVICIOS", requiredPermission: "services.view", icon: BriefcaseBusiness, superModule: "Comercial" },
-  { href: "/rate-cards", label: "Tarifarios", module: "SERVICIOS", requiredPermission: "rate_cards.view", icon: Tags, superModule: "Comercial" },
-  { href: "/quotations", label: "Cotizaciones", module: "COTIZACIONES", requiredPermission: "quotations.view", icon: FileText, superModule: "Comercial" },
-  { href: "/contracts", label: "Contratos", module: "CONTRATOS", requiredPermission: "contracts.view", icon: FileSignature, superModule: "Comercial" },
-  { href: "/hour-banks", label: "Bolsas de horas", module: "CONTRATOS", requiredPermission: "hour_banks.view", icon: Hourglass, superModule: "Comercial" },
-  { href: "/orders", label: "Órdenes", module: "CONTRATOS", requiredPermission: "orders.view", icon: Package, superModule: "Comercial" },
-  { href: "/portal-requests", label: "Solicitudes del portal", module: "COTIZACIONES", requiredPermission: "portal.view", icon: Globe, superModule: "Comercial" },
-
-  { href: "/contracted-services", label: "Servicios contratados", module: "ORDENES_TRABAJO", requiredPermission: "contracted_services.view", icon: Layers, superModule: "Operaciones" },
-  { href: "/work-orders", label: "Órdenes de trabajo", module: "ORDENES_TRABAJO", requiredPermission: "work_orders.view", icon: Wrench, superModule: "Operaciones" },
-  // No está en el prototipo (solo trae plantillas de ejemplo): la pidió ella el 2026-10-14.
-  { href: "/checklist-templates", label: "Plantillas de checklist", module: "ORDENES_TRABAJO", requiredPermission: "checklists.view", icon: ListChecks, superModule: "Operaciones" },
-  { href: "/projects", label: "Proyectos", module: "PROYECTOS", requiredPermission: "projects.view", icon: SquareKanban, superModule: "Operaciones" },
-  { href: "/timesheets", label: "Horas y costos", module: "TIMESHEETS", requiredPermission: "time_entries.view", icon: Clock, superModule: "Operaciones" },
-  { href: "/agenda", label: "Agenda", module: "AGENDA", requiredPermission: "agenda.view", icon: Calendar, superModule: "Operaciones" },
-  { href: "/campo", module: "ORDENES_TRABAJO", requiredPermission: "work_orders.view", label: "App del técnico", icon: Smartphone, superModule: "Operaciones" },
-
-  { href: "/billable-events", label: "Por facturar", module: "FINANZAS", requiredPermission: "billing.view", icon: Zap, superModule: "Finanzas" },
-  { href: "/invoices", label: "Comprobantes", module: "FINANZAS", requiredPermission: "billing.view", icon: Receipt, superModule: "Finanzas" },
-  { href: "/receivables", label: "Cuentas por cobrar", module: "FINANZAS", requiredPermission: "receivables.view", icon: Coins, superModule: "Finanzas" },
-  { href: "/collections", label: "Cobranza automática", module: "FINANZAS", requiredPermission: "receivables.view", icon: BellRing, superModule: "Finanzas" },
-  { href: "/payments", label: "Cobros", module: "FINANZAS", requiredPermission: "payments.view", icon: Wallet, superModule: "Finanzas" },
-  { href: "/recurring", label: "Recurrencia", module: "FINANZAS", requiredPermission: "recurring.view", icon: Repeat, superModule: "Finanzas" },
-  { href: "/banks", label: "Bancos y caja", module: "FINANZAS", requiredPermission: "treasury.view", icon: Landmark, superModule: "Finanzas" },
-  { href: "/cash-flow", label: "Flujo de caja", module: "FINANZAS", requiredPermission: "treasury.view", icon: ChartLine, superModule: "Finanzas" },
-  { href: "/assets", label: "Activos fijos", module: "ACTIVOS", requiredPermission: "assets.view", icon: Laptop, superModule: "Finanzas" },
-  { href: "/fiscal", label: "Facturación electrónica", module: "FINANZAS", requiredPermission: "fiscal.view", icon: ShieldCheck, superModule: "Finanzas" },
-  { href: "/sire", label: "SIRE (ventas y compras)", module: "FINANZAS", requiredPermission: "fiscal.view", icon: BookOpen, superModule: "Finanzas" },
-  { href: "/exchange-rates", label: "Monedas y tipo de cambio", module: "FINANZAS", requiredPermission: "fiscal.view", icon: TrendingUp, superModule: "Finanzas" },
-  { href: "/payment-gateways", label: "Pasarelas de pago", module: "FINANZAS", requiredPermission: "payment_gateways.view", icon: CreditCard, superModule: "Finanzas" },
-  // Integración contable: va en Finanzas, no en Contabilidad, porque la empresa que usa un SaaS
-  // contable apaga el módulo CONTABILIDAD y aun así tiene que poder ver y configurar el envío.
-  { href: "/accounting-sync", label: "Integración contable", module: "FINANZAS", requiredPermission: "accounting_sync.view", icon: ArrowLeftRight, superModule: "Finanzas" },
-
-  { href: "/purchase-orders", label: "Órdenes de compra", module: "COMPRAS", requiredPermission: "purchases.view", icon: ShoppingCart, superModule: "Compras" },
-  { href: "/supplier-invoices", label: "Comprobantes de proveedor", module: "COMPRAS", requiredPermission: "payables.view", icon: ReceiptText, superModule: "Compras" },
-  { href: "/payables", label: "Cuentas por pagar", module: "COMPRAS", requiredPermission: "payables.view", icon: HandCoins, superModule: "Compras" },
-
-  { href: "/inventory/items", label: "Artículos", module: "INVENTARIO", requiredPermission: "inventory.view", icon: Boxes, superModule: "Inventario" },
-  { href: "/inventory/stock", label: "Stock y kárdex", module: "INVENTARIO", requiredPermission: "inventory.view", icon: Layers, superModule: "Inventario" },
-  { href: "/inventory/warehouses", label: "Almacenes", module: "INVENTARIO", requiredPermission: "inventory.view", icon: Warehouse, superModule: "Inventario" },
-  { href: "/inventory/transfers", label: "Traslados", module: "INVENTARIO", requiredPermission: "inventory.view", icon: ArrowLeftRight, superModule: "Inventario" },
-  { href: "/inventory/counts", label: "Tomas de inventario", module: "INVENTARIO", requiredPermission: "inventory.view", icon: ClipboardCheck, superModule: "Inventario" },
-
-  { href: "/journal", label: "Libro diario", module: "CONTABILIDAD", requiredPermission: "accounting.view", icon: BookOpen, superModule: "Contabilidad" },
-  { href: "/ledger", label: "Mayor y balance", module: "CONTABILIDAD", requiredPermission: "accounting.view", icon: Scale, superModule: "Contabilidad" },
-  { href: "/financial-statements", label: "Estados financieros", module: "CONTABILIDAD", requiredPermission: "accounting.view", icon: ChartPie, superModule: "Contabilidad" },
-  { href: "/ledger-export", label: "Exportar al sistema contable", module: "CONTABILIDAD", requiredPermission: "accounting.view", icon: FileSpreadsheet, superModule: "Contabilidad" },
-  { href: "/budgets", label: "Centros de costo y presupuestos", module: "CONTABILIDAD", requiredPermission: "budgets.view", icon: Crosshair, superModule: "Contabilidad" },
-  { href: "/chart-of-accounts", label: "Plan de cuentas y periodos", module: "CONTABILIDAD", requiredPermission: "accounting.view", icon: ListTree, superModule: "Contabilidad" },
-
-  { href: "/tickets", label: "Tickets y SLA", module: "SOPORTE", requiredPermission: "tickets.view", icon: LifeBuoy, superModule: "Soporte" },
-  { href: "/sla-rules", label: "SLA por contrato", module: "SOPORTE", requiredPermission: "sla.view", icon: Scale, superModule: "Soporte" },
-  { href: "/warranty-claims", label: "Garantías", module: "SOPORTE", requiredPermission: "warranty.view", icon: Shield, superModule: "Soporte" },
-  { href: "/hr/employees", label: "Trabajadores y puestos", module: "PERSONAL", requiredPermission: "employees.view", icon: UsersRound, superModule: "Personal" },
-  { href: "/hr/leaves", label: "Vacaciones y ausencias", module: "PERSONAL", requiredPermission: "leaves.view", icon: CalendarOff, superModule: "Personal" },
-  { href: "/hr/payroll-exports", label: "Envío de horas a planilla", module: "PERSONAL", requiredPermission: "hr_sync.view", icon: FileSpreadsheet, superModule: "Personal" },
-  { href: "/hr/sync", label: "Sincronización con RRHH", module: "PERSONAL", requiredPermission: "hr_sync.view", icon: RefreshCw, superModule: "Personal" },
-
-  { href: "/documents", label: "Documentos", module: "DOCUMENTOS", requiredPermission: "documents.view", icon: Folder, superModule: "Control" },
-  { href: "/credentials", label: "Credential Vault", requiredPermission: "credentials.view", icon: KeyRound, superModule: "Control" },
-  { href: "/integrations", label: "Integraciones", module: "INTEGRACIONES", requiredPermission: "integrations.view", icon: Plug, superModule: "Control" },
-  { href: "/workflows", label: "Workflows", requiredPermission: "workflows.view", icon: Workflow, superModule: "Control" },
-  { href: "/reports", label: "Reportes", requiredPermission: "reports.view", icon: ChartLine, superModule: "Control" },
-  { href: "/audit", label: "Auditoría", requiredPermission: "audit.view", icon: Eye, superModule: "Control" },
-
-  { href: "/settings", label: "Configuración", requiredPermission: "tenant.manage", icon: Settings, superModule: "Administración" },
-  { href: "/plan", label: "Módulos y plan", requiredPermission: "tenant.manage", icon: ToggleLeft, superModule: "Administración" },
-  { href: "/users", label: "Usuarios", requiredPermission: "users.view", icon: UserCog, superModule: "Administración" },
-  { href: "/roles", label: "Roles y permisos", requiredPermission: "users.view", icon: Key, superModule: "Administración" },
-  { href: "/security", label: "Seguridad y aislamiento", requiredPermission: "audit.view", icon: Lock, superModule: "Administración" },
-  { href: "/portal-users", label: "Usuarios del portal", module: "PORTAL", requiredPermission: "portal_users.view", icon: UserRound, superModule: "Administración" },
-  { href: "/approval-rules", label: "Reglas de aprobación", module: "COTIZACIONES", requiredPermission: "approvals.view", icon: ListChecks, superModule: "Administración" },
-  // Del módulo Soporte: sin él, el calendario no se usa (sale con el candado del plan).
-  { href: "/sla-calendar", label: "Calendario laboral y SLA", module: "SOPORTE", requiredPermission: "sla.view", icon: CalendarClock, superModule: "Administración" },
-  { href: "/messaging", label: "Notificaciones", requiredPermission: "messaging.view", icon: Bell, superModule: "Administración" },
-  { href: "/imports", label: "Importación masiva", requiredPermission: "imports.view", icon: Upload, superModule: "Administración" },
-];
-// Ícono de cada grupo del menú, como en el prototipo.
-const GROUP_ICONS = {
-  Inicio: Home,
-  CRM: Target,
-  Comercial: BriefcaseBusiness,
-  Operaciones: Wrench,
-  Finanzas: Coins,
-  Compras: ShoppingCart,
-  Inventario: Package,
-  Contabilidad: BookOpen,
-  Soporte: LifeBuoy,
-  Personal: Users,
-  Control: ShieldCheck,
-  Administración: Settings,
-};
-
+// El menú (áreas, nombres y permisos) vive en lib/menu.ts; lo que cada rol tiene a mano, en lib/workspace.ts.
 const SIDEBAR_STATE_KEY = "erp-sidebar-open";
 
 // Pantalla a la que se llega al iniciar sesión (la misma de proxy.ts): el panel, que no pide permiso.
@@ -345,23 +225,16 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
     }
   }
 
-  // Dos preguntas distintas por ítem:
-  //  - la empresa no tiene el módulo en su plan → se muestra con candado y aviso de plan;
-  //  - lo tiene, pero el rol del usuario no lo incluye → se oculta.
-  const menuWithLockState = MENU_ITEMS.map((item) =>
-    // Sin "module" la pantalla es de administración de la empresa: no depende del plan.
-    item.soon ? item : {
-      ...item,
-      locked: item.module !== undefined && !modules.includes(item.module),
-      lockReason: item.module !== undefined && modulesOff.includes(item.module) ? "off" as const : "plan" as const,
-    },
-  ).filter((item) => item.soon || item.locked || !item.requiredPermission || permissions.includes(item.requiredPermission));
+  const menuWithLockState = visibleMenu(modules, modulesOff, permissions);
+  // «Tu día a día»: lo propio del rol, o lo que la persona marcó con la estrella.
+  const focus = workFocus(permissions, modules);
+  const favorites = useFavorites(focus, menuWithLockState);
 
-  // Un rol que no abre la pantalla de inicio (p. ej. un técnico, sin Clientes y actores) no se
+  // Un rol que no abre la pantalla de inicio (p. ej. un técnico, sin Clientes y contactos) no se
   // queda ante un listado que no carga: va a la primera pantalla que sí puede abrir.
-  const firstScreen = menuWithLockState.find((item) => !item.soon && !item.locked);
+  const firstScreen = menuWithLockState.find((item) => !item.locked);
   const homeDenied = accessLoaded && pathname === HOME.href && Boolean(HOME.permission) && !permissions.includes(HOME.permission);
-  const fallback = firstScreen && !firstScreen.soon ? firstScreen.href : "/profile";
+  const fallback = firstScreen ? firstScreen.href : "/profile";
 
   useEffect(() => {
     if (homeDenied) router.replace(fallback);
@@ -370,7 +243,7 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
   // Una pantalla abierta por su dirección sin permiso (o fuera del plan) no se monta: sus
   // lecturas fallarían con "No se pudo cargar…". Se dice por qué y adónde ir.
   const routeItem = MENU_ITEMS.find(
-    (item): item is BuiltMenuItem => !item.soon && (pathname === item.href || Boolean(pathname?.startsWith(`${item.href}/`))),
+    (item) => (pathname === item.href || Boolean(pathname?.startsWith(`${item.href}/`))),
   );
   const routeDenied = accessLoaded && routeItem && !homeDenied
     ? routeItem.module !== undefined && !modules.includes(routeItem.module)
@@ -385,14 +258,14 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
   // Pantallas a las que el usuario puede entrar, para el buscador global.
   const searchScreens = [
     ...menuWithLockState.flatMap((item) =>
-      item.soon || item.locked ? [] : [{ label: item.label, href: item.href, group: item.superModule }],
+      item.locked ? [] : [{ label: item.label, href: item.href, group: item.superModule, words: `${item.hint} ${item.aka ?? ""}` }],
     ),
     { label: "Mi perfil", href: "/profile", group: "Cuenta" },
     { label: "Notificaciones", href: "/notifications", group: "Cuenta" },
     { label: "Manual y autoayuda", href: "/help", group: "Cuenta" },
   ];
 
-  const currentItem = MENU_ITEMS.find((item) => !item.soon && pathname?.startsWith(item.href));
+  const currentItem = routeItem;
   const currentSection = currentItem?.label ?? (pathname?.startsWith("/profile") ? "Mi perfil" : pathname?.startsWith("/notifications") ? "Notificaciones" : pathname?.startsWith("/help") ? "Manual y autoayuda" : "Inicio");
   const pageTitle = tenantName ? `${currentSection} · ${tenantName}` : `${currentSection} · IntelectaERP`;
 
@@ -452,7 +325,9 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
           onNavigate={() => setMobileOpen(false)}
           onLogout={handleLogout}
           loggingOut={loggingOut}
-          groupIcons={GROUP_ICONS}
+          groupIcons={AREA_ICONS}
+          favorites={favorites.hrefs}
+          onToggleFavorite={favorites.toggle}
           user={sessionUser}
           tenantName={tenantName}
           tenantLogo={brand?.logo}
@@ -473,7 +348,9 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
               onNavigate={() => setMobileOpen(false)}
               onLogout={handleLogout}
               loggingOut={loggingOut}
-              groupIcons={GROUP_ICONS}
+              groupIcons={AREA_ICONS}
+          favorites={favorites.hrefs}
+          onToggleFavorite={favorites.toggle}
               user={sessionUser}
               tenantName={tenantName}
               tenantLogo={brand?.logo}
@@ -621,7 +498,7 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
           </div>
         )}
 
-        <main className="min-h-0 flex-1 overflow-y-auto p-6 md:p-10">
+        <main className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
           <AccessProvider value={{ permissions, scopes, loading: permissionsLoading, modules, modulesOff }}>
             {fieldOffline ? children : accessFailed ? (
               <Screen>
@@ -644,7 +521,7 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
                     </p>
                     <div className="mt-3">
                       <LinkBtn href={fallback} variant="secondary" size="sm">
-                        Ir a {firstScreen && !firstScreen.soon ? firstScreen.label : "Mi perfil"}
+                        Ir a {firstScreen ? firstScreen.label : "Mi perfil"}
                       </LinkBtn>
                     </div>
                   </div>

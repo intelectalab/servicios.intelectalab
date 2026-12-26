@@ -245,7 +245,7 @@ export default function PortalRequestsList() {
 
   return (
     <Screen>
-      <PageHead title="Solicitudes del portal" />
+      <PageHead title="Solicitudes de clientes" />
 
       <Filters>
         <SearchInput value={searchInput} onChange={setSearchInput} placeholder="Buscar…" />

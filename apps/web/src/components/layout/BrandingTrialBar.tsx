@@ -51,7 +51,7 @@ export function BrandingTrialBar() {
         </button>
         <button
           type="button" disabled={busy} onClick={save}
-          className="cursor-pointer rounded-md bg-[var(--p-accent,#1B8FC9)] px-2.5 py-1 text-xs font-semibold text-[color:var(--p-on-accent,#fff)] transition hover:bg-[var(--p-accent-hover,#1679AB)] disabled:opacity-60"
+          className="cursor-pointer rounded-md bg-[var(--p-accent)] px-2.5 py-1 text-xs font-semibold text-[color:var(--p-on-accent)] transition hover:bg-[var(--p-accent-hover)] disabled:opacity-60"
         >
           {busy ? "Guardando…" : "Guardar para todos"}
         </button>

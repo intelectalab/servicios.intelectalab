@@ -36,7 +36,7 @@ const COLUMNS: Column<RecurringInstance>[] = [
   },
   { label: "Frecuencia", sortKey: "frequency", render: (instance) => frequencyLabel(instance.frequency, instance.interval_value) },
   {
-    label: "Precio snapshot", num: true, sortKey: "amount", filter: "number",
+    label: "Precio acordado", num: true, sortKey: "amount", filter: "number",
     render: (instance) => (
       <div className="whitespace-nowrap">
         {money(instance.amount, instance.currency)}

@@ -34,7 +34,7 @@ const LEDGER_EXPORT: ExportColumn<LedgerLine>[] = [
   { label: "Saldo", value: (line) => line.running, width: 15, kind: "money" },
 ];
 
-const TH = "app-muted whitespace-nowrap border-b border-[color:var(--app-border)] px-3.5 pb-3 pt-3.5 text-left text-[10.5px] font-semibold uppercase tracking-[.06em]";
+const TH = "app-muted whitespace-nowrap border-b border-[color:var(--app-border)] px-3.5 pb-3 pt-3.5 text-left text-[12px] font-semibold";
 const TD = "border-b border-[color:var(--app-border)] px-3.5 py-[11px] align-middle";
 const NUM = "text-right tabular-nums whitespace-nowrap";
 

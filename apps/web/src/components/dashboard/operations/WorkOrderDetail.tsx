@@ -254,11 +254,11 @@ export default function WorkOrderDetail() {
               <FileText size={16} />
               <span>Informe PDF</span>
             </Btn>
-            <Btn variant="secondary" onClick={() => setAssigning(true)} permission="work_orders.approve" disabled={!open || busy} title={open ? undefined : "OT cerrada"}>
+            <Btn variant="secondary" onClick={() => setAssigning(true)} permission="work_orders.approve" disabled={!open || busy} title={open ? undefined : "La orden está cerrada"}>
               <Users size={16} />
               <span>{order.assignee ? "Reasignar" : "Asignar técnico"}</span>
             </Btn>
-            <Btn variant="secondary" onClick={() => setEditing(true)} permission="work_orders.manage" disabled={!open || busy} title={open ? undefined : "OT cerrada"}>
+            <Btn variant="secondary" onClick={() => setEditing(true)} permission="work_orders.manage" disabled={!open || busy} title={open ? undefined : "La orden está cerrada"}>
               <Pencil size={16} />
               <span>Editar</span>
             </Btn>
@@ -338,7 +338,7 @@ export default function WorkOrderDetail() {
                             disabled={!checkable || busy || needsPhoto}
                             onClick={() => act(`checklist-items/${item.id}`, "PATCH", { done: !item.done }, "Checklist actualizado")}
                             className={`mt-0.5 grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${
-                              item.done ? "border-[#1B8FC9] bg-[#1B8FC9] text-[#fff]" : "border-[color:var(--p-field-border)] bg-[var(--app-surface)] hover:border-[#1B8FC9]"
+                              item.done ? "border-[color:var(--p-accent)] bg-[var(--p-accent)] text-[#fff]" : "border-[color:var(--p-field-border)] bg-[var(--app-surface)] hover:border-[color:var(--p-accent)]"
                             }`}
                           >
                             {item.done && <Check size={13} strokeWidth={3} />}
@@ -353,9 +353,9 @@ export default function WorkOrderDetail() {
                                 type="button"
                                 onClick={() => setPreviewing({ itemId: item.id, index: idx })}
                                 title={`Previsualizar foto de evidencia${photos.length > 1 ? ` (${idx + 1} de ${photos.length})` : ""}`}
-                                className="ml-2 inline-flex cursor-pointer items-center gap-1 rounded-md border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] px-2 py-0.5 text-xs font-medium text-[color:var(--p-brand-text)] transition-colors hover:border-[#1B8FC9] hover:bg-[var(--p-brand-soft)]"
+                                className="ml-2 inline-flex cursor-pointer items-center gap-1 rounded-md border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] px-2 py-0.5 text-xs font-medium text-[color:var(--p-brand-text)] transition-colors hover:border-[color:var(--p-accent)] hover:bg-[var(--p-brand-soft)]"
                               >
-                                <ImageIcon size={12} className="shrink-0 text-[#1B8FC9]" />
+                                <ImageIcon size={12} className="shrink-0 text-[color:var(--p-brand-text)]" />
                                 <span>{photos.length > 1 ? `Foto ${idx + 1}: ${photo.file_name}` : `Foto: ${photo.file_name}`}</span>
                               </button>
                             ))}
@@ -431,7 +431,7 @@ export default function WorkOrderDetail() {
                           onClick={() => setReasoning({ path: "checklist/return", title: "Devolver checklist", label: "Motivo de la devolución", confirm: "Devolver", done: "Checklist devuelto" })}
                           permission="work_orders.approve"
                           disabled={busy || !open}
-                          title={open ? undefined : "OT cerrada"}
+                          title={open ? undefined : "La orden está cerrada"}
                         >
                           Devolver
                         </Btn>

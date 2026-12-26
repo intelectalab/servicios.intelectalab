@@ -58,7 +58,7 @@ const STATUS_LABELS: Record<string, string> = { ACTIVE: "Activo", INVITED: "Invi
 const CHANNELS: { key: keyof Preferences; label: string; hint?: string }[] = [
   { key: "in_app", label: "En la aplicación (campana)" },
   { key: "email", label: "Correo electrónico" },
-  { key: "whatsapp", label: "WhatsApp", hint: "Por ejemplo, avisos de OT asignada para técnicos. Aún no disponible: la empresa no tiene proveedor de WhatsApp; tu elección queda guardada." },
+  { key: "whatsapp", label: "WhatsApp", hint: "Por ejemplo, avisos de orden asignada para técnicos. Aún no disponible: la empresa no tiene proveedor de WhatsApp; tu elección queda guardada." },
 ];
 
 function dateTime(value: string | null) {
@@ -258,7 +258,7 @@ export default function ProfileView() {
             node: (
               <Card title="Cuenta">
                 <div className="mb-3 flex items-center gap-3.5">
-                  <span aria-hidden="true" className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-[#1B8FC9] text-lg font-semibold text-[#fff]">
+                  <span aria-hidden="true" className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-[var(--p-accent)] text-lg font-semibold text-[#fff]">
                     {initials(profile.name)}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -457,7 +457,7 @@ export default function ProfileView() {
                         <label key={channel.key} className="flex cursor-pointer items-start gap-2.5">
                           <input
                             type="checkbox"
-                            className="mt-0.5 h-4 w-4 cursor-pointer rounded border-[color:var(--p-field-border)] accent-[#1B8FC9]"
+                            className="mt-0.5 h-4 w-4 cursor-pointer rounded border-[color:var(--p-field-border)] accent-[var(--p-accent)]"
                             checked={preferences[channel.key]}
                             onChange={(e) => setPreferences({ ...preferences, [channel.key]: e.target.checked })}
                           />
@@ -497,7 +497,7 @@ export default function ProfileView() {
           >
             <div className="space-y-4 text-xs">
               <div className="rounded-lg border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] p-3">
-                <span className="app-muted block text-[11px] font-medium uppercase tracking-wider">Tu empresa y plan</span>
+                <span className="app-muted block text-[12px] font-medium">Tu empresa y plan</span>
                 <div className="mt-1 flex items-center justify-between">
                   <span className="text-sm font-semibold">{profile.tenant}</span>
                   <Chip tone={profile.subscription?.is_trial ? "warning" : "success"}>

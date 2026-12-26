@@ -272,7 +272,7 @@ export function CustomerDrawer({ isOpen, onClose, onSuccess }: CustomerDrawerPro
 
                 {/* Tipo de Cliente */}
                 <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <label className="mb-2 block text-xs font-semibold text-slate-500">
                     Tipo de Cliente
                   </label>
                   <div className="grid grid-cols-2 gap-3">
@@ -312,7 +312,7 @@ export function CustomerDrawer({ isOpen, onClose, onSuccess }: CustomerDrawerPro
 
                 {/* Datos Principales */}
                 <div className="space-y-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Datos Principales</h3>
+                  <h3 className="text-xs font-semibold text-slate-500">Datos Principales</h3>
                   
                   {partyType === "ORGANIZATION" ? (
                     <>
@@ -412,7 +412,7 @@ export function CustomerDrawer({ isOpen, onClose, onSuccess }: CustomerDrawerPro
 
                 {/* Condiciones Comerciales Actualizadas */}
                 <div className="space-y-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Condiciones Comerciales</h3>
+                  <h3 className="text-xs font-semibold text-slate-500">Condiciones Comerciales</h3>
 
                   {/* ¿Trabaja a crédito? */}
                   <div>
@@ -506,7 +506,7 @@ export function CustomerDrawer({ isOpen, onClose, onSuccess }: CustomerDrawerPro
                 {/* INFORMACIÓN ADICIONAL & NUEVO CAMPO */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Información Adicional</h3>
+                    <h3 className="text-xs font-semibold text-slate-500">Información Adicional</h3>
                     <button
                       type="button"
                       onClick={() => setShowNewFieldModal(true)}

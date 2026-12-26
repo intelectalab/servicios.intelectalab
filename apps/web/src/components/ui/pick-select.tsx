@@ -151,7 +151,7 @@ export function PickSelect({
         <div
           ref={listRef}
           style={place}
-          className={`${poppins.className} app-surface app-text fixed z-[350] rounded-[10px] border border-[color:var(--app-border)] p-1 text-[13px] shadow-[0_20px_50px_rgba(8,25,55,.28)]`}
+          className={`${poppins.className} app-surface app-text fixed z-[350] rounded-lg border border-[color:var(--app-border)] p-1 text-[13px] shadow-[0_20px_50px_rgba(8,25,55,.28)]`}
         >
           {searchable && (
             <label className="app-muted mb-1 flex h-9 items-center gap-2 rounded-lg bg-[var(--app-surface-muted)] px-2.5">
@@ -183,8 +183,8 @@ export function PickSelect({
                   onMouseDown={(event) => event.preventDefault()}
                   onMouseEnter={() => setActive(index)}
                   onClick={() => choose(key)}
-                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-[7px] px-2.5 py-[7px] ${
-                    index === active ? "bg-[#1B8FC9] text-[#fff]" : selected ? "font-semibold text-[color:var(--p-brand-text)]" : ""
+                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-[5px] px-2.5 py-[7px] ${
+                    index === active ? "bg-[var(--p-accent)] text-[#fff]" : selected ? "font-semibold text-[color:var(--p-brand-text)]" : ""
                   }`}
                 >
                   <span className="min-w-0 truncate">{label}</span>

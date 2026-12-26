@@ -73,7 +73,7 @@ export function LeadFormModal({
           ...(campaign ? { campaign_id: campaign.id, campaign_consent: consent } : {}),
         }),
       });
-      toast(lead ? "Lead actualizado" : saved.core_party ? "Lead creado y vinculado a la identidad existente en CORE" : "Lead creado");
+      toast(lead ? "Lead actualizado" : saved.core_party ? "Lead creado y vinculado a su ficha" : "Lead creado");
       onSaved(saved);
     } catch (err) {
       setErrors(fieldErrors(err));
@@ -164,7 +164,7 @@ export function LeadFormModal({
                 type="checkbox"
                 checked={consent}
                 onChange={(e) => setConsent(e.target.checked)}
-                className="mt-0.5 h-4 w-4 cursor-pointer rounded border-[color:var(--p-field-border)] accent-[#1B8FC9]"
+                className="mt-0.5 h-4 w-4 cursor-pointer rounded border-[color:var(--p-field-border)] accent-[var(--p-accent)]"
               />
               <span>
                 El lead dio su consentimiento para recibir comunicaciones
@@ -374,7 +374,7 @@ export function OpportunityFormModal({
           <input className={INPUT} value={name} onChange={(e) => setName(e.target.value)} maxLength={255} autoFocus />
         </Field>
         <Field
-          label="Cliente existente en CORE (opcional)"
+          label="Cliente ya registrado (opcional)"
           span={3}
           error={errors.customer_id}
           hint={!accessLoading && !canSeeCustomers ? deniedText("core.view") : undefined}
@@ -493,7 +493,7 @@ const RADIO_CARD = "flex items-start gap-3 rounded-xl border p-3";
 
 /**
  * Convertir una oportunidad ganada en cliente: reutiliza una identidad que ya existe en
- * Clientes y actores o crea la organización. Nunca un cliente paralelo.
+ * Clientes y contactos o crea la organización. Nunca un cliente paralelo.
  */
 export function ConvertOpportunityModal({
   opportunity, onClose, onConverted, toast,
@@ -566,7 +566,7 @@ export function ConvertOpportunityModal({
             : { mode, legal_name: legalName.trim(), tax_identifier: ruc.trim(), sector: sector.trim() || null },
         ),
       });
-      toast(mode === "REUSE" ? "Conversión registrada: se reutilizó el cliente existente" : "Cliente creado en CORE y conversión registrada");
+      toast(mode === "REUSE" ? "Conversión registrada: se reutilizó el cliente existente" : "Cliente creado y conversión registrada");
       onConverted(updated);
     } catch (err) {
       // Ya existe: se ofrece reutilizarla en vez de crear otra.
@@ -579,7 +579,7 @@ export function ConvertOpportunityModal({
         ]);
         setPartyId(duplicates[0].id);
         setMode("REUSE");
-        toast("Esa organización ya existe en CORE", "warning", "Quedó seleccionada para reutilizarla.");
+        toast("Esa organización ya está registrada", "warning", "Quedó seleccionada para reutilizarla.");
       } else {
         setErrors(fieldErrors(err));
         toast(firstError(err, "No se pudo convertir la oportunidad."), "danger");
@@ -589,12 +589,12 @@ export function ConvertOpportunityModal({
     }
   }
 
-  const on = "border-[#1B8FC9] bg-[color-mix(in_srgb,var(--p-brand-soft)_50%,transparent)]";
+  const on = "border-[color:var(--p-accent)] bg-[color-mix(in_srgb,var(--p-brand-soft)_50%,transparent)]";
   const off = "border-[color:var(--app-border)]";
 
   return (
     <Modal
-      title="Convertir oportunidad en cliente CORE"
+      title="Convertir la oportunidad en cliente"
       size="lg"
       onClose={onClose}
       footer={
@@ -613,7 +613,7 @@ export function ConvertOpportunityModal({
             type="radio"
             name="convert-mode"
             id="convert-reuse"
-            className="mt-1 accent-[#1B8FC9]"
+            className="mt-1 accent-[var(--p-accent)]"
             checked={mode === "REUSE"}
             disabled={!canReuse}
             onChange={() => setMode("REUSE")}
@@ -624,10 +624,10 @@ export function ConvertOpportunityModal({
               {fixed
                 ? "La oportunidad ya es de este cliente."
                 : candidates.length
-                  ? "Coincidencias en CORE:"
+                  ? "Ya registrados con datos parecidos:"
                   : canReuse
-                    ? "No se encontraron coincidencias en CORE; puedes buscar la identidad."
-                    : "No se encontraron coincidencias en CORE."}
+                    ? "No hay nadie registrado con esos datos; puedes buscarlo."
+                    : "No hay nadie registrado con esos datos."}
             </small>
             {canReuse && (
               <Field label="Identidad" error={errors.party_id}>
@@ -638,7 +638,7 @@ export function ConvertOpportunityModal({
                     setMode("REUSE");
                   }}
                   options={reuseOptions}
-                  placeholder="Buscar en Clientes y actores…"
+                  placeholder="Buscar en Clientes y contactos…"
                   searchPlaceholder="Nombre o documento…"
                   disabled={fixed}
                 />
@@ -647,13 +647,13 @@ export function ConvertOpportunityModal({
           </div>
         </div>
 
-        {/* Sin permiso de crear en Clientes y actores, esta opción no se muestra. */}
+        {/* Sin permiso de crear en Clientes y contactos, esta opción no se muestra. */}
         {!cannotCreate && <div className={`${RADIO_CARD} ${mode === "CREATE" ? on : off} ${fixed ? "opacity-55" : ""}`}>
           <input
             type="radio"
             name="convert-mode"
             id="convert-create"
-            className="mt-1 accent-[#1B8FC9]"
+            className="mt-1 accent-[var(--p-accent)]"
             checked={mode === "CREATE"}
             disabled={fixed}
             onChange={() => setMode("CREATE")}

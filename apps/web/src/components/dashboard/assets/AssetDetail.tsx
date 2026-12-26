@@ -227,7 +227,7 @@ export default function AssetDetail() {
                       <span>{asset.last_depreciated_period ? `Registrado hasta ${periodLabel(asset.last_depreciated_period)}` : disposed ? "Sin depreciación registrada" : `Empieza en ${periodLabel(asset.depreciation_from)}`}</span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--app-surface-muted)]">
-                      <div className="h-full rounded-full bg-[var(--p-accent,#1B8FC9)]" style={{ width: `${Math.min(100, asset.depreciated_pct)}%` }} />
+                      <div className="h-full rounded-full bg-[var(--p-accent)]" style={{ width: `${Math.min(100, asset.depreciated_pct)}%` }} />
                     </div>
                   </div>
                   <Kv

@@ -72,18 +72,18 @@ export function Kanban<T>({
               if (card && columnOf(card) !== column.id) onDrop?.(card, column.id);
             }}
             className={`flex min-h-[200px] flex-col rounded-xl border p-2 transition-colors [scroll-snap-align:start] ${
-              over === column.id ? "border-[#1B8FC9] bg-[var(--p-brand-soft)]" : "border-[color:var(--app-border)] bg-[var(--app-surface-muted)]"
+              over === column.id ? "border-[color:var(--p-accent)] bg-[var(--p-brand-soft)]" : "border-[color:var(--app-border)] bg-[var(--app-surface-muted)]"
             }`}
           >
             <header className="flex flex-wrap items-center gap-[7px] px-1 pb-2 pt-1">
               <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full bg-current ${DOT[column.tone]}`} />
-              <h4 className="app-muted text-[12.5px] font-semibold uppercase tracking-[.04em]">{column.label}</h4>
-              <span className="app-surface app-muted rounded-[9px] px-1.5 text-[11px] font-semibold tabular-nums">{loading ? "…" : own.length}</span>
+              <h4 className="app-muted text-[12.5px] font-semibold">{column.label}</h4>
+              <span className="app-surface app-muted rounded-md px-1.5 text-[11px] font-semibold tabular-nums">{loading ? "…" : own.length}</span>
               {column.sub != null && <small className="app-muted w-full text-xs tabular-nums">{column.sub}</small>}
             </header>
             <div className="grid flex-1 content-start gap-2">
               {loading ? (
-                <div className="h-16 animate-pulse rounded-[10px] bg-[var(--app-surface)]" />
+                <div className="h-16 animate-pulse rounded-lg bg-[var(--app-surface)]" />
               ) : own.length ? (
                 own.map((card) => {
                   const key = cardKey(card);
@@ -102,7 +102,7 @@ export function Kanban<T>({
                         setDragging(null);
                         setOver(null);
                       }}
-                      className={`app-surface grid gap-1.5 rounded-[10px] p-3 shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)] transition-shadow hover:shadow-[0_6px_16px_rgba(16,24,40,.12)] ${
+                      className={`app-surface grid gap-1.5 rounded-lg p-3 border border-[color:var(--app-border)] transition-shadow hover:shadow-[0_6px_16px_rgba(16,24,40,.12)] ${
                         draggable ? "cursor-grab" : ""
                       } ${dragging === key ? "opacity-50" : ""}`}
                     >
@@ -151,18 +151,18 @@ export function useStoredView(key: string, fallback: ViewMode): [ViewMode, (mode
 export function ViewSwitch({ value, onChange }: { value: ViewMode; onChange: (mode: ViewMode) => void }) {
   const options: [ViewMode, string, ReactNode][] = [
     ["table", "Tabla", <List key="table" size={15} />],
-    ["kanban", "Kanban", <SquareKanban key="kanban" size={15} />],
+    ["kanban", "Tablero", <SquareKanban key="kanban" size={15} />],
   ];
   return (
-    <div role="group" aria-label="Tipo de vista" className="app-surface inline-flex h-[38px] items-center gap-0.5 rounded-[9px] border border-[color:var(--app-border)] p-[3px]">
+    <div role="group" aria-label="Tipo de vista" className="app-surface inline-flex h-[38px] items-center gap-0.5 rounded-md border border-[color:var(--app-border)] p-[3px]">
       {options.map(([mode, label, icon]) => (
         <button
           key={mode}
           type="button"
           aria-pressed={value === mode}
           onClick={() => onChange(mode)}
-          className={`inline-flex h-full cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-[12.5px] font-medium transition-colors ${
-            value === mode ? "bg-[#1B8FC9] text-[#fff]" : "app-muted hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-text)]"
+          className={`inline-flex h-full cursor-pointer items-center gap-1.5 rounded-[5px] px-2.5 text-[12.5px] font-medium transition-colors ${
+            value === mode ? "bg-[var(--p-accent)] text-[#fff]" : "app-muted hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-text)]"
           }`}
         >
           {icon}

@@ -49,7 +49,7 @@ function CreditUse({ credit }: { credit: CreditStatus }) {
         role="meter" aria-label="Crédito usado" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)}
       >
         <div
-          className={`h-full rounded-full ${credit.available < 0 ? "bg-[color:var(--p-danger-text)]" : "bg-[var(--p-accent,#1B8FC9)]"}`}
+          className={`h-full rounded-full ${credit.available < 0 ? "bg-[color:var(--p-danger-text)]" : "bg-[var(--p-accent)]"}`}
           style={{ width: `${used}%` }}
         />
       </div>
@@ -73,7 +73,7 @@ const CONTRACT_COLUMNS: Column<Row<"contracts">>[] = [
 ];
 
 const WORK_ORDER_COLUMNS: Column<Row<"work_orders">>[] = [
-  { label: "OT", render: (row) => <><strong className="font-semibold">{row.code}</strong><small className="app-muted block text-xs">{row.description}</small></> },
+  { label: "Orden", render: (row) => <><strong className="font-semibold">{row.code}</strong><small className="app-muted block text-xs">{row.description}</small></> },
   { label: "Programada", render: (row) => shortDate(row.scheduled_start) },
   { label: "Técnico", render: (row) => row.technician ?? "—" },
   { label: "Estado", render: (row) => <Badge tone={stateOf(WORK_ORDER_STATES, row.status)[1]}>{stateOf(WORK_ORDER_STATES, row.status)[0]}</Badge> },
@@ -231,7 +231,7 @@ export default function ActorDetail() {
 
   const back = (
     <Link href="/actors" className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-[color:var(--p-brand-text)] hover:underline">
-      <ArrowLeft size={15} /> Clientes y actores
+      <ArrowLeft size={15} /> Clientes y contactos
     </Link>
   );
 
@@ -355,7 +355,7 @@ export default function ActorDetail() {
                       ["Dirección", actor.address || "—"],
                       isOrg && actor.sector ? ["Sector", actor.sector] : null,
                       actor.sla_level
-                        ? ["Nivel de SLA", <Chip key="sla" tone={actor.sla_level === "PREMIUM" ? "accent" : "neutral"}>{actor.sla_level === "PREMIUM" ? "Premium" : "Estándar"}</Chip>]
+                        ? ["Nivel de atención", <Chip key="sla" tone={actor.sla_level === "PREMIUM" ? "accent" : "neutral"}>{actor.sla_level === "PREMIUM" ? "Premium" : "Estándar"}</Chip>]
                         : null,
                       actor.employee_id
                         ? ["Código de empleado", (

@@ -216,7 +216,7 @@ export default function ChecklistTemplates() {
         />
         <Kpi label="Ítems obligatorios" value={summary ? summary.required_items : "—"} sub="En las plantillas activas" icon={<TriangleAlert size={22} />} tone="warning" />
         <Kpi label="Con evidencia obligatoria" value={summary ? summary.with_evidence : "—"} sub="Plantillas que piden foto" icon={<Camera size={22} />} />
-        <Kpi label="OT abiertas con checklist" value={summary ? summary.open_work_orders : "—"} sub="A tu alcance" icon={<Wrench size={22} />} tone="success" />
+        <Kpi label="Órdenes abiertas con checklist" value={summary ? summary.open_work_orders : "—"} sub="A tu alcance" icon={<Wrench size={22} />} tone="success" />
       </Kpis>
 
       <Filters>
@@ -581,7 +581,7 @@ function ChecklistTemplateFormModal({
         <Field label="Nombre" required span={2} error={errors.name}>
           <input className={INPUT} value={name} onChange={(e) => setName(e.target.value)} maxLength={255} autoFocus />
         </Field>
-        <Field label="Servicio asociado" error={errors.service_id} hint="Se propone al crear la OT de ese servicio.">
+        <Field label="Servicio asociado" error={errors.service_id} hint="Se propone al crear la orden de trabajo de ese servicio.">
           <PickSelect className={INPUT} ariaLabel="Servicio asociado" searchable={services.length > 8} disabled={!options} value={serviceId} onChange={setServiceId} options={services} />
         </Field>
         <Field label="Descripción" span={3} error={errors.description}>
@@ -618,11 +618,11 @@ function ChecklistTemplateFormModal({
                     {rowError && <small className="text-xs text-[color:var(--p-danger-text)]">{rowError}</small>}
                     <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
                       <label className="relative inline-flex cursor-pointer items-center gap-1.5">
-                        <input type="checkbox" checked={item.required} onChange={(e) => update(item.key, { required: e.target.checked })} className="h-4 w-4 cursor-pointer accent-[#1B8FC9]" />
+                        <input type="checkbox" checked={item.required} onChange={(e) => update(item.key, { required: e.target.checked })} className="h-4 w-4 cursor-pointer accent-[var(--p-accent)]" />
                         Obligatorio
                       </label>
                       <label className="relative inline-flex cursor-pointer items-center gap-1.5" title="No se marca sin su foto o archivo, también en la App del técnico.">
-                        <input type="checkbox" checked={item.evidence_required} onChange={(e) => update(item.key, { evidence_required: e.target.checked })} className="h-4 w-4 cursor-pointer accent-[#1B8FC9]" />
+                        <input type="checkbox" checked={item.evidence_required} onChange={(e) => update(item.key, { evidence_required: e.target.checked })} className="h-4 w-4 cursor-pointer accent-[var(--p-accent)]" />
                         Evidencia obligatoria
                       </label>
                     </div>

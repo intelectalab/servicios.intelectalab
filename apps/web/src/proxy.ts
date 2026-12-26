@@ -16,7 +16,7 @@ const PORTAL_PREFIXES = ["/portal"];
 const PORTAL_PUBLIC = ["/portal/activate"];
 const PORTAL_HOME = "/portal";
 const TENANT_HOME = "/dashboard";
-// Módulos desconectados: sus pantallas siguen en el repo, pero las reemplaza Clientes y actores.
+// Módulos desconectados: sus pantallas siguen en el repo, pero las reemplaza Clientes y contactos.
 // Para reconectarlos, vaciar esta lista y devolver sus ítems al menú (AppShell.tsx).
 const RETIRED_PREFIXES = ["/customers", "/suppliers", "/employees"];
 const PLATFORM_HOME = "/superadmin/dashboard";

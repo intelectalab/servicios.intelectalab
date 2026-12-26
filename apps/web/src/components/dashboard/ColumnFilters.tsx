@@ -122,14 +122,14 @@ export function ColumnFilterBar({
       <button
         type="button"
         onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-        className={`flex h-10 cursor-pointer items-center gap-2 rounded-[9px] border px-3 text-[13px] font-medium ${
-          activeFilters.length ? "border-[#1B8FC9] bg-[var(--p-brand-soft)] text-[color:var(--p-brand-text)]" : "border-[color:var(--app-border)] hover:bg-[var(--app-surface-muted)]"
+        className={`flex h-10 cursor-pointer items-center gap-2 rounded-md border px-3 text-[13px] font-medium ${
+          activeFilters.length ? "border-[color:var(--p-accent)] bg-[var(--p-brand-soft)] text-[color:var(--p-brand-text)]" : "border-[color:var(--app-border)] hover:bg-[var(--app-surface-muted)]"
         }`}
       >
         <Filter size={14} />
         Filtros por columna
         {activeFilters.length > 0 && (
-          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#1B8FC9] px-1 text-[10px] font-bold text-[#fff]">{activeFilters.length}</span>
+          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[var(--p-accent)] px-1 text-[10px] font-bold text-[#fff]">{activeFilters.length}</span>
         )}
       </button>
       {(hasOtherFilters || activeFilters.length > 0) && (

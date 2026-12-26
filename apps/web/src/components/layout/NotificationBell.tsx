@@ -124,7 +124,7 @@ export default function NotificationBell({ className }: { className: string }) {
                     onClick={() => openItem(item)}
                     className={`app-border flex w-full cursor-pointer gap-2.5 border-b px-3.5 py-3 text-left transition-colors last:border-b-0 hover:bg-[var(--app-surface-muted)] ${item.read ? "" : "bg-[var(--p-brand-soft)]/50"}`}
                   >
-                    <span aria-hidden="true" className={`mt-[6px] h-2 w-2 shrink-0 rounded-full ${item.read ? "bg-transparent" : "bg-[#1B8FC9]"}`} />
+                    <span aria-hidden="true" className={`mt-[6px] h-2 w-2 shrink-0 rounded-full ${item.read ? "bg-transparent" : "bg-[var(--p-accent)]"}`} />
                     <span className="min-w-0 flex-1">
                       <strong className={`app-text block text-[13px] leading-snug ${item.read ? "font-medium" : "font-semibold"}`}>{item.title}</strong>
                       <span className="app-muted block text-[12.5px] leading-snug [overflow-wrap:anywhere]">{item.body}</span>

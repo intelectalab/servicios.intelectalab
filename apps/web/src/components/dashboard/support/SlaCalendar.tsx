@@ -140,7 +140,7 @@ export default function SlaCalendar() {
 
   return (
     <Screen>
-      <PageHead title="Calendario laboral y SLA" />
+      <PageHead title="Horario laboral y feriados" />
 
       <SortableBoard
         storageKey="erp.cards.sla-calendar"
@@ -162,7 +162,7 @@ export default function SlaCalendar() {
                     return (
                       <div key={day} className="grid grid-cols-[minmax(110px,1fr)_1fr_1fr] items-center gap-2.5">
                         <label className="relative inline-flex cursor-pointer items-center gap-2">
-                          <input type="checkbox" checked={value.on} onChange={(e) => set({ on: e.target.checked })} disabled={!canManage} className="h-4 w-4 accent-[#1B8FC9]" />
+                          <input type="checkbox" checked={value.on} onChange={(e) => set({ on: e.target.checked })} disabled={!canManage} className="h-4 w-4 accent-[var(--p-accent)]" />
                           <span>{DAYS[day]}</span>
                         </label>
                         <label className="relative">
@@ -221,7 +221,7 @@ export default function SlaCalendar() {
             node: (
               <Card title="Tiempos por prioridad" actions={readOnly}>
                 <div className="grid gap-2.5" title={denied}>
-                  <div className="app-muted hidden grid-cols-[minmax(110px,1fr)_1fr_1fr] gap-2.5 text-[11px] font-semibold uppercase tracking-[.05em] sm:grid">
+                  <div className="app-muted hidden grid-cols-[minmax(110px,1fr)_1fr_1fr] gap-2.5 text-[12px] font-semibold sm:grid">
                     <span>Prioridad</span><span>Respuesta (h)</span><span>Resolución (h)</span>
                   </div>
                   {settings.policies.map((policy, index) => (
@@ -267,7 +267,7 @@ export default function SlaCalendar() {
                       })),
                       premium_percent: Number(premium),
                       lock_version: lock,
-                    }, "Tiempos de SLA guardados")}
+                    }, "Tiempos de atención guardados")}
                   >
                     Guardar tiempos
                   </Btn>

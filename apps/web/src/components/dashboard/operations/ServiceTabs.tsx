@@ -29,7 +29,7 @@ type TabProps = { project: ProjectDetail; act: Act; busy: boolean; toast: Toast;
 
 const LINK = "text-[color:var(--p-brand-text)] hover:underline";
 const TABLE_PAD = "sm:px-2.5 sm:pb-2.5 sm:[&_tbody_tr:last-child>td]:border-b-0";
-const CHECKBOX = "mt-0.5 h-4 w-4 cursor-pointer rounded border-[color:var(--p-field-border)] accent-[#1B8FC9]";
+const CHECKBOX = "mt-0.5 h-4 w-4 cursor-pointer rounded border-[color:var(--p-field-border)] accent-[var(--p-accent)]";
 const num = (value: string) => (value === "" ? null : Number(value));
 const str = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
 
@@ -151,7 +151,7 @@ export function PlanTab({ project, act, busy, toast, ask }: TabProps) {
                 <li key={phase.id} className="rounded-xl border border-[color:var(--app-border)] p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <span className="app-muted text-[11px] font-semibold uppercase tracking-[.06em]">Fase {index + 1}</span>
+                      <span className="app-muted text-[12px] font-semibold">Fase {index + 1}</span>
                       <strong className="block font-semibold leading-snug">{phase.name}</strong>
                     </div>
                     <div className="flex items-center gap-1">
@@ -168,7 +168,7 @@ export function PlanTab({ project, act, busy, toast, ask }: TabProps) {
                     {" · "}{phase.completed}/{phase.milestones} hitos
                   </div>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--app-surface-muted)]">
-                    <div className="h-full rounded-full bg-[var(--p-accent,#1B8FC9)]" style={{ width: `${pct}%` }} />
+                    <div className="h-full rounded-full bg-[var(--p-accent)]" style={{ width: `${pct}%` }} />
                   </div>
                 </li>
               );
@@ -583,7 +583,7 @@ function AssignmentModal({
   return (
     <Modal title={assignment ? "Editar especialista" : "Proponer especialista externo"} onClose={onClose} footer={<Footer onClose={onClose} onSave={save} saving={saving} label="Guardar" permission="projects.manage" />}>
       <FormGrid>
-        <Field label="Proveedor especialista" required span={2} error={errors.supplier} hint={options && !options.suppliers.length ? "No hay proveedores activos: regístralo en Clientes y actores." : undefined}>
+        <Field label="Proveedor especialista" required span={2} error={errors.supplier} hint={options && !options.suppliers.length ? "No hay proveedores activos: regístralo en Clientes y contactos." : undefined}>
           <SearchSelect
             value={supplier} onChange={setSupplier} disabled={!options}
             options={(options?.suppliers ?? []).map((s) => ({ value: s.id, label: s.name ?? "Proveedor" }))}
@@ -1205,7 +1205,7 @@ export function ProfitabilityCard({ project }: { project: ProjectDetail }) {
     pct === null ? <span className="app-muted">Sin presupuesto</span> : (
       <div className="flex items-center gap-2">
         <div className="relative h-2 w-28 overflow-hidden rounded-full bg-[var(--app-surface-muted)]">
-          <div className={`h-full rounded-full ${pct > 100 ? "bg-[var(--p-danger,#dc2626)]" : alert ? "bg-[var(--p-warning,#d97706)]" : "bg-[var(--p-accent,#1B8FC9)]"}`} style={{ width: `${Math.min(pct, 100)}%` }} />
+          <div className={`h-full rounded-full ${pct > 100 ? "bg-[var(--p-danger,#dc2626)]" : alert ? "bg-[var(--p-warning,#d97706)]" : "bg-[var(--p-accent)]"}`} style={{ width: `${Math.min(pct, 100)}%` }} />
           <i className="absolute inset-y-0 w-px bg-[var(--app-text)] opacity-40" style={{ left: `${p.alert_pct}%` }} />
         </div>
         <span className={pct > 100 ? "text-[color:var(--p-danger-text)]" : alert ? "text-[color:var(--p-warning-text)]" : undefined}>{pct} %</span>

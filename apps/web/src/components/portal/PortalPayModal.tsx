@@ -177,7 +177,7 @@ export function PortalPayModal({
                   <label key={row.id} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-[color:var(--app-border)] px-3 py-2 text-[13px]">
                     <span className="flex min-w-0 items-center gap-2">
                       <input
-                        type="radio" name="portal-pay-invoice" className="h-4 w-4 accent-[#1B8FC9]"
+                        type="radio" name="portal-pay-invoice" className="h-4 w-4 accent-[var(--p-accent)]"
                         checked={row.invoice_id === invoiceId} onChange={() => setInvoiceId(row.invoice_id)}
                       />
                       <span className="tabular-nums font-semibold">{row.invoice_number ?? "—"}</span>
@@ -195,12 +195,12 @@ export function PortalPayModal({
             </p>
           )}
 
-          <p className="app-muted mt-3 text-[11.5px] font-semibold uppercase tracking-wide">Forma de pago</p>
+          <p className="app-muted mt-3 text-[12px] font-semibold">Forma de pago</p>
           <div className="mt-1 flex flex-col gap-1.5">
             {providers.map((item) => (
               <label key={item.provider} className="flex cursor-pointer items-center gap-2 rounded-lg border border-[color:var(--app-border)] px-3 py-2 text-[13px]">
                 <input
-                  type="radio" name="portal-pay-provider" className="h-4 w-4 accent-[#1B8FC9]"
+                  type="radio" name="portal-pay-provider" className="h-4 w-4 accent-[var(--p-accent)]"
                   checked={item.provider === provider} onChange={() => setProvider(item.provider)}
                 />
                 <span className="font-semibold">{item.name}</span>

@@ -14,7 +14,7 @@ const CONTACT_TYPES: [string, string][] = [
   ["PHONE", "Teléfono"], ["WHATSAPP", "WhatsApp"], ["EMAIL", "Correo electrónico"], ["ADDRESS", "Dirección"], ["OTHER", "Otro"],
 ];
 
-const CHECK = "mt-0.5 h-[17px] w-[17px] accent-[#1B8FC9]";
+const CHECK = "mt-0.5 h-[17px] w-[17px] accent-[var(--p-accent)]";
 
 function firstError(err: unknown, fallback: string) {
   if (err instanceof ApiError) return (err.errors && Object.values(err.errors)[0]?.[0]) || err.message;
@@ -150,7 +150,7 @@ function CountryCode({ code, onChange }: { code: string; onChange: (code: string
                     setQuery("");
                   }}
                   className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-1.5 text-left text-xs ${
-                    on ? "bg-[#1B8FC9] font-medium text-[#fff]" : "hover:bg-[var(--app-surface-muted)]"
+                    on ? "bg-[var(--p-accent)] font-medium text-[#fff]" : "hover:bg-[var(--app-surface-muted)]"
                   }`}
                 >
                   <span>{country.name}</span>
@@ -183,7 +183,7 @@ export function PhoneInput({
   code, onCode, value, onValue,
 }: { code: string; onCode: (code: string) => void; value: string; onValue: (value: string) => void }) {
   return (
-    <div className="app-surface flex min-h-10 rounded-[9px] border border-[color:var(--p-field-border)] focus-within:border-[#1B8FC9] focus-within:shadow-[0_0_0_3px_rgba(27,143,201,.18)]">
+    <div className="app-surface flex min-h-10 rounded-md border border-[color:var(--p-field-border)] focus-within:border-[color:var(--p-accent)] focus-within:shadow-[0_0_0_3px_var(--p-focus)]">
       <CountryCode code={code} onChange={onCode} />
       <input
         className="app-text min-w-0 flex-1 rounded-r-[9px] bg-transparent px-2.5 text-[13.5px] outline-none"

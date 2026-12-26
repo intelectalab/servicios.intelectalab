@@ -7,7 +7,7 @@ import { apiFetch, ApiError } from "@/lib/api";
 import { poppins } from "@/lib/fonts";
 
 const FIELD =
-  "app-surface app-text w-full min-h-[40px] rounded-[9px] border border-[color:var(--app-border)] px-3 py-2 pr-10 text-[13.5px] outline-none transition-[border-color,box-shadow] focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgb(27_143_201/0.18)]";
+  "app-surface app-text w-full min-h-[40px] rounded-md border border-[color:var(--app-border)] px-3 py-2 pr-10 text-[13.5px] outline-none transition-[border-color,box-shadow] focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_rgb(27_143_201/0.18)]";
 
 /** Se monta solo mientras está abierto, así el formulario arranca siempre vacío. */
 export default function ChangePasswordModal({ onClose }: { onClose: () => void }) {
@@ -84,7 +84,7 @@ export default function ChangePasswordModal({ onClose }: { onClose: () => void }
             <button
               type="button"
               onClick={onClose}
-              className="mt-5 h-10 cursor-pointer rounded-[9px] bg-[#1B8FC9] px-5 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#1679AB]"
+              className="mt-5 h-10 cursor-pointer rounded-md bg-[var(--p-accent)] px-5 text-[13.5px] font-semibold text-white transition-colors hover:bg-[var(--p-accent-hover)]"
             >
               Entendido
             </button>
@@ -128,7 +128,7 @@ export default function ChangePasswordModal({ onClose }: { onClose: () => void }
             </label>
 
             {error && (
-              <p role="alert" className="rounded-[9px] border border-[#D93A40]/25 bg-[var(--p-danger-soft)] px-3 py-2.5 text-[13px] text-[color:var(--p-danger-strong-text)]">
+              <p role="alert" className="rounded-md border border-[#D93A40]/25 bg-[var(--p-danger-soft)] px-3 py-2.5 text-[13px] text-[color:var(--p-danger-strong-text)]">
                 {error}
               </p>
             )}
@@ -137,14 +137,14 @@ export default function ChangePasswordModal({ onClose }: { onClose: () => void }
               <button
                 type="button"
                 onClick={onClose}
-                className="app-border app-text h-10 cursor-pointer rounded-[9px] border px-4 text-[13.5px] font-medium hover:bg-[var(--app-surface-muted)]"
+                className="app-border app-text h-10 cursor-pointer rounded-md border px-4 text-[13.5px] font-medium hover:bg-[var(--app-surface-muted)]"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={saving || !current || !password}
-                className="flex h-10 cursor-pointer items-center gap-2 rounded-[9px] bg-[#1B8FC9] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#1679AB] disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex h-10 cursor-pointer items-center gap-2 rounded-md bg-[var(--p-accent)] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[var(--p-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {saving && <Loader2 size={15} className="animate-spin" />}
                 Actualizar contraseña

@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, Check, Filter as Funnel, Plus, Target } from "lucide-react";
+import { useOpenNew } from "@/lib/open-new";
 import { apiFetch, apiFetchLater } from "@/lib/api";
 import { excelTone, setFlash, shortDate, stateOf, takeFlash } from "@/lib/commercial";
 import { LEAD_OPEN, LEAD_STATES, firstError, leadName, relativeDay, type ViewMode } from "@/lib/crm";
@@ -40,10 +41,10 @@ const MOVES: Partial<Record<LeadStatus, { path: string; from: LeadStatus[] }>> =
   QUALIFIED: { path: "qualify", from: ["NEW", "CONTACTED"] },
 };
 
-/** Si la empresa del lead ya está en Clientes y actores (CORE). */
+/** Si la empresa del lead ya está en Clientes y contactos (CORE). */
 function CoreCell({ lead, fallback = null }: { lead: Lead; fallback?: ReactNode }) {
-  if (lead.party_id) return <span title="Enlazado a una identidad de Clientes y actores"><Chip tone="accent">En CORE</Chip></span>;
-  if (lead.core_party_id) return <span title="Ya existe en CORE"><Chip tone="warning">Coincidencia</Chip></span>;
+  if (lead.party_id) return <span title="Enlazado a una identidad de Clientes y contactos"><Chip tone="accent">Ya registrado</Chip></span>;
+  if (lead.core_party_id) return <span title="Ya hay una ficha parecida"><Chip tone="warning">Coincidencia</Chip></span>;
   return <>{fallback}</>;
 }
 
@@ -79,7 +80,7 @@ const COLUMNS: Column<Lead>[] = [
   },
   { label: "Interés", sortKey: "interest", filter: "text", render: (lead) => lead.interest || "—" },
   { label: "Puntaje", num: true, sortKey: "score", filter: "number", render: (lead) => <ScoreChip score={lead.score} grade={lead.score_grade} hits={lead.score_hits} /> },
-  { label: "CORE", render: (lead) => <CoreCell lead={lead} fallback={<span className="app-muted text-xs">Nuevo</span>} /> },
+  { label: "Ficha", render: (lead) => <CoreCell lead={lead} fallback={<span className="app-muted text-xs">Nuevo</span>} /> },
   { label: "Responsable", sortKey: "owner", filter: { top: "Responsable" }, render: (lead) => <Who name={lead.owner?.name} /> },
   { label: "Creado", sortKey: "created", filter: "date", render: (lead) => <span className="whitespace-nowrap">{shortDate(lead.created_at)}</span> },
   {
@@ -106,7 +107,7 @@ const EXPORT_COLUMNS: ExportColumn<Lead>[] = [
   { label: "Campaña", value: (lead) => lead.campaign?.name ?? "", width: 26 },
   { label: "Puntaje", value: (lead) => lead.score ?? "", width: 11, kind: "number" },
   { label: "Grado", value: (lead) => lead.score_grade ?? "", width: 9, kind: "center" },
-  { label: "CORE", value: (lead) => (lead.party_id ? "En CORE" : lead.core_party_id ? "Coincidencia" : "Nuevo"), width: 14, kind: "center" },
+  { label: "Ficha", value: (lead) => (lead.party_id ? "Ya registrado" : lead.core_party_id ? "Coincidencia" : "Nuevo"), width: 14, kind: "center" },
   { label: "Responsable", value: (lead) => lead.owner?.name ?? "", width: 24 },
   { label: "Creado", value: (lead) => shortDate(lead.created_at), width: 15, kind: "center" },
   {
@@ -158,6 +159,7 @@ export default function LeadsList() {
   const [error, setError] = useState("");
 
   const [creating, setCreating] = useState(false);
+  useOpenNew(() => setCreating(true), "leads.manage");
   const [qualifying, setQualifying] = useState<Lead | null>(null);
   const [discarding, setDiscarding] = useState<Lead | null>(null);
   const [busy, setBusy] = useState(false);

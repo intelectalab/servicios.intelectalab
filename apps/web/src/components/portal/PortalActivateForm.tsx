@@ -80,7 +80,7 @@ export default function PortalActivateForm({ brand = null }: { brand?: LoginBran
       <form onSubmit={handleSubmit} noValidate className="grid gap-3.5">
         <motion.div
           variants={item}
-          className="flex items-start gap-2.5 rounded-[9px] px-3 py-2.5 text-[13px] text-[color:var(--p-brand-soft-text)]"
+          className="flex items-start gap-2.5 rounded-md px-3 py-2.5 text-[13px] text-[color:var(--p-brand-soft-text)]"
           style={{ backgroundColor: BRAND_SOFT }}
         >
           <Info size={16} className="mt-0.5 shrink-0" />
@@ -148,7 +148,7 @@ export default function PortalActivateForm({ brand = null }: { brand?: LoginBran
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             role="alert"
-            className="rounded-[9px] border border-[#D93A40]/25 bg-[var(--p-danger-soft)] px-3 py-2.5 text-[13px] text-[color:var(--p-danger-strong-text)]"
+            className="rounded-md border border-[#D93A40]/25 bg-[var(--p-danger-soft)] px-3 py-2.5 text-[13px] text-[color:var(--p-danger-strong-text)]"
           >
             {error}
           </motion.div>

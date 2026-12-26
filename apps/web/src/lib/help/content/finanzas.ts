@@ -23,11 +23,11 @@ export const FINANZAS_SECTIONS: HelpSection[] = [
           { label: "Exportar", text: "Descarga a Excel o CSV las filas marcadas o todo el listado filtrado, desde el pie de la tabla." },
         ],
         steps: [
-          "Entra a Finanzas → Por facturar y filtra por \"Estado\" = Por facturar.",
+          "Entra a Facturar y cobrar → Por facturar y filtra por \"Estado\" = Por facturar.",
           "Usa \"Origen\" o el buscador para encontrar los cargos de un cliente.",
           "Marca los eventos que irán en el mismo comprobante; la barra muestra el total y el cliente.",
           "Pulsa \"Generar factura\" o \"Generar boleta\".",
-          "Abre el borrador en Finanzas → Comprobantes, revísalo y emítelo.",
+          "Abre el borrador en Facturar y cobrar → Comprobantes, revísalo y emítelo.",
         ],
         faqs: [
           { q: "¿Por qué \"Generar factura\" está deshabilitado?", a: "Todos los eventos marcados deben estar por facturar, ser del mismo cliente y estar en la misma moneda. Pasa el cursor por el botón para ver qué falta." },
@@ -50,7 +50,7 @@ export const FINANZAS_SECTIONS: HelpSection[] = [
           { label: "Exportar", text: "Descarga a Excel o CSV las filas marcadas o todo el listado filtrado, con totales, saldo y estado SUNAT." },
         ],
         steps: [
-          "Entra a Finanzas → Comprobantes.",
+          "Entra a Facturar y cobrar → Comprobantes.",
           "Elige la pestaña que necesitas, por ejemplo \"Borradores\" para lo que falta emitir.",
           "Filtra por \"Tipo\" o busca por número o cliente.",
           "Haz clic en la fila para abrir la ficha del comprobante.",
@@ -77,7 +77,7 @@ export const FINANZAS_SECTIONS: HelpSection[] = [
           { label: "Descargar PDF", text: "Descarga el comprobante en PDF. En un borrador sale como \"Vista previa PDF\"." },
         ],
         steps: [
-          "Abre el borrador desde Finanzas → Comprobantes.",
+          "Abre el borrador desde Facturar y cobrar → Comprobantes.",
           "Revisa el detalle y elige la \"Detracción / retención\" que corresponde (automática, un código de detracción, retención 3 % o no aplica).",
           "Pulsa \"Emitir comprobante\" y confirma.",
           "Si hay proveedor conectado, revisa el \"Estado SUNAT\"; si fue rechazado, corrige y usa \"Reintentar envío SUNAT\".",
@@ -85,7 +85,7 @@ export const FINANZAS_SECTIONS: HelpSection[] = [
         ],
         faqs: [
           { q: "¿Puedo editar un comprobante emitido?", a: "No. Un comprobante emitido se corrige con una nota de crédito o, si cumple las condiciones, con una comunicación de baja." },
-          { q: "¿Por qué el comprobante quedó \"Sin enviar\"?", a: "No hay un proveedor de facturación electrónica conectado. Queda emitido en el sistema y sin enviar a SUNAT hasta que se configure en Finanzas → Facturación electrónica." },
+          { q: "¿Por qué el comprobante quedó \"Sin enviar\"?", a: "No hay un proveedor de facturación electrónica conectado. Queda emitido en el sistema y sin enviar a SUNAT hasta que se configure en Caja e impuestos → Facturación electrónica." },
           { q: "¿Cuándo aplica la detracción?", a: "En facturas por más de S/ 700. Se calcula en soles y queda fijada al emitir." },
         ],
         keywords: ["emitir factura", "nota de crédito", "baja", "SUNAT", "detracción", "retención"],
@@ -100,20 +100,20 @@ export const FINANZAS_SECTIONS: HelpSection[] = [
         what: "Ves lo que te deben tus clientes, cuánto está vencido y desde cuándo, y registras pagos y promesas de pago.",
         actions: [
           { label: "Registrar pago", text: "Registra un cobro del cliente y, si lo marcas, lo aplica a sus cuentas más antiguas. Necesita el permiso de crear cobros." },
-          { label: "Enviar recordatorios de cobranza", text: "Aplica en el momento las reglas de Finanzas → Cobranza automática a las cuentas que les toque." },
+          { label: "Enviar recordatorios de cobranza", text: "Aplica en el momento las reglas de Facturar y cobrar → Cobranza automática a las cuentas que les toque." },
           { label: "Registrar promesa de pago", text: "En el detalle de una cuenta pendiente, anotas la fecha prometida y quién lo prometió. Se puede \"Cambiar\" o \"Retirar\"." },
           { label: "Estado y Antigüedad", text: "Filtra por pendiente, parcial, vencida, pagada, anulada, con promesa o promesa incumplida, y por tramo de días vencidos." },
           { label: "Exportar", text: "Descarga a Excel o CSV las filas marcadas o todo el listado filtrado." },
         ],
         steps: [
-          "Entra a Finanzas → Cuentas por cobrar y revisa \"Antigüedad del saldo\" y el \"Resumen\".",
+          "Entra a Facturar y cobrar → Cuentas por cobrar y revisa \"Antigüedad del saldo\" y el \"Resumen\".",
           "Filtra por \"Estado\" = Vencida o por un tramo de \"Antigüedad\".",
           "Haz clic en una fila para ver sus movimientos y la cobranza automática enviada.",
           "Si el cliente se compromete, pulsa \"Registrar promesa de pago\" y guarda la fecha.",
           "Cuando pague, usa \"Registrar pago\".",
         ],
         faqs: [
-          { q: "¿Por qué el saldo total no incluye mis cuentas en dólares?", a: "Falta registrar el tipo de cambio. Hazlo en Finanzas → Monedas y tipo de cambio." },
+          { q: "¿Por qué el saldo total no incluye mis cuentas en dólares?", a: "Falta registrar el tipo de cambio. Hazlo en Caja e impuestos → Monedas y tipo de cambio." },
           { q: "¿Qué pasa con la cobranza si hay promesa de pago?", a: "Esa cuenta no recibe recordatorios hasta el día siguiente a la fecha prometida." },
         ],
         keywords: ["CxC", "deudas de clientes", "morosidad", "vencidos", "cartera", "promesa de pago"],
@@ -134,7 +134,7 @@ export const FINANZAS_SECTIONS: HelpSection[] = [
           { label: "Bitácora de envíos", text: "Muestra cada envío con su resultado (enviado, omitido o fallido); filtra por resultado y acción y se exporta a Excel o CSV." },
         ],
         steps: [
-          "Entra a Finanzas → Cobranza automática.",
+          "Entra a Facturar y cobrar → Cobranza automática.",
           "Pulsa \"Usar escalera sugerida\" o arma tus reglas con \"Nueva regla\".",
           "Elige la acción: correo al cliente, aviso en su portal, aviso interno o WhatsApp.",
           "Revisa en \"Bitácora de envíos\" qué se envió y qué quedó omitido.",
@@ -163,7 +163,7 @@ export const FINANZAS_SECTIONS: HelpSection[] = [
           { label: "Exportar", text: "Descarga a Excel o CSV las filas marcadas o todo el listado filtrado." },
         ],
         steps: [
-          "Entra a Finanzas → Cobros y pulsa \"Registrar pago\".",
+          "Entra a Facturar y cobrar → Cobros y pulsa \"Registrar pago\".",
           "Elige el cliente, el monto y el método; si no es efectivo, escribe el N.º de operación.",
           "Deja marcado \"Aplicar automáticamente a las CxC más antiguas\" o desmárcalo para aplicarlo después.",
           "Si quedó saldo sin aplicar, pulsa \"Aplicar\" en la fila y elige las cuentas.",
@@ -177,7 +177,7 @@ export const FINANZAS_SECTIONS: HelpSection[] = [
       },
       {
         id: "recurrencia",
-        title: "Recurrencia",
+        title: "Servicios recurrentes",
         href: "/recurring",
         module: "FINANZAS",
         permission: "recurring.view",
@@ -192,9 +192,9 @@ export const FINANZAS_SECTIONS: HelpSection[] = [
           { label: "Exportar", text: "Descarga a Excel o CSV las filas marcadas o todo el listado filtrado." },
         ],
         steps: [
-          "Entra a Finanzas → Recurrencia y revisa el aviso de servicios por renovar.",
+          "Entra a Facturar y cobrar → Servicios recurrentes y revisa el aviso de servicios por renovar.",
           "Pulsa \"Ejecutar job de ciclos\" si hay ciclos vencidos.",
-          "En el resultado, usa \"Ir a facturar\" para pasar a Finanzas → Por facturar.",
+          "En el resultado, usa \"Ir a facturar\" para pasar a Facturar y cobrar → Por facturar.",
           "Abre un servicio con clic en la fila para renovarlo, suspenderlo o ver sus ciclos.",
         ],
         faqs: [
@@ -221,7 +221,7 @@ export const FINANZAS_SECTIONS: HelpSection[] = [
           { label: "Exportar", text: "Los movimientos, las líneas del extracto y los pendientes se descargan a Excel o CSV." },
         ],
         steps: [
-          "Entra a Finanzas → Bancos y caja y crea tus cuentas con \"Nueva cuenta\".",
+          "Entra a Caja e impuestos → Bancos y caja y crea tus cuentas con \"Nueva cuenta\".",
           "En la pestaña \"Conciliación\", elige la cuenta y pulsa \"Importar extracto\".",
           "Revisa las líneas sin pareja: elige el movimiento en \"Emparejar con…\" o usa \"Registrar comisión\", \"Abono por identificar\" o \"Ignorar\".",
           "Confirma en el resumen que todas las líneas del extracto quedaron resueltas.",
@@ -275,14 +275,14 @@ export const FINANZAS_SECTIONS: HelpSection[] = [
           { label: "Exportar", text: "Descarga la proyección semanal y el detalle a Excel o CSV." },
         ],
         steps: [
-          "Entra a Finanzas → Flujo de caja y revisa \"Disponible hoy\" y el saldo final proyectado.",
+          "Entra a Caja e impuestos → Flujo de caja y revisa \"Disponible hoy\" y el saldo final proyectado.",
           "Activa \"Sumar lo vencido a la primera semana\" si quieres contar con lo atrasado.",
           "Busca en la tabla las semanas con saldo final en rojo.",
           "Haz clic en esa semana para ver qué cobros y pagos la explican.",
         ],
         faqs: [
           { q: "¿Por qué no entra la cuenta de detracciones?", a: "Porque ese dinero solo sirve para pagar tributos; se muestra aparte en \"Disponible hoy\"." },
-          { q: "¿Por qué faltan montos en dólares?", a: "No hay tipo de cambio registrado. Regístralo en Finanzas → Monedas y tipo de cambio." },
+          { q: "¿Por qué faltan montos en dólares?", a: "No hay tipo de cambio registrado. Regístralo en Caja e impuestos → Monedas y tipo de cambio." },
         ],
         keywords: ["proyección", "liquidez", "tesorería", "13 semanas", "cash flow"],
       },
@@ -302,7 +302,7 @@ export const FINANZAS_SECTIONS: HelpSection[] = [
           { label: "Exportar", text: "Descarga a Excel o CSV las filas marcadas o todo el listado filtrado." },
         ],
         steps: [
-          "Entra a Finanzas → Activos fijos.",
+          "Entra a Contabilidad → Activos fijos.",
           "Pulsa \"Nuevo activo\" o \"Importar\" si vienes de otro sistema.",
           "Si ya venía depreciándose, indica la depreciación acumulada y desde qué mes sigue.",
           "Cada mes revisa la tarjeta de depreciación y, si hay activos sin depreciar, pulsa \"Depreciar mes\".",
@@ -330,7 +330,7 @@ export const FINANZAS_SECTIONS: HelpSection[] = [
           { label: "Adjuntar", text: "Sube factura, garantía, tarjeta de propiedad o fotos en \"Documentos\"." },
         ],
         steps: [
-          "Abre el activo desde Finanzas → Activos fijos.",
+          "Abre el activo desde Contabilidad → Activos fijos.",
           "Revisa \"Valor y depreciación\" y el \"Cuadro de depreciación\" (usa \"Ver los … meses\" para verlo completo).",
           "Si cambia de manos, pulsa \"Trasladar\".",
           "Registra cada servicio técnico en \"Mantenimientos\" con \"Registrar\".",
@@ -359,7 +359,7 @@ export const FINANZAS_SECTIONS: HelpSection[] = [
           { label: "Pestaña Bajas", text: "Lista las comunicaciones de baja con su ticket, motivo y estado." },
         ],
         steps: [
-          "Entra a Finanzas → Facturación electrónica, pestaña \"Configuración\".",
+          "Entra a Caja e impuestos → Facturación electrónica, pestaña \"Configuración\".",
           "Pulsa \"Editar configuración\" y completa proveedor, RUC y ambiente.",
           "Revisa las series con \"Editar series\".",
           "Si SUNAT o el proveedor caen, ve a \"Contingencia\" y pulsa \"Activar contingencia\".",
@@ -386,7 +386,7 @@ export const FINANZAS_SECTIONS: HelpSection[] = [
           { label: "Historial (USD)", text: "Lista los tipos de cambio por fecha con su fuente; se exporta a Excel o CSV." },
         ],
         steps: [
-          "Entra a Finanzas → Monedas y tipo de cambio.",
+          "Entra a Caja e impuestos → Monedas y tipo de cambio.",
           "Pulsa \"Actualizar desde SUNAT\".",
           "Si SUNAT no responde, usa \"Registrar tipo de cambio\" con los valores del día.",
           "Revisa en el historial que la fecha de hoy esté registrada.",

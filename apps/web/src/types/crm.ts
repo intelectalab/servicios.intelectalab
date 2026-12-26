@@ -29,7 +29,7 @@ export interface Lead {
   source: Named | null;
   owner_user_id: string | null;
   owner: Named | null;
-  /** Identidad de Clientes y actores a la que el lead quedó enlazado. */
+  /** Identidad de Clientes y contactos a la que el lead quedó enlazado. */
   party_id: string | null;
   /** La enlazada o, si no hay, la que coincide por nombre. */
   core_party_id: string | null;

@@ -340,7 +340,7 @@ export function BlogEditor({ id }: { id: string }) {
       {preview && (
         <Modal title="Vista previa" size="lg" onClose={() => setPreview(false)} footer={<Btn variant="ghost" onClick={() => setPreview(false)}>Cerrar</Btn>}>
           <article className="mx-auto max-w-[720px]">
-            {form.tag && <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--p-brand-text)]">{form.tag}</span>}
+            {form.tag && <span className="text-xs font-semibold text-[color:var(--p-brand-text)]">{form.tag}</span>}
             <h1 className="mt-1 text-[30px] font-bold leading-tight">{form.title}</h1>
             {form.excerpt && <p className="app-muted mt-2 text-[17px]">{form.excerpt}</p>}
             {/* eslint-disable-next-line @next/next/no-img-element -- imagen subida al blog. */}

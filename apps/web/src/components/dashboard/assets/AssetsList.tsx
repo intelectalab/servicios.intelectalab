@@ -56,7 +56,7 @@ function withTopFilters(params: URLSearchParams, top: TopFilters) {
   return params;
 }
 
-/** Finanzas → Activos fijos: indicadores, filtros, tabla con exportación al pie, alta, importación y depreciación del mes. */
+/** Contabilidad → Activos fijos: indicadores, filtros, tabla con exportación al pie, alta, importación y depreciación del mes. */
 export default function AssetsList() {
   const router = useRouter();
   const { toast, toasts } = useToasts();
@@ -185,7 +185,7 @@ export default function AssetsList() {
         <div className="min-w-[110px]" title={a.last_depreciated_period ? `Registrado hasta ${periodLabel(a.last_depreciated_period)}` : "Aún sin depreciación registrada"}>
           <div className="flex items-center justify-end gap-1.5 tabular-nums">{a.depreciated_pct.toLocaleString("es-PE", { maximumFractionDigits: 1 })} %</div>
           <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[var(--app-surface-muted)]">
-            <div className="h-full rounded-full bg-[var(--p-accent,#1B8FC9)]" style={{ width: `${Math.min(100, a.depreciated_pct)}%` }} />
+            <div className="h-full rounded-full bg-[var(--p-accent)]" style={{ width: `${Math.min(100, a.depreciated_pct)}%` }} />
           </div>
         </div>
       ),

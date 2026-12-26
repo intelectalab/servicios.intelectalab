@@ -95,9 +95,9 @@ export function HrLinkModal({
   const option = (person: { id: string; code: string | null; name: string; hint?: string }) => (
     <label
       key={person.id}
-      className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 ${chosen === person.id ? "border-[color:var(--p-accent,#1B8FC9)] bg-[var(--p-brand-soft)]" : "border-[color:var(--app-border)]"}`}
+      className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 ${chosen === person.id ? "border-[color:var(--p-accent)] bg-[var(--p-brand-soft)]" : "border-[color:var(--app-border)]"}`}
     >
-      <input type="radio" name="employee" className="mt-0.5 h-4 w-4 accent-[color:var(--p-accent,#1B8FC9)]" checked={chosen === person.id} onChange={() => { setChosen(person.id); setError(""); }} />
+      <input type="radio" name="employee" className="mt-0.5 h-4 w-4 accent-[color:var(--p-accent)]" checked={chosen === person.id} onChange={() => { setChosen(person.id); setError(""); }} />
       <span className="min-w-0">
         <span className="block font-medium">{person.name}</span>
         <small className="app-muted block text-xs">{[person.code, person.hint].filter(Boolean).join(" · ") || "Sin código"}</small>

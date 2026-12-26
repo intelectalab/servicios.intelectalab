@@ -113,7 +113,7 @@ export default function CredentialsList() {
     try {
       const rows = picked ?? (await fetchAllPages<CredentialRow>("/v1/credentials", applySort(columnFilters.apply(withTopFilters(new URLSearchParams(), { search, type, status })), sort)));
       await recordExport("credentials", format, rows.length, Boolean(picked));
-      if (format === "xlsx") await exportXlsx("credenciales", "Credential Vault", EXPORT_COLUMNS, rows);
+      if (format === "xlsx") await exportXlsx("credenciales", "Bóveda de claves", EXPORT_COLUMNS, rows);
       else exportCsv("credenciales", EXPORT_COLUMNS, rows);
       toast(`${rows.length} ${rows.length === 1 ? "fila exportada" : "filas exportadas"}`);
     } catch {
@@ -213,7 +213,7 @@ export default function CredentialsList() {
   return (
     <Screen>
       <PageHead
-        title="Credential Vault"
+        title="Bóveda de claves"
         actions={
           <Btn onClick={() => setCreating(true)} permission="credentials.manage">
             <Plus size={16} />

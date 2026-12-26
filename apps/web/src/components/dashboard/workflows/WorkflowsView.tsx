@@ -19,7 +19,7 @@ import type { PaginatedResponse } from "@/types/customer";
 const runKey = (run: WorkflowRun) => run.id;
 
 const EXPORT_COLUMNS: ExportColumn<WorkflowRun>[] = [
-  { label: "Workflow", value: (r) => r.workflow, width: 34 },
+  { label: "Automatización", value: (r) => r.workflow, width: 34 },
   { label: "Disparador", value: (r) => r.trigger_label, width: 24 },
   { label: "Registro", value: (r) => r.record ?? "", width: 34 },
   { label: "Condición", value: (r) => (r.matched === null ? "" : r.matched ? "Cumplida" : "No cumplida"), width: 14, kind: "center" },
@@ -39,7 +39,7 @@ function Switch({ on, disabled, title, onChange, label }: { on: boolean; disable
       title={title ?? (on ? "Activo" : "Inactivo")}
       disabled={disabled}
       onClick={() => onChange(!on)}
-      className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${on ? "bg-[var(--p-accent,#1B8FC9)]" : "bg-[var(--app-border)]"}`}
+      className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${on ? "bg-[var(--p-accent)]" : "bg-[var(--app-border)]"}`}
     >
       <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-[#fff] shadow transition-[left] ${on ? "left-[22px]" : "left-0.5"}`} />
     </button>
@@ -51,7 +51,7 @@ function Node({ icon, step, children, tone }: { icon: React.ReactNode; step: str
     <span className={`inline-flex min-w-0 max-w-full items-start gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] ${tone}`}>
       <span className="mt-0.5 shrink-0">{icon}</span>
       <span className="min-w-0">
-        <small className="block text-[10px] font-semibold uppercase tracking-[.05em] opacity-80">{step}</small>
+        <small className="block text-[12px] font-semibold opacity-80">{step}</small>
         <b className="font-semibold [overflow-wrap:anywhere]">{children}</b>
       </span>
     </span>
@@ -119,9 +119,9 @@ export default function WorkflowsView() {
     try {
       const saved = await apiFetch<WorkflowRule>(`/v1/workflows/${rule.id}/toggle`, { method: "POST", body: JSON.stringify({ active }) });
       setData((current) => current && { ...current, rules: current.rules.map((r) => (r.id === saved.id ? saved : r)) });
-      toast(active ? "Workflow activado" : "Workflow desactivado");
+      toast(active ? "Automatización activada" : "Automatización desactivada");
     } catch (err) {
-      toast(firstError(err, "No se pudo cambiar el workflow."), "danger");
+      toast(firstError(err, "No se pudo cambiar la automatización."), "danger");
     } finally {
       setToggling(null);
     }
@@ -158,7 +158,7 @@ export default function WorkflowsView() {
   }
 
   const runCols: Column<WorkflowRun>[] = [
-    { label: "Workflow", sortKey: "workflow", filter: "text", render: (r) => <span className="font-semibold">{r.workflow}</span> },
+    { label: "Automatización", sortKey: "workflow", filter: "text", render: (r) => <span className="font-semibold">{r.workflow}</span> },
     { label: "Disparador", render: (r) => <code className="whitespace-nowrap text-[12px]">{r.trigger_label}</code> },
     { label: "Registro", sortKey: "record", filter: "text", render: (r) => <span className="[overflow-wrap:anywhere]">{r.record ?? "—"}</span> },
     { label: "Condición", render: (r) => (r.matched === null ? <span className="app-muted">—</span> : r.matched ? <Chip tone="success">Cumplida</Chip> : <Chip tone="muted">No cumplida</Chip>) },
@@ -170,11 +170,11 @@ export default function WorkflowsView() {
   return (
     <Screen>
       <PageHead
-        title="Workflows"
+        title="Automatizaciones"
         actions={
           <Btn permission="workflows.manage" disabled={!data} onClick={() => data && setDraft({ name: "", trigger: data.catalog.triggers[0]?.key ?? "", condition: null, actions: [] })}>
             <Plus size={16} />
-            <span>Nuevo workflow</span>
+            <span>Nueva automatización</span>
           </Btn>
         }
       />
@@ -194,7 +194,7 @@ export default function WorkflowsView() {
 
           <div className="mb-[18px] grid gap-3 lg:grid-cols-2">
             {data.rules.map((rule) => (
-              <section key={rule.id} className={`app-surface rounded-xl p-4 shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)] ${rule.active ? "" : "opacity-70"}`}>
+              <section key={rule.id} className={`app-surface rounded-xl p-4 border border-[color:var(--app-border)] ${rule.active ? "" : "opacity-70"}`}>
                 <div className="mb-3 flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <strong className="font-semibold">{rule.name}</strong>
@@ -249,7 +249,7 @@ export default function WorkflowsView() {
                 {TEMPLATES.map((template, index) => {
                   const trigger = data.catalog.triggers.find((t) => t.key === template.trigger);
                   return (
-                    <div key={template.name} className="flex items-center justify-between gap-2 rounded-[10px] border border-[color:var(--app-border)] p-3">
+                    <div key={template.name} className="flex items-center justify-between gap-2 rounded-lg border border-[color:var(--app-border)] p-3">
                       <div className="min-w-0">
                         <p className="text-[13px] font-semibold">{template.name}</p>
                         <p className="app-muted text-xs">{trigger?.label}{trigger && !trigger.available ? " · módulo apagado" : ""}</p>
@@ -266,7 +266,7 @@ export default function WorkflowsView() {
             <Card title="Últimas ejecuciones" flush>
               <div className="px-5 pt-3">
                 <Filters>
-                  <FilterSelect label="Workflow" value={workflowFilter} onChange={(value) => { setWorkflowFilter(value); setPage(1); }} options={data.rules.map((r) => [r.id, r.name])} />
+                  <FilterSelect label="Automatización" value={workflowFilter} onChange={(value) => { setWorkflowFilter(value); setPage(1); }} options={data.rules.map((r) => [r.id, r.name])} />
                   <FilterSelect label="Estado" value={statusFilter} onChange={(value) => { setStatusFilter(value); setPage(1); }} options={RUN_STATES.map(([key, label]) => [key, label])} />
                   <ColumnFilterBar
                     filters={columnFilters}
@@ -286,7 +286,7 @@ export default function WorkflowsView() {
                     rows={runs?.data ?? []}
                     rowKey={runKey}
                     loading={runsLoading && !runs}
-                    empty="Aún no hay ejecuciones. Corren solas cuando ocurre el disparador de un workflow activo."
+                    empty="Aún no hay ejecuciones. Corren solas cuando ocurre el disparador de una automatización activa."
                   />
                   {runs && (
                     <Pager

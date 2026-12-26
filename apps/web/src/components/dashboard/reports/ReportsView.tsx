@@ -171,7 +171,7 @@ const REPORTS: Record<ReportKey, { icon: ReactNode; cols: Col[] }> = {
       { label: "Cliente", sortKey: "customer", filter: "text", value: (r) => str(r.customer) || "—", width: 30 },
       { label: "Prioridad", sortKey: "priority", value: (r) => (r.priority ? `${r.priority} ${PRIORITY_LABELS[str(r.priority) as keyof typeof PRIORITY_LABELS] ?? ""}` : "—"), width: 14 },
       status("Estado", "status", TICKET_STATES, "status"),
-      status("SLA", "sla", SLA_STATES, "sla"),
+      status("Plazo", "sla", SLA_STATES, "sla"),
       { label: "Apertura", sortKey: "opened", filter: "date", kind: "center", value: (r) => (r.opened_at ? dateTime(str(r.opened_at)) : ""), width: 20 },
     ],
   },
@@ -200,7 +200,7 @@ const REPORTS: Record<ReportKey, { icon: ReactNode; cols: Col[] }> = {
     icon: <Wrench size={16} />,
     cols: [
       {
-        label: "OT", sortKey: "order", filter: "text", width: 36,
+        label: "Orden", sortKey: "order", filter: "text", width: 36,
         value: (r) => `${str(r.code)} · ${str(r.title)}`,
         render: (r) => (
           <div className="min-w-[160px] max-w-[280px]">
@@ -354,7 +354,7 @@ function ReportChart({ report, page }: { report: ReportKey; page: ReportPage }) 
   }
   if (report === "sla" && summary?.sla) {
     const rows = SLA_STATES.filter(([key]) => summary.sla?.[key]).map(([key, label, tone]) => ({ label, value: summary.sla?.[key] ?? 0, tone }));
-    return rows.length ? <><p className="app-muted mb-2 text-xs">Tickets por estado del SLA</p><HBars format="count" rows={rows} /></> : null;
+    return rows.length ? <><p className="app-muted mb-2 text-xs">Tickets según su plazo</p><HBars format="count" rows={rows} /></> : null;
   }
   if (report === "operaciones" && summary?.states) {
     const rows = WORK_ORDER_STATES.filter(([key]) => summary.states?.[key]).map(([key, label, tone]) => ({ label, value: summary.states?.[key] ?? 0, tone }));
@@ -411,7 +411,7 @@ function pdfSummary(report: ReportKey, page: ReportPage): { title: string; rows:
   const summary = page.summary;
   if (report === "ventas" && summary?.months) return { title: "Total cotizado por mes (en soles)", rows: summary.months.map((m) => [monthLabel(m.key), money(m.amount)]) };
   if (report === "cobranza" && summary?.aging) return { title: "Saldo por antigüedad (en soles)", rows: summary.aging.map((b) => [b.label, money(b.amount)]) };
-  if (report === "sla" && summary?.sla) return { title: "Tickets por estado del SLA", rows: SLA_STATES.filter(([key]) => summary.sla?.[key]).map(([key, label]) => [label, String(summary.sla?.[key] ?? 0)]) };
+  if (report === "sla" && summary?.sla) return { title: "Tickets según su plazo", rows: SLA_STATES.filter(([key]) => summary.sla?.[key]).map(([key, label]) => [label, String(summary.sla?.[key] ?? 0)]) };
   if (report === "operaciones" && summary?.states) return { title: "Órdenes por estado", rows: WORK_ORDER_STATES.filter(([key]) => summary.states?.[key]).map(([key, label]) => [label, String(summary.states?.[key] ?? 0)]) };
   return null;
 }
@@ -679,7 +679,7 @@ export default function ReportsView() {
         <Card><p className="app-muted">Tu rol no tiene reportes disponibles.</p></Card>
       ) : (
         <div className="grid items-start gap-[18px] lg:grid-cols-[250px_minmax(0,1fr)]">
-          <nav aria-label="Reportes" className="app-surface grid gap-0.5 rounded-xl p-2 shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)]">
+          <nav aria-label="Reportes" className="app-surface grid gap-0.5 rounded-xl p-2 border border-[color:var(--app-border)]">
             {index.reports.map((report) => {
               const on = report.key === current;
               return (

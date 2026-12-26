@@ -5,34 +5,36 @@ export const COMERCIAL_SECTIONS: HelpSection[] = [
   {
     id: "inicio",
     title: "Inicio",
-    summary: "Panel de control con tus indicadores y la puesta en marcha de la empresa.",
+    summary: "Tus pendientes, tus herramientas y la puesta en marcha de la empresa.",
     icon: "Home",
     topics: [
       {
         id: "panel-de-control",
-        title: "Panel de control",
+        title: "Inicio",
         href: "/dashboard",
         permission: "",
         roles: ["ADMIN", "MANAGER", "SALES", "OPERATIONS", "TECHNICIAN", "FINANCE", "SUPPORT"],
-        what: "Ves de un vistazo los indicadores de tu rol, lo que requiere tu atención y la actividad reciente de tu empresa. Cada bloque sale según tus permisos y el plan de tu empresa.",
+        what: "Tu punto de partida: qué tienes que atender hoy, en qué etapa está el trabajo de la empresa y tus herramientas de cada día. Cambia según lo que tu rol puede hacer.",
         actions: [
-          { label: "Indicadores", text: "Tarjetas con las cifras de tu rol. Al hacer clic abres la pantalla de donde salen; las que tienen candado son de un módulo que no está en el plan de tu empresa." },
-          { label: "Requiere tu atención", text: "Lista de pendientes dentro de tu alcance, con su prioridad (Urgente, Atención, Pendiente). Puedes exportarla a Excel o CSV desde el pie." },
-          { label: "Qué está funcionando", text: "Estado de las conexiones y procesos de tu empresa: verde si funciona, rojo si tiene error." },
-          { label: "Actividad reciente (auditoría)", text: "Últimos movimientos registrados. \"Ver todo\" abre la auditoría completa; exportarla exige el permiso de exportar auditoría y queda registrado." },
-          { label: "Continuar asistente", text: "Aparece mientras la puesta en marcha de tu empresa no esté terminada y te lleva al paso donde te quedaste." },
+          { label: "Botones de arriba", text: "Lo que más empiezas en tu puesto, por ejemplo «Nueva cotización» o «Registrar cobro». Abren el formulario directamente." },
+          { label: "Por vender, En trabajo, Por facturar y Por cobrar", text: "Cuánto hay en cada etapa, del pedido al cobro. Toca una para abrir esa lista. Ves solo las etapas que tu rol alcanza." },
+          { label: "Por atender", text: "Tus pendientes, con lo vencido primero (en rojo) y lo que está por vencer después (en naranja). Toca uno para resolverlo. Se exporta a Excel o CSV desde el pie." },
+          { label: "Tus herramientas de cada día", text: "Las pantallas que más usas, con lo que hace cada una. «Ver todas» abre las demás por área, con un buscador." },
+          { label: "Estrella", text: "Agrega o quita una pantalla de «Tu día a día», arriba en el menú y en el inicio (hasta 8). Se recuerda en el navegador que usas." },
+          { label: "Cómo va el negocio", text: "Las cifras y gráficos de tu rol. Con candado, si el módulo no está en el plan de tu empresa." },
+          { label: "Continuar", text: "Aparece mientras la puesta en marcha de tu empresa no esté terminada y te lleva al paso donde te quedaste." },
         ],
         steps: [
-          "Entra al sistema: el panel es la primera pantalla.",
-          "Revisa los indicadores y haz clic en el que quieras ver en detalle.",
-          "Atiende la lista \"Requiere tu atención\", empezando por lo urgente.",
-          "Si eres administrador y ves el aviso de puesta en marcha, pulsa \"Continuar asistente\".",
+          "Entra al sistema: el inicio es la primera pantalla.",
+          "Resuelve «Por atender», empezando por lo que está en rojo.",
+          "Usa los botones de arriba para empezar algo nuevo.",
+          "Pulsa «Ver todas» y marca con la estrella las herramientas que más usas.",
         ],
         faqs: [
-          { q: "¿Por qué no veo ningún indicador?", a: "El panel muestra solo los indicadores que tu rol puede ver. Si sale \"Tu rol no tiene indicadores asignados\", pide al administrador que revise tus permisos." },
-          { q: "¿Por qué un gráfico sale con candado?", a: "Ese módulo no está incluido en el plan de tu empresa." },
+          { q: "¿Por qué mi inicio es distinto al de otra persona?", a: "Cada quien ve lo que su rol puede hacer. Si te falta algo, pide al administrador que revise tus permisos." },
+          { q: "¿Dónde están las pantallas que no salen en «Tu día a día»?", a: "En «Todas las áreas» del menú, en «Ver todas» del inicio o en el buscador (Ctrl K), que también las encuentra por su nombre anterior." },
         ],
-        keywords: ["inicio", "dashboard", "resumen", "indicadores", "pendientes"],
+        keywords: ["inicio", "dashboard", "resumen", "indicadores", "pendientes", "panel de control", "favoritos"],
       },
       {
         id: "puesta-en-marcha",
@@ -47,7 +49,7 @@ export const COMERCIAL_SECTIONS: HelpSection[] = [
           { label: "Importar servicios seleccionados al catálogo", text: "Eliges tu rubro, marcas los servicios sugeridos, ajustas su precio y los pasas a tu Catálogo de servicios." },
           { label: "Guardar cuenta", text: "Registra una cuenta bancaria con su banco, número y moneda." },
           { label: "Omitir este paso", text: "Pasa al siguiente sin guardar nada; puedes volver luego desde la barra de pasos." },
-          { label: "Finalizar y comenzar a operar", text: "Cierra el asistente y te lleva al panel de control." },
+          { label: "Finalizar y comenzar a operar", text: "Cierra el asistente y te lleva al inicio." },
         ],
         steps: [
           "En \"Empresa y marca\" escribe el nombre comercial y la moneda principal, y pulsa \"Guardar y continuar\". La razón social y el RUC no se cambian aquí.",
@@ -84,7 +86,7 @@ export const COMERCIAL_SECTIONS: HelpSection[] = [
         what: "Registras a los prospectos que podrían comprarte y los llevas de nuevos a contactados, calificados o descartados. Al calificarlos creas la oportunidad de venta.",
         actions: [
           { label: "Nuevo lead", text: "Abre el formulario con empresa, contacto, correo, fuente (obligatorios), cargo, teléfono, campaña e interés. Sin permiso, el botón sale con candado." },
-          { label: "Tabla / Kanban", text: "Cambia entre la lista con filtros por columna y el tablero por estado, donde arrastras las tarjetas." },
+          { label: "Tabla / Tablero", text: "Cambia entre la lista con filtros por columna y el tablero por estado, donde arrastras las tarjetas." },
           { label: "Mover a…", text: "En cada tarjeta del tablero, cambia el estado sin arrastrar. Sin permiso de editar leads sale bloqueado." },
           { label: "Calificar y crear oportunidad", text: "En la ficha del lead, crea la oportunidad con su nombre, monto estimado y cierre esperado. Pide el permiso de editar oportunidades." },
           { label: "Marcar contactado / Calificar / Descartar", text: "En la tarjeta \"Ciclo del lead\" de la ficha. Descartar pide un motivo que queda en la auditoría." },
@@ -98,7 +100,7 @@ export const COMERCIAL_SECTIONS: HelpSection[] = [
           "Usa el buscador y los filtros Estado, Fuente y Responsable para ordenar tu trabajo.",
         ],
         faqs: [
-          { q: "¿Qué significa el chip \"En CORE\" o \"Coincidencia\"?", a: "\"En CORE\" indica que el lead ya está enlazado a una ficha de Clientes y actores. \"Coincidencia\" avisa que esa empresa ya existe: al convertir se reutiliza la misma ficha, sin crear un cliente duplicado." },
+          { q: "¿Qué significa el chip \"Ya registrado\" o \"Coincidencia\"?", a: "\"Ya registrado\" indica que el lead ya está enlazado a una ficha de Clientes y contactos. \"Coincidencia\" avisa que esa empresa ya existe: al convertir se reutiliza la misma ficha, sin crear un cliente duplicado." },
           { q: "¿Por qué no puedo agregar un lead a una campaña?", a: "Si la campaña exige consentimiento, debes marcar que el lead dio su consentimiento; sin eso no se guarda." },
           { q: "¿Qué pasa si suelto una tarjeta en \"Convertidos\" o \"Descartados\"?", a: "En \"Convertidos\" se abre la calificación a oportunidad; en \"Descartados\" se pide el motivo." },
         ],
@@ -106,7 +108,7 @@ export const COMERCIAL_SECTIONS: HelpSection[] = [
       },
       {
         id: "crm-pipeline",
-        title: "Pipeline",
+        title: "Oportunidades",
         href: "/crm/opportunities",
         match: ["/crm/opportunities"],
         module: "CRM",
@@ -115,9 +117,9 @@ export const COMERCIAL_SECTIONS: HelpSection[] = [
         what: "Sigues tus oportunidades de venta por etapa del embudo hasta ganarlas o perderlas. Ves el monto, la probabilidad y el valor ponderado de cada una.",
         actions: [
           { label: "Nueva oportunidad", text: "Crea una oportunidad con nombre, monto, cierre esperado, fuente y, si ya existe, el cliente. Sin permiso, el botón sale con candado." },
-          { label: "Tabla / Kanban", text: "En el tablero cada columna es una etapa con su total; arrastra la tarjeta para cambiarla de etapa o usa \"Mover a…\"." },
+          { label: "Tabla / Tablero", text: "En el tablero cada columna es una etapa con su total; arrastra la tarjeta para cambiarla de etapa o usa \"Mover a…\"." },
           { label: "Marcar ganada / Marcar perdida", text: "En la ficha. Ganada pide la evidencia de cierre (orden de compra, correo, acta); perdida pide el motivo." },
-          { label: "Convertir a cliente", text: "Aparece en una oportunidad ganada sin cliente: reutiliza una ficha existente de Clientes y actores o crea la organización con su RUC." },
+          { label: "Convertir a cliente", text: "Aparece en una oportunidad ganada sin cliente: reutiliza una ficha existente de Clientes y contactos o crea la organización con su RUC." },
           { label: "Cotizar desde la oportunidad", text: "Abre una cotización nueva con el cliente y la oportunidad ya puestos. Pide el permiso de editar cotizaciones." },
           { label: "Exportar a Excel", text: "Al pie de la tabla, todo el listado o solo la selección." },
         ],
@@ -145,7 +147,7 @@ export const COMERCIAL_SECTIONS: HelpSection[] = [
         actions: [
           { label: "Nueva actividad", text: "Registra asunto, tipo, fecha y hora, notas y, si quieres, el lead u oportunidad relacionada. Sin permiso, el botón sale con candado." },
           { label: "Marcar realizada", text: "El círculo junto a la actividad la marca como hecha; si ya lo está, la reabre." },
-          { label: "Tabla / Kanban", text: "El tablero agrupa en Atrasadas, Hoy, Próximas y Realizadas. Soltar en Realizadas la completa." },
+          { label: "Tabla / Tablero", text: "El tablero agrupa en Atrasadas, Hoy, Próximas y Realizadas. Soltar en Realizadas la completa." },
           { label: "Filtros", text: "Buscador, Estado (pendientes o realizadas) y Tipo." },
           { label: "Exportar a Excel", text: "Al pie de la tabla, todo el listado o solo la selección." },
         ],
@@ -192,7 +194,7 @@ export const COMERCIAL_SECTIONS: HelpSection[] = [
       },
       {
         id: "crm-puntuacion",
-        title: "Puntuación de leads",
+        title: "Prioridad de leads",
         href: "/crm/scoring",
         module: "CRM",
         permission: "leads.view",
@@ -224,12 +226,12 @@ export const COMERCIAL_SECTIONS: HelpSection[] = [
   {
     id: "comercial",
     title: "Comercial",
-    summary: "Clientes y actores, catálogo de servicios, tarifarios, cotizaciones, contratos, bolsas de horas, órdenes y solicitudes del portal.",
+    summary: "Clientes y contactos, catálogo de servicios, tarifarios, cotizaciones, contratos, bolsas de horas, órdenes y solicitudes del portal.",
     icon: "BriefcaseBusiness",
     topics: [
       {
         id: "clientes-y-actores",
-        title: "Clientes y actores",
+        title: "Clientes y contactos",
         href: "/actors",
         match: ["/actors"],
         module: "CLIENTES",
@@ -426,7 +428,7 @@ export const COMERCIAL_SECTIONS: HelpSection[] = [
         ],
         steps: [
           "Crea la orden con \"Orden directa\" en una cotización aprobada o con \"Crear orden\" en un contrato vigente.",
-          "Ábrela desde Comercial → Órdenes.",
+          "Ábrela desde Clientes y contratos → Órdenes.",
           "Pulsa \"Confirmar\" y luego \"Iniciar ejecución\".",
           "Al terminar, pulsa \"Completar\".",
         ],
@@ -438,7 +440,7 @@ export const COMERCIAL_SECTIONS: HelpSection[] = [
       },
       {
         id: "solicitudes-del-portal",
-        title: "Solicitudes del portal",
+        title: "Solicitudes de clientes",
         href: "/portal-requests",
         module: "COTIZACIONES",
         permission: "portal.view",

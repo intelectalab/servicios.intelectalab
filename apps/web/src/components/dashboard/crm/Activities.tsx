@@ -67,7 +67,7 @@ export function ActivityCheck({ activity, busy, onToggle }: { activity: Activity
   // Sin permiso de gestionar: solo se ve si está realizada, sin botón.
   if (denied) {
     return activity.done ? (
-      <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border border-[#1B8FC9] bg-[#1B8FC9] text-[#fff]" title="Realizada">
+      <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border border-[color:var(--p-accent)] bg-[var(--p-accent)] text-[#fff]" title="Realizada">
         <Check size={13} aria-hidden="true" />
       </span>
     ) : (
@@ -85,8 +85,8 @@ export function ActivityCheck({ activity, busy, onToggle }: { activity: Activity
       title={activity.done ? "Realizada: pulsa para reabrirla" : "Marcar realizada"}
       className={`grid h-[22px] w-[22px] shrink-0 cursor-pointer place-items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
         activity.done
-          ? "border-[#1B8FC9] bg-[#1B8FC9] text-[#fff]"
-          : "border-[color:var(--p-field-border)] bg-[var(--app-surface)] text-[color:var(--app-muted)] hover:border-[#1B8FC9]"
+          ? "border-[color:var(--p-accent)] bg-[var(--p-accent)] text-[#fff]"
+          : "border-[color:var(--p-field-border)] bg-[var(--app-surface)] text-[color:var(--app-muted)] hover:border-[color:var(--p-accent)]"
       }`}
     >
       {activity.done ? <Check size={13} aria-hidden="true" /> : null}

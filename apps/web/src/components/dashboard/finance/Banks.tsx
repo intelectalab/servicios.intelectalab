@@ -31,7 +31,7 @@ const SKELETON = <div className="h-40 animate-pulse rounded bg-[var(--app-surfac
 
 /** Barra de avance: `full` cuando ya no queda nada pendiente. */
 function Progress({ pct, low = false }: { pct: number; low?: boolean }) {
-  const tone = low ? "bg-[var(--p-danger-text)]" : pct >= 100 ? "bg-[var(--p-success)]" : "bg-[#1B8FC9]";
+  const tone = low ? "bg-[var(--p-danger-text)]" : pct >= 100 ? "bg-[var(--p-success)]" : "bg-[var(--p-accent)]";
   return (
     <span className="mt-1 block h-2 overflow-hidden rounded-full bg-[var(--app-surface-muted)]">
       <span className={`block h-full rounded-full transition-[width] duration-300 ${tone}`} style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
@@ -854,7 +854,7 @@ export default function Banks() {
       ) : tab === "ACC" ? (
         <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {list.map((account) => (
-            <Card key={account.id} className="border-l-4 border-l-[#1B8FC9]">
+            <Card key={account.id} className="border-l-4 border-l-[color:var(--p-accent)]">
               <div className="flex items-start gap-2.5">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--p-brand-soft)] text-[color:var(--p-brand)]">
                   {account.account_type === "CASH" ? <Wallet size={20} /> : <Coins size={20} />}

@@ -111,7 +111,7 @@ function TemplateModal({ template, canManage, onClose, onSaved }: {
           <span>Activa: se envía este correo cuando ocurre el evento</span>
         </label>
         <div className="rounded-xl border border-[color:var(--app-border)] p-3">
-          <p className="app-muted mb-1 text-[11px] font-semibold uppercase tracking-[.04em]">Vista previa</p>
+          <p className="app-muted mb-1 text-[12px] font-semibold">Vista previa</p>
           <p className="font-semibold">{render(subject, sample)}</p>
           <p className="mt-1 whitespace-pre-line text-[13px]">{render(body, sample)}</p>
         </div>

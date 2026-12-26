@@ -32,7 +32,7 @@ function provisionSteps(form: Form, planChosen: boolean): Step[] {
 }
 
 const STEP_STYLE: Record<StepState, [string, string]> = {
-  done: ["bg-[var(--p-brand-soft)] text-[color:var(--p-brand-text)]", "bg-[#1B8FC9] text-[#fff]"],
+  done: ["bg-[var(--p-brand-soft)] text-[color:var(--p-brand-text)]", "bg-[var(--p-accent)] text-[#fff]"],
   todo: ["border border-dashed border-[color:var(--app-border)] app-muted", "bg-[var(--app-surface-muted)] app-text"],
 };
 
@@ -49,7 +49,7 @@ const EMPTY: Form = {
 function Check2({ label, checked, onChange, disabled, hint }: { label: string; checked: boolean; onChange?: (v: boolean) => void; disabled?: boolean; hint?: string }) {
   return (
     <label className={`relative flex items-start gap-2.5 ${disabled ? "cursor-not-allowed opacity-70" : "cursor-pointer"}`} title={hint}>
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange?.(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#1B8FC9]" />
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange?.(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--p-accent)]" />
       <span>
         <span className="block text-[13px] font-medium">{label}</span>
         {hint && <small className="app-muted block text-xs">{hint}</small>}

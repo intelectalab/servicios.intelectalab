@@ -134,7 +134,7 @@ function LeaveTypeFormModal({
     <label className="relative inline-flex w-fit cursor-pointer items-center gap-2 text-[13px]">
       <input
         type="checkbox" checked={flags[key]} onChange={(e) => setFlags((current) => ({ ...current, [key]: e.target.checked }))}
-        className="h-4 w-4 accent-[color:var(--p-accent,#1B8FC9)]"
+        className="h-4 w-4 accent-[color:var(--p-accent)]"
       />
       <span>{label}</span>
     </label>

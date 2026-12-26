@@ -42,7 +42,7 @@ const errorText = (err: unknown, fallback: string) =>
 function Progress({ value }: { value: number }) {
   return (
     <div className="h-2 overflow-hidden rounded-full bg-[var(--app-surface-muted)]">
-      <div className="h-full rounded-full bg-[var(--p-accent,#1B8FC9)]" style={{ width: `${Math.min(value, 100)}%` }} />
+      <div className="h-full rounded-full bg-[var(--p-accent)]" style={{ width: `${Math.min(value, 100)}%` }} />
     </div>
   );
 }
@@ -91,7 +91,7 @@ export function PortalProjects() {
           {projects.map((project) => {
             const [, tone] = stateOf(PROJECT_STATES, project.status);
             return (
-              <Link key={project.id} href={`/portal/projects/${project.id}`} className="app-surface block rounded-[14px] border border-[color:var(--app-border)] p-4 shadow-sm transition hover:border-[color:var(--p-accent,#1B8FC9)]">
+              <Link key={project.id} href={`/portal/projects/${project.id}`} className="app-surface block rounded-lg border border-[color:var(--app-border)] p-4 shadow-sm transition hover:border-[color:var(--p-accent)]">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <strong className="block font-semibold leading-snug">{project.name}</strong>
@@ -305,7 +305,7 @@ export function PortalProjectDetail({ id }: { id: string }) {
           ["Horas contratadas", project.budget_hours ? hoursText(project.budget_hours) : "—"],
         ].map(([label, value]) => (
           <div key={label} className="app-surface rounded-[12px] border border-[color:var(--app-border)] px-3.5 py-2.5">
-            <span className="app-muted block text-[10.5px] font-semibold uppercase tracking-[.04em]">{label}</span>
+            <span className="app-muted block text-[12px] font-semibold">{label}</span>
             <span className="text-[18px] font-semibold tabular-nums">{value}</span>
           </div>
         ))}

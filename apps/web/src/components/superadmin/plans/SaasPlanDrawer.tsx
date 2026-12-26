@@ -205,7 +205,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
               className="app-text flex h-full w-screen max-w-4xl flex-col bg-[var(--app-surface)] shadow-[0_20px_50px_rgba(8,25,55,.28)]"
             >
               {/* Header */}
-              <div className="flex shrink-0 items-center justify-between gap-3 bg-[#1B8FC9] px-6 py-4 text-[#fff]">
+              <div className="flex shrink-0 items-center justify-between gap-3 bg-[var(--p-accent)] px-6 py-4 text-[#fff]">
                 <div>
                   <h2 className="text-base font-medium">
                     {planToEdit ? "Editar plan SaaS" : "Nuevo plan SaaS"}
@@ -213,7 +213,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                 </div>
                 <button
                   onClick={onClose}
-                  className="grid h-9 w-9 cursor-pointer place-items-center rounded-[10px] text-[#fff] hover:bg-[rgb(255_255_255/0.12)]"
+                  className="grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-[#fff] hover:bg-[rgb(255_255_255/0.12)]"
                 >
                   <X size={20} />
                 </button>
@@ -227,7 +227,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                     onClick={() => setActiveTabIdx(idx)}
                     className={`-mb-px cursor-pointer whitespace-nowrap border-b-2 px-3 py-[11px] text-[13px] font-medium transition-colors ${
                       activeTabIdx === idx
-                        ? "border-[#1B8FC9] text-[color:var(--p-brand-text)]"
+                        ? "border-[color:var(--p-accent)] text-[color:var(--p-brand-text)]"
                         : "app-muted border-transparent hover:text-[var(--app-text)]"
                     }`}
                   >
@@ -247,7 +247,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
 
                 {/* 1. Información */}
                 {activeTabIdx === 0 && (
-                  <div className="space-y-6 bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)]">
+                  <div className="space-y-6 bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)]">
                     <div className="grid grid-cols-2 gap-5">
                       <div>
                         <label className="mb-1.5 block text-[12.5px] font-medium">Nombre del plan *</label>
@@ -256,7 +256,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                           placeholder="Ej. Professional"
                           value={form.name}
                           onChange={(e) => handleChange("name", e.target.value)}
-                          className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                          className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                         />
                       </div>
                       <div>
@@ -266,7 +266,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                           placeholder="Ej. PRO"
                           value={form.code}
                           onChange={(e) => handleChange("code", e.target.value)}
-                          className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                          className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                         />
                       </div>
                     </div>
@@ -278,7 +278,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                         placeholder="Describe para qué tipo de empresa está pensado este plan."
                         value={form.description}
                         onChange={(e) => handleChange("description", e.target.value)}
-                        className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                        className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                       />
                     </div>
 
@@ -288,7 +288,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                         <select
                           value={form.active ? "true" : "false"}
                           onChange={(e) => handleChange("active", e.target.value === "true")}
-                          className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                          className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                         >
                           <option value="true">Activo</option>
                           <option value="false">Inactivo</option>
@@ -300,7 +300,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                           type="number"
                           value={form.display_order}
                           onChange={(e) => handleChange("display_order", Number(e.target.value))}
-                          className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                          className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                         />
                       </div>
                       <div>
@@ -308,7 +308,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                         <select
                           value={form.is_public ? "true" : "false"}
                           onChange={(e) => handleChange("is_public", e.target.value === "true")}
-                          className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                          className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                         >
                           <option value="true">Sí</option>
                           <option value="false">No</option>
@@ -321,7 +321,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                 {/* 2. Precio y suscripción */}
                 {activeTabIdx === 1 && (
                   <div className="space-y-6">
-                    <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)] space-y-4">
+                    <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-4">
                       <h3 className="text-[15px] font-semibold">Precio del plan</h3>
                       <div className="grid grid-cols-3 gap-5">
                         <div>
@@ -331,7 +331,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                             step="0.01"
                             value={form.monthly_price}
                             onChange={(e) => handleChange("monthly_price", Number(e.target.value))}
-                            className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                            className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                           />
                         </div>
                         <div>
@@ -341,7 +341,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                             step="0.01"
                             value={form.annual_price}
                             onChange={(e) => handleChange("annual_price", Number(e.target.value))}
-                            className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                            className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                           />
                         </div>
                         <div>
@@ -349,7 +349,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                           <select
                             value={form.currency}
                             onChange={(e) => handleChange("currency", e.target.value)}
-                            className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                            className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                           >
                             <option value="PEN">PEN - Sol peruano</option>
                             <option value="USD">USD - Dólar</option>
@@ -358,7 +358,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                       </div>
                     </div>
 
-                    <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)] space-y-4">
+                    <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-4">
                       <h3 className="text-[15px] font-semibold">Prueba gratuita</h3>
                       <div className="grid grid-cols-3 gap-5">
                         <div>
@@ -366,7 +366,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                           <select
                             value={form.has_trial ? "true" : "false"}
                             onChange={(e) => handleChange("has_trial", e.target.value === "true")}
-                            className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                            className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                           >
                             <option value="true">Sí</option>
                             <option value="false">No</option>
@@ -378,7 +378,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                             type="number"
                             value={form.trial_days}
                             onChange={(e) => handleChange("trial_days", Number(e.target.value))}
-                            className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                            className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                           />
                         </div>
                         <div>
@@ -386,7 +386,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                           <select
                             value={form.requires_payment_upfront ? "true" : "false"}
                             onChange={(e) => handleChange("requires_payment_upfront", e.target.value === "true")}
-                            className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                            className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                           >
                             <option value="true">Sí</option>
                             <option value="false">No</option>
@@ -395,7 +395,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                       </div>
                     </div>
 
-                    <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)] space-y-4">
+                    <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-4">
                       <h3 className="text-[15px] font-semibold">Suscripción</h3>
                       <div className="grid grid-cols-2 gap-5">
                         <div>
@@ -403,7 +403,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                           <select
                             value={form.auto_renew_default ? "true" : "false"}
                             onChange={(e) => handleChange("auto_renew_default", e.target.value === "true")}
-                            className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                            className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                           >
                             <option value="true">Sí</option>
                             <option value="false">No</option>
@@ -414,7 +414,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                           <select
                             value={form.default_billing_period}
                             onChange={(e) => handleChange("default_billing_period", e.target.value)}
-                            className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                            className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                           >
                             <option value="MONTHLY">Mensual</option>
                             <option value="ANNUAL">Anual</option>
@@ -435,7 +435,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                     )}
                     {!catalog && !catalogError && <p className="text-xs app-muted">Cargando módulos…</p>}
                     {moduleSections.map((sec) => (
-                      <div key={sec.title} className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)] space-y-3">
+                      <div key={sec.title} className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-3">
                         <h3 className="text-[15px] font-semibold">{sec.title}</h3>
                         <div className="grid grid-cols-3 gap-3">
                           {sec.modules.map((mod) => {
@@ -450,14 +450,14 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                                 title={hint}
                                 className={`flex items-start gap-3 p-3 rounded-xl border transition-all ${
                                   mod.is_core ? "cursor-not-allowed" : "cursor-pointer"
-                                } ${isChecked ? "border-[#1B8FC9] bg-[var(--p-brand-soft)]" : "border-[color:var(--app-border)] hover:bg-[var(--app-surface-muted)]"}`}
+                                } ${isChecked ? "border-[color:var(--p-accent)] bg-[var(--p-brand-soft)]" : "border-[color:var(--app-border)] hover:bg-[var(--app-surface-muted)]"}`}
                               >
                                 <input
                                   type="checkbox"
                                   checked={isChecked}
                                   disabled={mod.is_core}
                                   onChange={(e) => handleNestedChange("modules", mod.code, e.target.checked)}
-                                  className="mt-0.5 h-4 w-4 rounded border-[color:var(--p-field-border)] accent-[#1B8FC9] cursor-pointer disabled:cursor-not-allowed"
+                                  className="mt-0.5 h-4 w-4 rounded border-[color:var(--p-field-border)] accent-[var(--p-accent)] cursor-pointer disabled:cursor-not-allowed"
                                 />
                                 <div className="min-w-0">
                                   <span className="text-xs font-bold app-text block leading-tight">{mod.name}</span>
@@ -485,7 +485,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                 {/* 4. Límites */}
                 {activeTabIdx === 3 && (
                   <div className="space-y-6">
-                    <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)] space-y-4">
+                    <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-4">
                       <h3 className="text-[15px] font-semibold">Límites principales del tenant</h3>
                       <div className="grid grid-cols-2 gap-5">
                         {Object.entries({
@@ -501,7 +501,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                               type="number"
                               value={form.limits[key] ?? 0}
                               onChange={(e) => handleNestedChange("limits", key, Number(e.target.value))}
-                              className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                              className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                             />
                           </div>
                         ))}
@@ -509,7 +509,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                       <p className="text-[11px] app-muted italic">Usa -1 para representar &quot;ilimitado&quot;.</p>
                     </div>
 
-                    <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)] space-y-4">
+                    <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-4">
                       <h3 className="text-[15px] font-semibold">Límites por módulo</h3>
                       <div className="grid grid-cols-2 gap-5">
                         {Object.entries({
@@ -522,7 +522,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                               type="number"
                               value={form.limits[key] ?? 0}
                               onChange={(e) => handleNestedChange("limits", key, Number(e.target.value))}
-                              className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                              className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                             />
                           </div>
                         ))}
@@ -533,7 +533,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
 
                 {/* 5. Consumo */}
                 {activeTabIdx === 4 && (
-                  <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)] space-y-4">
+                  <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-4">
                     <h3 className="text-[15px] font-semibold">Consumo SaaS</h3>
                     <div className="grid grid-cols-2 gap-5">
                       <div>
@@ -542,7 +542,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                           type="number"
                           value={form.consumption.storage_gb}
                           onChange={(e) => handleNestedChange("consumption", "storage_gb", Number(e.target.value))}
-                          className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                          className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                         />
                       </div>
                       <div>
@@ -551,7 +551,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                           type="number"
                           value={form.consumption.files_count}
                           onChange={(e) => handleNestedChange("consumption", "files_count", Number(e.target.value))}
-                          className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                          className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                         />
                       </div>
                       <div>
@@ -560,7 +560,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                           type="number"
                           value={form.consumption.documents_generated}
                           onChange={(e) => handleNestedChange("consumption", "documents_generated", Number(e.target.value))}
-                          className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                          className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                         />
                       </div>
                       <div>
@@ -569,7 +569,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                           type="number"
                           value={form.consumption.exports_month}
                           onChange={(e) => handleNestedChange("consumption", "exports_month", Number(e.target.value))}
-                          className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                          className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                         />
                       </div>
                       <div>
@@ -578,7 +578,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                           type="number"
                           value={form.consumption.api_requests_month}
                           onChange={(e) => handleNestedChange("consumption", "api_requests_month", Number(e.target.value))}
-                          className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                          className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                         />
                       </div>
                       <div>
@@ -587,7 +587,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                           type="number"
                           value={form.consumption.backups_included}
                           onChange={(e) => handleNestedChange("consumption", "backups_included", Number(e.target.value))}
-                          className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                          className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                         />
                       </div>
                     </div>
@@ -596,7 +596,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
 
                 {/* 6. Soporte */}
                 {activeTabIdx === 5 && (
-                  <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)] space-y-4">
+                  <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-4">
                     <h3 className="text-[15px] font-semibold">Nivel de soporte</h3>
                     <div className="grid grid-cols-3 gap-5">
                       <div>
@@ -604,7 +604,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                         <select
                           value={form.support_level}
                           onChange={(e) => handleChange("support_level", e.target.value)}
-                          className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                          className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                         >
                           <option value="BASIC">Básico</option>
                           <option value="STANDARD">Estándar</option>
@@ -618,7 +618,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                           type="number"
                           value={form.support_tickets_month}
                           onChange={(e) => handleChange("support_tickets_month", Number(e.target.value))}
-                          className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                          className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                         />
                       </div>
                       <div>
@@ -627,7 +627,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                           type="number"
                           value={form.support_sla_hours}
                           onChange={(e) => handleChange("support_sla_hours", Number(e.target.value))}
-                          className="app-text w-full rounded-[9px] border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[#1B8FC9] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)]"
+                          className="app-text w-full rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 py-2 text-[13px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)]"
                         />
                       </div>
                     </div>
@@ -645,7 +645,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                               type="checkbox"
                               checked={checked}
                               onChange={(e) => handleNestedChange("support_channels", key, e.target.checked)}
-                              className="h-4 w-4 rounded border-[color:var(--p-field-border)] accent-[#1B8FC9] cursor-pointer"
+                              className="h-4 w-4 rounded border-[color:var(--p-field-border)] accent-[var(--p-accent)] cursor-pointer"
                             />
                             <span className="text-xs font-bold app-text">{label}</span>
                           </label>
@@ -658,7 +658,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                 {/* 7. Características */}
                 {activeTabIdx === 6 && (
                   <div className="space-y-6">
-                    <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)] space-y-4">
+                    <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-4">
                       <h3 className="text-[15px] font-semibold">Características incluidas</h3>
                       <div className="grid grid-cols-2 gap-3">
                         {Object.entries({
@@ -675,7 +675,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                                 type="checkbox"
                                 checked={checked}
                                 onChange={(e) => handleNestedChange("features", key, e.target.checked)}
-                                className="h-4 w-4 rounded border-[color:var(--p-field-border)] accent-[#1B8FC9] cursor-pointer"
+                                className="h-4 w-4 rounded border-[color:var(--p-field-border)] accent-[var(--p-accent)] cursor-pointer"
                               />
                               <span className="text-xs font-bold app-text">{label}</span>
                             </label>
@@ -685,7 +685,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                     </div>
 
                     {/* Vista previa del catálogo */}
-                    <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)] space-y-4">
+                    <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-4">
                       <h3 className="text-[15px] font-semibold">Vista previa del catálogo</h3>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div className="rounded-xl border border-[color:var(--app-border)] p-5 space-y-3 bg-[var(--app-surface-muted)]">
@@ -697,7 +697,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                             <span className="text-xs app-muted"> / mes</span>
                           </div>
                           <p className="text-xs app-muted">{form.has_trial ? `${form.trial_days || 30} días gratis` : "Sin periodo de prueba"}</p>
-                          <div className="w-full rounded-[9px] bg-[#1B8FC9] py-2 text-center text-xs font-medium text-[#fff]">
+                          <div className="w-full rounded-md bg-[var(--p-accent)] py-2 text-center text-xs font-medium text-[#fff]">
                             Comenzar prueba
                           </div>
                         </div>
@@ -725,7 +725,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                 <button
                   type="button"
                   onClick={onClose}
-                  className="inline-flex h-[38px] cursor-pointer items-center rounded-[9px] border border-[color:var(--app-border)] bg-[var(--app-surface)] px-4 text-[13px] font-medium text-[color:var(--app-text)] transition-colors hover:border-[#1B8FC9] hover:bg-[var(--app-surface-muted)]"
+                  className="inline-flex h-[38px] cursor-pointer items-center rounded-md border border-[color:var(--app-border)] bg-[var(--app-surface)] px-4 text-[13px] font-medium text-[color:var(--app-text)] transition-colors hover:border-[color:var(--p-accent)] hover:bg-[var(--app-surface-muted)]"
                 >
                   Cancelar
                 </button>
@@ -733,7 +733,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                   type="button"
                   disabled={isSaving}
                   onClick={handleSubmit}
-                  className="inline-flex h-[38px] cursor-pointer items-center gap-[7px] rounded-[9px] border border-transparent bg-[#1B8FC9] px-4 text-[13px] font-medium text-[#fff] transition-colors hover:bg-[#1679AB] disabled:cursor-not-allowed disabled:opacity-45"
+                  className="inline-flex h-[38px] cursor-pointer items-center gap-[7px] rounded-md border border-transparent bg-[var(--p-accent)] px-4 text-[13px] font-medium text-[#fff] transition-colors hover:bg-[var(--p-accent-hover)] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {isSaving ? <Loader2 size={14} className="animate-spin" /> : planToEdit ? "Actualizar plan" : "Guardar plan"}
                 </button>

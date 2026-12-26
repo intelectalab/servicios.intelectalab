@@ -32,7 +32,7 @@ const QUOTATION_COLUMNS: Column<QuotationRow>[] = [
   },
 ];
 
-const STEP = "grid min-w-0 flex-[1_1_120px] rounded-[7px] border px-2.5 py-2 text-left font-medium transition-colors";
+const STEP = "grid min-w-0 flex-[1_1_120px] rounded-[5px] border px-2.5 py-2 text-left font-medium transition-colors";
 
 export default function OpportunityDetail() {
   const { id } = useParams<{ id: string }>();
@@ -175,11 +175,11 @@ export default function OpportunityDetail() {
               onClick={() => moveStage(stage.id)}
               className={`${STEP} ${
                 current
-                  ? "border-[#1B8FC9] bg-[#1B8FC9] text-[#fff]"
+                  ? "border-[color:var(--p-accent)] bg-[var(--p-accent)] text-[#fff]"
                   : done
                     ? "border-transparent bg-[var(--p-brand-soft)] text-[color:var(--p-brand-soft-text)]"
                     : "border-[color:var(--app-border)] bg-[var(--app-surface)]"
-              } ${open && canManage && !current ? "cursor-pointer hover:border-[#1B8FC9]" : "cursor-default"}`}
+              } ${open && canManage && !current ? "cursor-pointer hover:border-[color:var(--p-accent)]" : "cursor-default"}`}
             >
               <span className="truncate">{stage.name}</span>
               <small className={`font-normal ${current ? "opacity-80" : "app-muted"}`}>{stage.probability}%</small>
@@ -188,7 +188,7 @@ export default function OpportunityDetail() {
           );
         })}
         <span
-          className={`grid flex-[0_1_110px] place-items-center rounded-[7px] px-2.5 py-2 font-semibold ${
+          className={`grid flex-[0_1_110px] place-items-center rounded-[5px] px-2.5 py-2 font-semibold ${
             status === "WON"
               ? "bg-[var(--p-success-soft)] text-[color:var(--p-success-text)]"
               : status === "LOST"
@@ -245,7 +245,7 @@ export default function OpportunityDetail() {
                 <Kv
                   rows={[
                     [
-                      "Cliente CORE",
+                      "Cliente",
                       opportunity.customer ? (
                         partyId && can("core.view")
                           ? <Link key="customer" href={`/actors/${partyId}`} className={LINK}>{customerName(opportunity.customer)}</Link>

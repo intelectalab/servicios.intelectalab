@@ -49,12 +49,12 @@ const ORDER_KEY = "actors-table-column-order";
 const STATIC_COLUMNS = [
   { key: "name", title: "Nombre" },
   { key: "document", title: "Documento" },
-  { key: "roles", title: "Roles en CORE" },
+  { key: "roles", title: "Tipo" },
   { key: "relation", title: "Sector / relación" },
   { key: "status", title: "Estado" },
 ];
 
-const CELL_INPUT = "app-surface app-text w-full rounded-md border border-[#1B8FC9] px-2 py-1.5 text-[13px] outline-none";
+const CELL_INPUT = "app-surface app-text w-full rounded-md border border-[color:var(--p-accent)] px-2 py-1.5 text-[13px] outline-none";
 const MENU = "app-surface app-text fixed z-[250] rounded-xl border border-[color:var(--app-border)] p-1.5 text-left text-xs font-normal normal-case tracking-normal shadow-[0_20px_50px_rgba(8,25,55,.28)]";
 /**
  * Dónde dibujar un menú que cuelga de un botón: debajo y alineado a su izquierda,
@@ -69,8 +69,8 @@ function menuPlace(button: HTMLElement, width: number, height: number): CSSPrope
 
 const MENU_ITEM = "flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-[var(--app-surface-muted)] disabled:cursor-default disabled:opacity-60";
 const ROW_BG = "bg-[var(--app-surface)] group-hover:bg-[var(--app-surface-muted)]";
-const ROW_BG_SELECTED = "bg-[color-mix(in_srgb,#1B8FC9_13%,var(--app-surface))]";
-const CHECKBOX = "h-4 w-4 cursor-pointer rounded border-[color:var(--p-field-border)] accent-[#1B8FC9]";
+const ROW_BG_SELECTED = "bg-[color-mix(in_srgb,var(--p-accent)_13%,var(--app-surface))]";
+const CHECKBOX = "h-4 w-4 cursor-pointer rounded border-[color:var(--p-field-border)] accent-[var(--p-accent)]";
 
 function readList(key: string): string[] {
   try {
@@ -627,7 +627,7 @@ export function ActorsTable({
           </button>
         </div>
         {dropIndicator?.key === key && (
-          <span aria-hidden="true" className={`pointer-events-none absolute top-0 z-[210] h-full w-1 rounded-full bg-[#1B8FC9] ${dropIndicator.side === "left" ? "left-0" : "right-0"}`} />
+          <span aria-hidden="true" className={`pointer-events-none absolute top-0 z-[210] h-full w-1 rounded-full bg-[var(--p-accent)] ${dropIndicator.side === "left" ? "left-0" : "right-0"}`} />
         )}
 
         {openMenu === key && createPortal(
@@ -714,7 +714,7 @@ export function ActorsTable({
                     setPlace(menuPlace(event.currentTarget, 240, 130 + hidden.length * 34));
                     setAddMenuOpen((open) => !open);
                   }}
-                  className="mx-auto grid h-7 w-7 cursor-pointer place-items-center rounded-full border border-[color:var(--app-border)] hover:bg-[#1B8FC9] hover:text-[#fff]"
+                  className="mx-auto grid h-7 w-7 cursor-pointer place-items-center rounded-full border border-[color:var(--app-border)] hover:bg-[var(--p-accent)] hover:text-[#fff]"
                   title="Gestionar columnas"
                   aria-label="Gestionar columnas"
                 >
@@ -735,7 +735,7 @@ export function ActorsTable({
                       </button>
                     )}
                     <div className="my-1 border-t border-[color:var(--app-border)]" />
-                    <p className="app-muted px-3 py-1 text-[10px] font-semibold uppercase tracking-wide">Columnas ocultas</p>
+                    <p className="app-muted px-3 py-1 text-[12px] font-semibold">Columnas ocultas</p>
                     {hidden.length === 0 ? (
                       <p className="app-muted px-3 py-2">No hay columnas ocultas</p>
                     ) : hidden.map((definition) => (

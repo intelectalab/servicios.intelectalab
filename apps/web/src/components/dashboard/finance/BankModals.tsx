@@ -163,7 +163,7 @@ export function AccountFormModal({
         {account && (
           <>
             <label className="relative mt-3.5 flex cursor-pointer items-start gap-2 text-[13px]">
-              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#1B8FC9]" checked={active} onChange={(e) => setActive(e.target.checked)} />
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--p-accent)]" checked={active} onChange={(e) => setActive(e.target.checked)} />
               <span>Cuenta activa</span>
             </label>
             {errors.status && <small className="mt-1 block text-xs text-[color:var(--p-danger-text)]">{errors.status}</small>}

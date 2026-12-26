@@ -166,7 +166,7 @@ export function CompanySignModal({ contract, onClose, onDone }: { contract: Cont
           <Btn variant="secondary" disabled={busy} onClick={sendCode}>{sent ? "Reenviar código" : "Enviar código"}</Btn>
         </div>
         <label className="flex cursor-pointer items-start gap-2.5">
-          <input type="checkbox" className="mt-0.5 h-[17px] w-[17px] accent-[#1B8FC9]" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
+          <input type="checkbox" className="mt-0.5 h-[17px] w-[17px] accent-[var(--p-accent)]" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
           <span>Leí el contrato y acepto sus términos en nombre de la empresa.</span>
         </label>
         {(errors.status || errors.accept) && <p className="text-[12.5px] text-[color:var(--p-danger-text)]">{errors.status || errors.accept}</p>}

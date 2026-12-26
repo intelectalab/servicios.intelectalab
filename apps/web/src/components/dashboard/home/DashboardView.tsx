@@ -1,45 +1,37 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import {
-  AlertTriangle, CheckCircle2, ChevronRight, Clock, Coins, FileSignature, FileText, Filter, Globe, KeyRound, LifeBuoy, Lock, Plug, Plus,
-  Receipt, Repeat, ShoppingCart, Sparkles, SquareKanban, Target, Wallet, Wrench, Zap, Monitor, Package,
-} from "lucide-react";
+import { CheckCircle2, ChevronRight, Lock, Plus, Search, Star } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiFetch } from "@/lib/api";
 import { useAccess } from "@/lib/access-context";
 import { money } from "@/lib/commercial";
 import { kfmt } from "@/lib/accounting";
-import { exportCsv, exportXlsx, recordExport, type ExportColumn } from "@/lib/export-table";
-import { Card, ExportButtons, LoadError, Screen, useToasts } from "@/components/ui/proto";
+import { exportCsv, exportXlsx, type ExportColumn } from "@/lib/export-table";
+import { HOME_AREA, visibleMenu, type WorkMenuItem } from "@/lib/menu";
+import {
+  CHART_ORDER, CHART_TITLES, MAX_FAVORITES, byUrgency, kpiDetail, kpiLabel, pendingText, quickActions, rowLabel, stagesOf, useFavorites, workFocus, type Stage,
+} from "@/lib/workspace";
+import { Card, ExportButtons, Kpi, Kpis, LoadError, Screen, btnClass, useToasts } from "@/components/ui/proto";
 import type { Dashboard, DashboardAttention, DashboardChart, DashboardKpi, DashboardTone } from "@/types/dashboard";
 
-const ICONS: Record<string, typeof Wrench> = {
-  funnel: Filter, target: Target, file: FileText, check: CheckCircle2, receipt: Receipt, coins: Coins, wrench: Wrench, life: LifeBuoy,
-  kanban: SquareKanban, clock: Clock, bolt: Zap, plug: Plug, lock: KeyRound, repeat: Repeat, globe: Globe, box: ShoppingCart,
-  wallet: Wallet, contract: FileSignature, tool: Monitor, package: Package,
-};
-
-// Verde, rojo y ámbar solo para estados: los indicadores van en el azul del logo salvo lo vencido.
-const PILL: Record<DashboardTone, string> = {
-  danger: "bg-[var(--p-danger-soft)] text-[color:var(--p-danger-text)]",
-  warning: "bg-[var(--p-warning-soft)] text-[color:var(--p-warning-text)]",
-  info: "bg-[var(--p-brand-soft)] text-[color:var(--p-brand-soft-text)]",
-  success: "bg-[var(--p-success-soft)] text-[color:var(--p-success-text)]",
-  neutral: "bg-[var(--p-neutral-soft)] text-[color:var(--p-neutral-text)]",
-};
 const FILL: Record<DashboardTone, string> = {
-  danger: "bg-[#E5484D]", warning: "bg-[#E8A33A]", success: "bg-[var(--p-success)]", info: "bg-[var(--p-chart-1)]", neutral: "bg-[var(--p-muted-text)]",
+  danger: "bg-[var(--p-danger-text)]", warning: "bg-[#D9922B]", success: "bg-[var(--p-success)]", info: "bg-[var(--p-chart-1)]", neutral: "bg-[var(--p-muted-text)]",
 };
-const SHADOW = "shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)]";
 
-// El día de quien mira (el servidor trabaja en UTC: de noche en Perú ya sería mañana).
-const today = () => new Date().toLocaleDateString("es-PE", { day: "numeric", month: "long", year: "numeric" });
-const dateTime = (value: string) => new Date(value).toLocaleString("es-PE", { dateStyle: "medium", timeStyle: "short" });
+// El día y la hora de quien mira (el servidor trabaja en UTC: de noche en Perú ya sería mañana).
+const today = () => {
+  const text = new Date().toLocaleDateString("es-PE", { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+const greeting = () => {
+  const hour = new Date().getHours();
+  return hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
+};
+const when = (value: string) => new Date(value).toLocaleString("es-PE", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 function kpiValue(kpi: DashboardKpi) {
-  if (kpi.format === "text") return kpi.text ?? "—";
   if (kpi.value === null || kpi.value === undefined) return "—";
   if (kpi.format === "money") return kfmt(kpi.value);
   if (kpi.format === "percent") return `${kpi.value}%`;
@@ -47,52 +39,75 @@ function kpiValue(kpi: DashboardKpi) {
   return kpi.value.toLocaleString("es-PE");
 }
 
-function PlanLock({ text = "No incluido en el plan de tu empresa" }: { text?: string }) {
+const SCOPE_WORDS: Record<string, string> = { Propios: "solo lo tuyo", Equipo: "lo de tu equipo", Sede: "lo de tu sede", "Toda la empresa": "toda la empresa" };
+
+const NOT_IN_PLAN = "No incluido en tu plan";
+
+/** El recorrido del dinero: cuánto hay en cada etapa y adónde ir para moverlo. */
+function Pipeline({ stages }: { stages: Stage[] }) {
   return (
-    <span className="app-muted inline-flex items-center gap-1.5 text-[12px]" title="Este módulo no está incluido en el plan de tu empresa">
-      <Lock size={13} aria-hidden="true" /> {text}
-    </span>
+    <section aria-label="Del pedido al cobro" className="mb-5">
+      <ol className="app-surface grid overflow-hidden rounded-lg border border-[color:var(--app-border)] sm:grid-flow-col sm:auto-cols-fr">
+        {stages.map((stage, index) => {
+          const body = (
+            <>
+              <span className="app-muted text-[13px] font-medium">{stage.label}</span>
+              {stage.locked ? (
+                <span className="app-muted mt-1.5 inline-flex items-center gap-1.5 text-[13px]"><Lock size={14} aria-hidden="true" />{NOT_IN_PLAN}</span>
+              ) : (
+                <span className="flex items-baseline gap-2 sm:block">
+                  <strong className="block text-[24px] font-semibold leading-tight tabular-nums [overflow-wrap:anywhere]">{stage.value}</strong>
+                  <span className={`text-[12.5px] leading-snug ${stage.alert ? "font-medium text-[color:var(--p-danger-text)]" : "app-muted"}`}>{stage.detail}</span>
+                </span>
+              )}
+            </>
+          );
+          const box = `block h-full py-3.5 pl-5 pr-5 ${index > 0 ? "sm:pl-7" : ""}`;
+          return (
+            <li key={stage.key} className={`relative ${index > 0 ? "border-t border-[color:var(--app-border)] sm:border-t-0" : ""}`}>
+              {index > 0 && (
+                // La punta de flecha entre etapas: el trabajo avanza hacia la derecha.
+                <svg aria-hidden="true" viewBox="0 0 14 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-y-0 -left-px z-[1] hidden h-full w-3.5 sm:block">
+                  <path d="M0 0 L13 50 L0 100" fill="var(--app-surface)" stroke="var(--app-border)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+                </svg>
+              )}
+              {stage.locked ? <div className={box}>{body}</div> : (
+                <Link href={stage.href} className={`${box} transition-colors hover:bg-[var(--app-surface-muted)]`}>{body}</Link>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
 
-function KpiCard({ kpi }: { kpi: DashboardKpi }) {
-  const Icon = ICONS[kpi.icon ?? ""] ?? FileText;
-  const danger = kpi.tone === "r";
-  const body = (
-    <>
-      <span className={`grid h-[46px] w-[46px] shrink-0 place-items-center rounded-xl ${kpi.locked ? "bg-[var(--app-surface-muted)] text-[color:var(--app-muted)]" : danger ? "bg-[var(--p-danger-soft)] text-[#E5484D]" : "bg-[var(--p-brand-soft)] text-[color:var(--p-brand)]"}`}>
-        {kpi.locked ? <Lock size={20} /> : <Icon size={21} />}
-      </span>
-      <span className="grid min-w-0 flex-1 gap-0.5">
-        <span className="app-muted text-[10.5px] font-semibold uppercase tracking-[.04em]">{kpi.label}</span>
-        {kpi.locked ? (
-          <><span className="app-muted text-[21px] font-semibold leading-[1.15]">—</span><PlanLock /></>
-        ) : (
-          <>
-            <span className="text-[21px] font-semibold leading-[1.15] tabular-nums [overflow-wrap:anywhere] sm:text-2xl">{kpiValue(kpi)}</span>
-            {kpi.sub && <span className={`text-[11.5px] ${kpi.sub_tone === "danger" ? "text-[color:var(--p-danger-text)]" : "app-muted"}`}>{kpi.sub}</span>}
-          </>
-        )}
-      </span>
-    </>
-  );
-  const box = `app-surface flex min-w-0 items-center gap-2.5 rounded-xl border-l-4 p-4 ${kpi.locked ? "border-l-[color:var(--app-border)]" : danger ? "border-l-[#E5484D]" : "border-l-[#1B8FC9]"} ${SHADOW}`;
-  return kpi.href && !kpi.locked
-    ? <Link href={kpi.href} className={`${box} transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-[0_6px_18px_rgba(8,25,55,.12)]`}>{body}</Link>
-    : <div className={box}>{body}</div>;
-}
+const TONE_DOT: Record<DashboardTone, [string, string]> = {
+  danger: ["text-[color:var(--p-danger-text)]", "Vencido o rechazado"],
+  warning: ["text-[color:var(--p-warning-text)]", "Pronto a vencer"],
+  info: ["app-text", ""], success: ["app-text", ""], neutral: ["app-text", ""],
+};
 
-function AttentionRow({ item }: { item: DashboardAttention }) {
+function PendingRow({ item }: { item: DashboardAttention }) {
+  const { text, action } = pendingText(item);
+  const [tone, note] = TONE_DOT[item.tone];
   const content = (
     <>
-      <span className={`min-w-[34px] rounded-md px-1.5 py-px text-center text-[15px] font-semibold tabular-nums ${PILL[item.tone]}`}>{item.count}</span>
-      <span className="min-w-0 flex-1 text-[13px]">{item.text}</span>
-      {item.href ? <ChevronRight size={15} className="app-muted shrink-0" /> : <span className="app-muted shrink-0 text-[11px]">Pantalla aún no disponible</span>}
+      <span className={`w-9 shrink-0 text-right text-[19px] font-semibold tabular-nums leading-none ${tone}`} title={note || undefined}>{item.count}</span>
+      <span className="min-w-0 flex-1 text-[14px] leading-snug">
+        {text}
+        {note && <span className="sr-only"> ({note})</span>}
+      </span>
+      {item.href && (
+        <span className="inline-flex shrink-0 items-center gap-0.5 text-[13px] font-medium text-[color:var(--p-brand-text)]">
+          {action}<ChevronRight size={15} aria-hidden="true" />
+        </span>
+      )}
     </>
   );
-  const row = "flex items-center gap-2.5 rounded-[9px] bg-[var(--app-surface-muted)] px-2.5 py-2";
+  const row = "flex min-h-[46px] items-center gap-3.5 py-2 pl-2 pr-5";
   return item.href
-    ? <Link href={item.href} className={`${row} transition-colors hover:bg-[var(--p-brand-soft)]`}>{content}</Link>
+    ? <Link href={item.href} className={`${row} transition-colors hover:bg-[var(--app-surface-muted)]`}>{content}</Link>
     : <div className={row}>{content}</div>;
 }
 
@@ -104,8 +119,8 @@ function HBars({ chart }: { chart: DashboardChart }) {
   return (
     <div className="grid gap-2">
       {rows.map((row) => (
-        <div key={row.label} className="grid grid-cols-[90px_1fr_auto] items-center gap-2.5 text-[12.5px] sm:grid-cols-[minmax(80px,130px)_1fr_auto]">
-          <span className="app-muted truncate" title={row.label}>{row.label}</span>
+        <div key={row.label} className="grid grid-cols-[104px_1fr_auto] items-center gap-2.5 text-[12.5px] sm:grid-cols-[116px_1fr_auto]">
+          <span className="app-muted truncate" title={rowLabel(row.label)}>{rowLabel(row.label)}</span>
           <span className="h-2.5 overflow-hidden rounded-[5px] bg-[var(--app-surface-muted)]">
             <span className={`block h-full rounded-[5px] ${FILL[row.tone ?? "info"]}`} style={{ width: `${(row.value / max) * 100}%` }} />
           </span>
@@ -150,225 +165,310 @@ function Columns({ chart }: { chart: DashboardChart }) {
   );
 }
 
+const isEmpty = (chart: DashboardChart) => !(chart.rows ?? []).some((row) => row.value);
+
 function ChartCard({ chart }: { chart: DashboardChart }) {
   return (
     <Card
-      title={chart.label}
-      actions={chart.href && !chart.locked ? <Link href={chart.href} className="text-[12px] font-medium text-[color:var(--p-brand-text)] hover:underline">Ver</Link> : undefined}
+      title={CHART_TITLES[chart.key] ?? chart.label}
+      actions={chart.href && !chart.locked ? <Link href={chart.href} className="text-[13px] font-medium text-[color:var(--p-brand-text)] hover:underline">Ver detalle</Link> : undefined}
     >
       {chart.locked ? (
-        <div className="app-muted flex flex-col items-center gap-1.5 py-6 text-center text-[13px]">
-          <Lock size={22} aria-hidden="true" />
-          <p>Este módulo no está incluido en el plan de tu empresa.</p>
-        </div>
+        <p className="app-muted flex items-center gap-2 py-4 text-[13px]"><Lock size={15} aria-hidden="true" />{NOT_IN_PLAN}</p>
+      ) : isEmpty(chart) ? (
+        <p className="app-muted py-4 text-[13px]">Todavía no hay datos para mostrar aquí.</p>
       ) : chart.type === "columns" ? <Columns chart={chart} /> : <HBars chart={chart} />}
     </Card>
   );
 }
 
-const ATTENTION_EXPORT: ExportColumn<DashboardAttention>[] = [
+/** Las herramientas de la persona, explicadas; «Ver todas» abre el catálogo por área con buscador. */
+function Tools({ menu, favorites, onToggle }: { menu: WorkMenuItem[]; favorites: string[]; onToggle: (href: string) => void }) {
+  const [all, setAll] = useState(false);
+  const [query, setQuery] = useState("");
+  const daily = favorites.flatMap((href) => menu.filter((item) => item.href === href));
+  const open = menu.filter((item) => !item.locked && item.superModule !== HOME_AREA);
+  const needle = query.trim().toLowerCase();
+  const found = open.filter((item) => !needle || `${item.label} ${item.hint} ${item.aka ?? ""} ${item.superModule}`.toLowerCase().includes(needle));
+  const areas = [...new Set(found.map((item) => item.superModule ?? ""))];
+
+  return (
+    <section aria-labelledby="home-tools" className="mb-5">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="home-tools" className="text-[15px] font-semibold">{all ? "Todas tus herramientas" : "Tus herramientas de cada día"}</h2>
+        <button type="button" aria-expanded={all} onClick={() => { setAll((value) => !value); setQuery(""); }} className="cursor-pointer text-[13px] font-medium text-[color:var(--p-brand-text)] hover:underline">
+          {all ? "Ver solo las de cada día" : `Ver todas (${open.length})`}
+        </button>
+      </div>
+
+      {!all ? (
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {daily.map((item) => {
+            const Icon = item.icon;
+            return (
+              <li key={item.href}>
+                <Link href={item.href} className="app-surface flex h-full items-start gap-3.5 rounded-lg border border-[color:var(--app-border)] px-4 py-3.5 transition-colors hover:border-[color:var(--p-accent)]">
+                  <Icon size={20} strokeWidth={1.8} className="mt-0.5 shrink-0 text-[color:var(--p-brand-text)]" />
+                  <span className="min-w-0">
+                    <strong className="block text-[14px] font-semibold leading-snug">{item.label}</strong>
+                    <span className="app-muted block text-[13px] leading-snug">{item.hint}</span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div className="app-surface rounded-lg border border-[color:var(--app-border)] p-5">
+          <label className="app-muted mb-1 flex h-10 max-w-[420px] items-center gap-2 rounded-md border border-[color:var(--p-field-border)] px-2.5 focus-within:border-[color:var(--p-accent)]">
+            <Search size={17} aria-hidden="true" />
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="¿Qué necesitas hacer?" aria-label="Buscar una herramienta" className="app-text min-w-0 flex-1 bg-transparent text-[14px] outline-none" />
+          </label>
+          <p className="app-muted mb-4 text-[12.5px]">Marca con la estrella las que usas más: quedan arriba en tu menú (hasta {MAX_FAVORITES}).</p>
+          <div className="gap-8 sm:columns-2 xl:columns-3">
+            {areas.map((area) => (
+              <div key={area} className="mb-5 break-inside-avoid">
+                <h3 className="border-b border-[color:var(--app-border)] pb-1.5 text-[13px] font-semibold">{area}</h3>
+                <ul>
+                  {found.filter((item) => item.superModule === area).map((item) => {
+                    const on = favorites.includes(item.href);
+                    return (
+                      <li key={item.href} className="flex items-start gap-1 py-1.5">
+                        <Link href={item.href} className="group min-w-0 flex-1">
+                          <span className="block text-[13.5px] font-medium leading-snug group-hover:underline">{item.label}</span>
+                          <span className="app-muted block text-[12.5px] leading-snug">{item.hint}</span>
+                        </Link>
+                        <button
+                          type="button" onClick={() => onToggle(item.href)} aria-pressed={on}
+                          aria-label={on ? `Quitar ${item.label} de Tu día a día` : `Agregar ${item.label} a Tu día a día`}
+                          title={on ? "Quitar de Tu día a día" : "Agregar a Tu día a día"}
+                          className={`grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded hover:bg-[var(--app-surface-muted)] ${on ? "text-[color:var(--p-brand-text)]" : "app-muted"}`}
+                        >
+                          <Star size={15} fill={on ? "currentColor" : "none"} />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+          {!found.length && <p className="app-muted text-[13px]">No hay una herramienta con esas palabras. Prueba con otras, por ejemplo «cobrar» o «visita».</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+const PENDING_EXPORT: ExportColumn<DashboardAttention>[] = [
   { label: "Cantidad", value: (row) => row.count, width: 12, kind: "number" },
-  { label: "Pendiente", value: (row) => row.text, width: 56 },
+  { label: "Pendiente", value: (row) => pendingText(row).text, width: 56 },
   {
     label: "Prioridad", value: (row) => ({ danger: "Urgente", warning: "Atención", info: "Pendiente", success: "Al día", neutral: "—" })[row.tone], width: 14,
     kind: "status", tone: (row) => row.tone,
   },
 ];
 
-type Recent = NonNullable<Dashboard["recent"]>[number];
-const RECENT_EXPORT: ExportColumn<Recent>[] = [
-  { label: "Fecha", value: (row) => dateTime(row.at), width: 22, kind: "center" },
-  { label: "Actor", value: (row) => row.actor, width: 26 },
-  { label: "Acción", value: (row) => row.action, width: 34 },
-  { label: "Entidad", value: (row) => row.entity ?? "", width: 24 },
-  { label: "Correlation ID", value: (row) => row.correlation_id ?? "", width: 38 },
-];
+/** Cuántos pendientes se ven sin desplegar. */
+const PENDING_SHOWN = 7;
 
-function initials(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
-}
-
-/** Panel de control (P-DASH-01): qué ocurre, qué requiere atención y qué resultados hay, según el rol. */
+/**
+ * Inicio (P-DASH-01): qué tiene que atender la persona, en qué etapa está el trabajo de la empresa y
+ * sus herramientas, según lo que su rol puede hacer.
+ */
 export default function DashboardView() {
-  const { can, loading: accessLoading } = useAccess();
+  const { can, permissions, modules = [], modulesOff = [], loading: accessLoading } = useAccess();
   const { toast, toasts } = useToasts();
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
-  const [exporting, setExporting] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [allPending, setAllPending] = useState(false);
   const [onboarding, setOnboarding] = useState<{ completed: boolean; current_step: number; dismissed: boolean } | null>(null);
+
+  const focus = workFocus(permissions, modules);
+  const menu = useMemo(() => visibleMenu(modules, modulesOff, permissions), [modules, modulesOff, permissions]);
+  const favorites = useFavorites(focus, menu);
 
   useEffect(() => {
     let cancelled = false;
     apiFetch<Dashboard>("/v1/dashboard")
       .then((response) => { if (!cancelled) { setData(response); setError(""); } })
-      .catch(() => { if (!cancelled) setError("No se pudo cargar el panel."); });
+      .catch(() => { if (!cancelled) setError("No se pudo cargar tu inicio."); });
     return () => { cancelled = true; };
   }, [reload]);
 
+  const isAdmin = can("tenant.manage");
   useEffect(() => {
-    if (accessLoading || !can("tenant.manage")) return;
+    if (accessLoading || !isAdmin) return;
     let cancelled = false;
     apiFetch<{ completed: boolean; current_step: number; dismissed: boolean }>("/v1/onboarding/status")
       .then((res) => { if (!cancelled) setOnboarding(res); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [accessLoading, can]);
+  }, [accessLoading, isAdmin]);
 
-  async function exportList<T>(key: string, name: string, title: string, columns: ExportColumn<T>[], rows: T[], format: "xlsx" | "csv", audit = false) {
-    setExporting(key);
+  async function exportPending(rows: DashboardAttention[], format: "xlsx" | "csv") {
+    setExporting(true);
     try {
-      // La actividad sale de la auditoría: exige su permiso de exportar y queda registrada.
-      if (audit) await recordExport("audit", format, rows.length, true);
-      if (format === "xlsx") await exportXlsx(name, title, columns, rows);
-      else exportCsv(name, columns, rows);
+      if (format === "xlsx") await exportXlsx("por-atender", "Por atender", PENDING_EXPORT, rows);
+      else exportCsv("por-atender", PENDING_EXPORT, rows);
     } catch {
       toast("No se pudo exportar.", "danger");
     } finally {
-      setExporting(null);
+      setExporting(false);
     }
   }
 
   if (error) return <Screen><Card><LoadError text={error} onRetry={() => setReload((n) => n + 1)} /></Card></Screen>;
 
-  if (!data) {
+  if (!data || accessLoading) {
     return (
       <Screen>
-        <div className="mb-5 h-[112px] animate-pulse rounded-[14px] bg-[var(--app-surface-muted)]" aria-busy="true" />
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
-          {[0, 1, 2, 3].map((n) => <div key={n} className="h-[86px] animate-pulse rounded-xl bg-[var(--app-surface-muted)]" />)}
+        <div className="mb-6 h-[52px] max-w-[420px] animate-pulse rounded-lg bg-[var(--app-surface-muted)]" aria-busy="true" />
+        <div className="mb-5 h-[96px] animate-pulse rounded-lg bg-[var(--app-surface-muted)]" />
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,6fr)]">
+          {[0, 1].map((n) => <div key={n} className="h-[280px] animate-pulse rounded-lg bg-[var(--app-surface-muted)]" />)}
         </div>
       </Screen>
     );
   }
 
   const { hero } = data;
-  const charts: ReactNode = data.charts.map((chart) => <ChartCard key={chart.key} chart={chart} />);
+  const pending = byUrgency(data.attention);
+  const shown = allPending ? pending : pending.slice(0, PENDING_SHOWN);
+  const urgent = pending.filter((item) => item.tone === "danger").length;
+  const actions = quickActions(focus, can, modules);
+  const stages = stagesOf(data.kpis, data.attention, can("billing.view") && modules.includes("FINANZAS"), kpiValue);
+  const used = new Set(stages.map((stage) => stage.key));
+  const figures = data.kpis.filter((kpi) => !used.has(kpi.key));
+  const order = CHART_ORDER[focus];
+  const rank = (key: string) => (order.includes(key) ? order.indexOf(key) : order.length);
+  const sorted = [...data.charts].sort((a, b) => Number(a.locked) - Number(b.locked) || Number(isEmpty(a)) - Number(isEmpty(b)) || rank(a.key) - rank(b.key));
+  // Con muchos pendientes, dos gráficos al costado para que las columnas queden parejas.
+  const beside = sorted.slice(0, Math.min(pending.length, PENDING_SHOWN) >= 6 && sorted[1] && !sorted[1].locked && !isEmpty(sorted[1]) ? 2 : 1);
+  // Los que aún no tienen datos no ocupan sitio: al costado queda uno para que se sepa qué saldrá ahí.
+  const charts = sorted.slice(beside.length).filter((chart) => !chart.locked && !isEmpty(chart));
+  const connections = data.health?.rows.filter((row) => row.status !== "UNAVAILABLE") ?? [];
+
+  const summary = !pending.length ? "No tienes nada pendiente."
+    : `Tienes ${pending.length === 1 ? "un asunto" : `${pending.length} asuntos`} por atender${urgent ? `, ${urgent === pending.length ? (urgent === 1 ? "y es urgente" : "todos urgentes") : urgent === 1 ? "uno urgente" : `${urgent} urgentes`}` : ""}.`;
+
+  const pendingCard: ReactNode = (
+    <Card title="Por atender" flush>
+      {pending.length ? (
+        <ul className="mt-2 divide-y divide-[color:var(--app-border)] border-t border-[color:var(--app-border)]">
+          {shown.map((item) => <li key={item.key}><PendingRow item={item} /></li>)}
+        </ul>
+      ) : (
+        <p className="app-muted flex items-center gap-2 px-5 pb-6 pt-4 text-[14px]">
+          <CheckCircle2 size={18} className="shrink-0 text-[color:var(--p-success-text)]" aria-hidden="true" /> Estás al día. Lo nuevo aparecerá aquí.
+        </p>
+      )}
+      {pending.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[color:var(--app-border)] px-3.5 py-2">
+          <ExportButtons total={pending.length} busy={exporting} onExport={(format) => exportPending(pending, format)} />
+          {pending.length > PENDING_SHOWN && (
+            <button type="button" onClick={() => setAllPending((value) => !value)} className="cursor-pointer px-1.5 text-[13px] font-medium text-[color:var(--p-brand-text)] hover:underline">
+              {allPending ? "Ver menos" : `Ver los ${pending.length}`}
+            </button>
+          )}
+        </div>
+      )}
+    </Card>
+  );
 
   return (
     <Screen>
-      <h1 className="sr-only">Panel de control</h1>
-
-      <section
-        className={`relative mb-5 flex flex-wrap items-center gap-5 overflow-hidden rounded-[14px] px-5 py-5 text-[#fff] sm:px-7 sm:py-[26px] ${SHADOW}`}
-        style={{ background: "radial-gradient(circle at 85% 30%, rgb(255 255 255 / .14), transparent 45%), var(--side-bg)" }}
-      >
-        <span aria-hidden="true" className="pointer-events-none absolute -right-[60px] -top-[60px] h-[260px] w-[260px] rounded-full border-[40px] border-white/5" />
-        <div className="relative z-[1] min-w-0 flex-[1_1_320px]">
-          <h2 className="text-[19px] font-semibold sm:text-[22px]">Hola, {hero.name.split(" ")[0]}</h2>
-          <p className="mt-1 text-[13px] opacity-90">
-            {[hero.role, hero.company].filter(Boolean).join(" · ")} · datos al {today()}
-          </p>
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-semibold leading-tight sm:text-[26px]">{greeting()}, {hero.name.split(" ")[0]}</h1>
+          <p className="app-muted mt-1 text-[14px]">{today()}. {summary}</p>
         </div>
-        {hero.cta && (
-          <div className="relative z-[1] flex flex-wrap gap-2">
-            <Link href={hero.cta.href} className="inline-flex h-[38px] items-center gap-[7px] whitespace-nowrap rounded-[9px] bg-[#fff] px-4 text-[13px] font-semibold text-[#0F5A82] transition-colors hover:bg-[#E3F2FA]">
-              <Plus size={16} /> {hero.cta.label}
-            </Link>
+        {actions.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+            {actions.map((action, index) => (
+              <Link key={action.href} href={action.href} className={`${btnClass(index === 0 ? "primary" : "secondary")} ${index === 0 ? "order-last max-sm:order-first max-sm:w-full max-sm:justify-center" : "max-sm:flex-1 max-sm:justify-center"}`}>
+                {index === 0 && !action.href.startsWith("/campo") && <Plus size={16} aria-hidden="true" />} {action.label}
+              </Link>
+            ))}
           </div>
         )}
-      </section>
+      </div>
 
       {onboarding && !onboarding.completed && !onboarding.dismissed && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[color:var(--p-brand)] bg-[var(--p-brand-soft)] p-4 text-[color:var(--p-brand)] shadow-sm">
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--p-brand)] text-white shadow-sm">
-              <Sparkles size={20} />
-            </span>
-            <div>
-              <h4 className="text-[14px] font-semibold">Puesta en marcha de tu empresa (Paso {onboarding.current_step} de 7)</h4>
-              <p className="text-[12px] opacity-90">
-                Configura paso a paso sedes, usuarios, catálogo por rubro, series de comprobantes y cuentas bancarias.
-              </p>
-            </div>
+        <div className="app-surface mb-5 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg border border-[color:var(--app-border)] px-5 py-3.5">
+          <div className="min-w-0 flex-[1_1_300px]">
+            <p className="text-[14px] font-semibold">Termina de preparar tu empresa</p>
+            <p className="app-muted text-[13px]">Vas en el paso {onboarding.current_step} de 7: sedes, equipo, servicios, comprobantes y bancos.</p>
           </div>
-          <Link
-            href="/bienvenida"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--p-brand)] px-4 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
-          >
-            Continuar asistente <ChevronRight size={15} />
-          </Link>
+          <span role="progressbar" aria-label="Avance de la puesta en marcha" aria-valuemin={0} aria-valuemax={7} aria-valuenow={onboarding.current_step - 1} className="flex w-[154px] gap-1">
+            {[1, 2, 3, 4, 5, 6, 7].map((step) => <i key={step} className={`h-1.5 flex-1 rounded-sm ${step < onboarding.current_step ? "bg-[var(--p-accent)]" : "bg-[var(--p-neutral-soft)]"}`} />)}
+          </span>
+          <Link href="/bienvenida" className={btnClass("secondary")}>Continuar</Link>
         </div>
       )}
 
-      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
-        {data.kpis.length ? data.kpis.map((kpi) => <KpiCard key={kpi.key} kpi={kpi} />) : <p className="app-muted">Tu rol no tiene indicadores asignados.</p>}
-      </div>
+      {stages.length > 0 && <Pipeline stages={stages} />}
 
-      <div className="grid items-start gap-[18px] xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <Card title={<span className="inline-flex items-center gap-2"><AlertTriangle size={17} className="text-[color:var(--p-warning-text)]" /> Requiere tu atención</span>} flush>
-          <div className="px-5 pb-4 pt-2">
-            {data.attention.length ? (
-              <ul className="grid gap-1">
-                {data.attention.map((item) => <li key={item.key}><AttentionRow item={item} /></li>)}
-              </ul>
-            ) : (
-              <div className="app-muted flex flex-col items-center gap-1.5 py-6 text-center">
-                <CheckCircle2 size={24} className="text-[color:var(--p-success)]" />
-                <p>Nada pendiente dentro de tu alcance.</p>
-              </div>
-            )}
-            {data.scope.length > 0 && (
-              <p className="app-muted mt-2.5 text-[12px]">
-                Tu alcance: {data.scope.map((item, index) => (
-                  <span key={item.label}>{index > 0 && " · "}{item.label}: <b className="app-text font-semibold">{item.scope}</b></span>
-                ))}
-              </p>
-            )}
-          </div>
-          {data.attention.length > 0 && (
-            <div className="border-t border-[color:var(--app-border)] px-3.5 py-2.5">
-              <ExportButtons
-                total={data.attention.length} busy={exporting === "attention"}
-                onExport={(format) => exportList("attention", "requiere-tu-atencion", "Requiere tu atención", ATTENTION_EXPORT, data.attention, format)}
-              />
-            </div>
+      {beside.length ? (
+        <div className="grid items-start gap-x-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,6fr)]">
+          {pendingCard}
+          <div className="min-w-0">{beside.map((chart) => <ChartCard key={chart.key} chart={chart} />)}</div>
+        </div>
+      ) : pendingCard}
+
+      <Tools menu={menu} favorites={favorites.hrefs} onToggle={favorites.toggle} />
+
+      {(figures.length > 0 || charts.length > 0) && (
+        <section aria-labelledby="home-figures">
+          <h2 id="home-figures" className="mb-2.5 text-[15px] font-semibold">{focus === "direccion" ? "Cómo va el negocio" : "Tus resultados"}</h2>
+          {figures.length > 0 && (
+            <Kpis>
+              {figures.map((kpi) => (
+                <Kpi
+                  key={kpi.key} label={kpiLabel(kpi)}
+                  value={kpi.locked ? <Lock size={18} className="app-muted my-1" aria-label={NOT_IN_PLAN} /> : kpi.href ? <Link href={kpi.href} className="hover:underline">{kpiValue(kpi)}</Link> : kpiValue(kpi)}
+                  sub={kpi.locked ? NOT_IN_PLAN : kpiDetail(kpi)}
+                />
+              ))}
+            </Kpis>
           )}
-        </Card>
-        <div className="grid min-w-0">{charts}</div>
-      </div>
+          {charts.length > 0 && <div className={`grid items-start gap-x-5 ${charts.length > 1 ? "lg:grid-cols-2" : ""}`}>{charts.map((chart) => <ChartCard key={chart.key} chart={chart} />)}</div>}
+        </section>
+      )}
 
-      {data.health && (
-        <Card title="Qué está funcionando">
-          <ul className="grid">
-            {data.health.rows.map((row) => (
-              <li key={row.name} className="grid grid-cols-[10px_1fr_auto] items-center gap-2.5 border-b border-[color:var(--app-border)] py-2 last:border-b-0">
-                <span className={`h-[9px] w-[9px] rounded-full ${row.status === "ACTIVE" ? "bg-[var(--p-success)]" : row.status === "ERROR" ? "bg-[#E5484D]" : "bg-[var(--p-muted-text)]"}`} />
-                <span>{row.name}</span>
-                <small className="app-muted text-[12px]">{row.detail ?? row.status}</small>
+      {connections.length > 0 && (
+        <Card title="Conexión con otros sistemas">
+          <ul>
+            {connections.map((row) => (
+              <li key={row.name} className="flex items-center gap-2.5 border-b border-[color:var(--app-border)] py-2 text-[13.5px] last:border-b-0">
+                <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${row.status === "ACTIVE" ? "bg-[var(--p-success)]" : row.status === "ERROR" ? "bg-[var(--p-danger-text)]" : "bg-[var(--p-muted-text)]"}`} />
+                <span className="flex-1">{row.name}</span>
+                <span className="app-muted text-[13px]">{row.detail ?? (row.status === "ACTIVE" ? "Funcionando" : row.status === "ERROR" ? "Con error" : "En pausa")}</span>
               </li>
             ))}
           </ul>
         </Card>
       )}
 
-      {data.recent && (
-        <Card title="Actividad reciente (auditoría)" actions={<Link href="/audit" className="text-[12px] font-medium text-[color:var(--p-brand-text)] hover:underline">Ver todo</Link>} flush>
-          <div className="px-5 pb-2 pt-2">
-            {data.recent.length ? (
-              <ul className="grid">
-                {data.recent.map((row) => (
-                  <li key={row.id} className="flex gap-2.5 border-b border-[color:var(--app-border)] py-2 last:border-b-0">
-                    <span aria-hidden="true" className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full bg-[var(--p-brand-soft)] text-[10px] font-semibold text-[color:var(--p-brand-soft-text)]">{initials(row.actor)}</span>
-                    <div className="min-w-0 text-[13px]">
-                      <b className="font-semibold">{row.actor}</b> <span className="app-muted">{row.action}</span>
-                      {row.entity && <> <code className="rounded bg-[var(--app-surface-muted)] px-1.5 py-0.5 font-mono text-[11.5px]">{row.entity}</code></>}
-                      <small className="app-muted block text-[11.5px] [overflow-wrap:anywhere]">{dateTime(row.at)}{row.correlation_id ? ` · ${row.correlation_id}` : ""}</small>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="app-muted py-4">Sin actividad.</p>}
-          </div>
-          {data.recent.length > 0 && (
-            <div className="border-t border-[color:var(--app-border)] px-3.5 py-2.5">
-              <ExportButtons
-                permission="audit.export" total={data.recent.length} busy={exporting === "recent"}
-                onExport={(format) => exportList("recent", "actividad-reciente", "Actividad reciente", RECENT_EXPORT, data.recent ?? [], format, true)}
-              />
-            </div>
-          )}
+      {data.recent && data.recent.length > 0 && (
+        <Card title="Últimos movimientos" actions={<Link href="/audit" className="text-[13px] font-medium text-[color:var(--p-brand-text)] hover:underline">Ver historial</Link>}>
+          <ul>
+            {data.recent.map((row) => (
+              <li key={row.id} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-[color:var(--app-border)] py-2 text-[13.5px] last:border-b-0">
+                <span className="min-w-0"><b className="font-semibold">{row.actor}</b> <span className="app-muted">{row.action}</span></span>
+                <time dateTime={row.at} className="app-muted shrink-0 text-[12.5px]">{when(row.at)}</time>
+              </li>
+            ))}
+          </ul>
         </Card>
+      )}
+
+      {data.scope.some((item) => item.scope !== "Toda la empresa") && (
+        <p className="app-muted text-[12.5px]">
+          Lo que ves aquí: {data.scope.map((item) => `${item.label.replace(/^OT$/, "Órdenes de trabajo").toLowerCase()}, ${SCOPE_WORDS[item.scope] ?? item.scope.toLowerCase()}`).join("; ")}.
+        </p>
       )}
       {toasts}
     </Screen>

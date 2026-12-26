@@ -298,7 +298,7 @@ function PositionFormModal({
           <input
             type="checkbox" checked={form.active} disabled={mastered}
             onChange={(e) => setForm((current) => ({ ...current, active: e.target.checked }))}
-            className="h-4 w-4 accent-[color:var(--p-accent,#1B8FC9)]"
+            className="h-4 w-4 accent-[color:var(--p-accent)]"
           />
           <span>Activo</span>
         </label>

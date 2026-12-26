@@ -310,7 +310,7 @@ export function LoginPageSettings({
 
           <div className="mt-5">
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-              <span className="app-muted text-[12px] font-semibold uppercase tracking-[.04em]">Tarjetas informativas (hasta {MAX_CARDS})</span>
+              <span className="app-muted text-[12px] font-semibold">Tarjetas informativas (hasta {MAX_CARDS})</span>
               <span className="app-muted text-[12px]">Debajo de la bienvenida, en computadora. Opcionales.</span>
             </div>
             {errors.login_cards && <p className="mb-2 text-xs text-[color:var(--p-danger-text)]">{errors.login_cards}</p>}

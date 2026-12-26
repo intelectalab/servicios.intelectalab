@@ -165,12 +165,12 @@ function UserModal({
           {extraOptions.length > 0 && (
             <div className="flex min-w-0 flex-col gap-[5px] md:col-span-3">
               <span className="text-[12.5px] font-medium">Sedes adicionales</span>
-              <div className={`flex flex-wrap gap-x-4 gap-y-2 rounded-[9px] border border-[color:var(--p-field-border)] px-3 py-2.5 ${branchId ? "" : "opacity-55"}`}>
+              <div className={`flex flex-wrap gap-x-4 gap-y-2 rounded-md border border-[color:var(--p-field-border)] px-3 py-2.5 ${branchId ? "" : "opacity-55"}`}>
                 {extraOptions.map(([id, label]) => (
                   <label key={id} className={`flex items-center gap-2 ${branchId ? "cursor-pointer" : "cursor-not-allowed"}`}>
                     <input
                       type="checkbox"
-                      className="h-4 w-4 cursor-pointer rounded border-[color:var(--p-field-border)] accent-[#1B8FC9] disabled:cursor-not-allowed"
+                      className="h-4 w-4 cursor-pointer rounded border-[color:var(--p-field-border)] accent-[var(--p-accent)] disabled:cursor-not-allowed"
                       checked={Boolean(branchId) && extraBranchIds.includes(id)}
                       disabled={!branchId}
                       onChange={(e) => setExtraBranchIds((list) => (e.target.checked ? [...list, id] : list.filter((item) => item !== id)))}
@@ -224,7 +224,7 @@ function UserModal({
             <label className={`flex items-center gap-2 ${mfaForced ? "cursor-not-allowed" : "cursor-pointer"}`}>
               <input
                 type="checkbox"
-                className="h-[17px] w-[17px] accent-[#1B8FC9] disabled:cursor-not-allowed"
+                className="h-[17px] w-[17px] accent-[var(--p-accent)] disabled:cursor-not-allowed"
                 checked={mfa || mfaForced}
                 disabled={mfaForced}
                 onChange={(e) => setMfa(e.target.checked)}

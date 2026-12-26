@@ -164,7 +164,7 @@ export default function HrSyncView() {
           <Card>
             <div className="flex flex-wrap items-start gap-4">
               <div className="grid gap-1.5">
-                <span className="app-muted text-[10.5px] font-semibold uppercase tracking-[.04em]">Modo actual</span>
+                <span className="app-muted text-[12px] font-semibold">Modo actual</span>
                 <span
                   className={`inline-flex items-center rounded-lg px-3 py-1.5 text-[17px] font-semibold ${
                     active ? "bg-[var(--p-brand-soft)] text-[color:var(--p-brand-text)]" : "bg-[var(--p-neutral-soft)] text-[color:var(--p-neutral-text)]"
@@ -230,7 +230,7 @@ export default function HrSyncView() {
                   <input
                     className={INPUT} type="password" value={token} onChange={(e) => setToken(e.target.value)} maxLength={500} autoComplete="new-password"
                     disabled={saving}
-                    placeholder={connection?.has_token ? "Guardado en el Credential Vault — escribe uno nuevo para cambiarlo" : "El que te dio el SaaS de RRHH"}
+                    placeholder={connection?.has_token ? "Guardado en el Bóveda de claves — escribe uno nuevo para cambiarlo" : "El que te dio el SaaS de RRHH"}
                   />
                 </Field>
                 <div>
@@ -242,7 +242,7 @@ export default function HrSyncView() {
                 <CopyLine label="ID de conexión" value={connection?.id ?? null} hint={connection ? "RRHH lo envía en la cabecera X-Connection-Id." : "Se genera al guardar la conexión."} />
                 <CopyLine label="RUC de la empresa" value={status.tenant_ruc} />
                 <small className="app-muted text-xs">
-                  Clave de firma: {connection?.has_secret ? "guardada en el Credential Vault" : "se genera al guardar la conexión"}. Firma: <code className="font-mono">X-Signature: sha256=HMAC del cuerpo</code>.
+                  Clave de firma: {connection?.has_secret ? "guardada en el Bóveda de claves" : "se genera al guardar la conexión"}. Firma: <code className="font-mono">X-Signature: sha256=HMAC del cuerpo</code>.
                 </small>
               </div>
             </div>

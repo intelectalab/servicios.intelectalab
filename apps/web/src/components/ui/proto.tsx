@@ -23,7 +23,8 @@ import { useCardDrag } from "./sortable-cards";
  * para que el tema oscuro siga funcionando.
  */
 
-const SHADOW = "shadow-[0_1px_2px_rgba(16,24,40,.05),0_2px_8px_rgba(16,24,40,.06)]";
+// Las tarjetas se separan con una línea fina, sin sombra: menos relieve y más lectura.
+const SHADOW = "border border-[color:var(--app-border)]";
 
 export function Screen({ children }: { children: ReactNode }) {
   return <div className={`${poppins.className} app-text text-sm leading-[1.45]`}>{children}</div>;
@@ -34,7 +35,7 @@ export function PageHead({
   title, sub, actions, showTitle = false,
 }: { title: string; sub?: ReactNode; actions?: ReactNode; showTitle?: boolean }) {
   return (
-    <div className="mb-[18px] flex flex-wrap items-center justify-between gap-4">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
       <div className="min-w-0 flex-[1_1_380px]">
         <h1 className={showTitle ? "text-[19px] font-semibold leading-tight tracking-[-0.01em] sm:text-[22px]" : "sr-only"}>{title}</h1>
         {sub && <p className={`app-muted max-w-[78ch] text-[13px] ${showTitle ? "mt-1" : ""}`}>{sub}</p>}
@@ -51,12 +52,12 @@ export function Card({
   const drag = useCardDrag();
   return (
     <section
-      className={`app-surface mb-[18px] min-w-0 overflow-hidden rounded-xl outline outline-2 transition-[box-shadow,outline-color,scale] duration-200 ease-out ${
-        drag?.dragging ? "scale-[1.012] outline-[color:var(--p-accent,#1B8FC9)] shadow-[0_14px_34px_rgba(8,25,55,.22)]" : `outline-transparent ${SHADOW}`
+      className={`app-surface mb-[18px] min-w-0 overflow-hidden rounded-lg outline outline-2 -outline-offset-1 transition-[box-shadow,outline-color,scale] duration-200 ease-out ${
+        drag?.dragging ? "scale-[1.012] outline-[color:var(--p-accent)] shadow-[0_14px_34px_rgba(8,25,55,.22)]" : `outline-transparent ${SHADOW}`
       } ${className}`}
     >
       {title && (
-        <div className="flex items-start justify-between gap-2 px-5 pt-4">
+        <div className="flex items-start justify-between gap-2 px-5 pt-[18px]">
           <h2 className="min-w-0 text-[15px] font-semibold">{title}</h2>
           {actions && <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">{actions}</div>}
           {drag && (
@@ -84,15 +85,15 @@ export type BtnVariant = "primary" | "secondary" | "ghost" | "danger" | "danger-
 // Fondo, texto y borde van como utilidades (no con .app-surface / .app-muted): esas clases
 // ganan a las de "hover:" y el botón se quedaba sin reacción al pasar el cursor.
 const BTN_VARIANTS: Record<BtnVariant, string> = {
-  primary: "border-transparent bg-[var(--p-accent,#1B8FC9)] text-[color:var(--p-on-accent,#fff)] hover:bg-[var(--p-accent-hover,#1679AB)]",
-  secondary: "border-[color:var(--app-border)] bg-[var(--app-surface)] text-[color:var(--app-text)] hover:border-[color:var(--p-accent,#1B8FC9)] hover:bg-[var(--app-surface-muted)]",
+  primary: "border-transparent bg-[var(--p-accent)] text-[color:var(--p-on-accent)] hover:bg-[var(--p-accent-hover)]",
+  secondary: "border-[color:var(--app-border)] bg-[var(--app-surface)] text-[color:var(--app-text)] hover:border-[color:var(--p-accent)] hover:bg-[var(--app-surface-muted)]",
   ghost: "border-transparent bg-transparent text-[color:var(--app-muted)] hover:bg-[var(--app-surface-muted)] hover:text-[color:var(--app-text)]",
   danger: "border-transparent bg-[#E5484D] text-[#fff] hover:bg-[#D93A40]",
   "danger-ghost": "border-[color:var(--p-danger-line)] bg-transparent text-[color:var(--p-danger-text)] hover:bg-[var(--p-danger-soft)]",
 };
 
 export function btnClass(variant: BtnVariant = "primary", size: "md" | "sm" = "md", block = false) {
-  const sizing = size === "sm" ? "h-[30px] rounded-[7px] px-[11px] text-xs" : "h-[38px] rounded-[9px] px-4 text-[13px]";
+  const sizing = size === "sm" ? "h-[30px] rounded-[5px] px-[11px] text-xs" : "h-[38px] rounded-md px-4 text-[13px]";
   return `inline-flex cursor-pointer items-center gap-[7px] whitespace-nowrap border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${sizing} ${BTN_VARIANTS[variant]} ${block ? "w-full justify-center" : ""}`;
 }
 
@@ -155,7 +156,7 @@ const TONES: Record<Tone, string> = {
 /** Estado de un registro: píldora con punto. */
 export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center gap-[5px] whitespace-nowrap rounded-full py-0.5 pl-2 pr-2.5 text-[11.5px] font-semibold leading-normal ${TONES[tone]}`}>
+    <span className={`inline-flex items-center gap-[5px] whitespace-nowrap rounded py-0.5 pl-1.5 pr-2 text-[12px] font-medium leading-normal ${TONES[tone]}`}>
       <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
       {children}
     </span>
@@ -165,7 +166,7 @@ export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
 /** Etiqueta informativa (no es un estado): rectángulo sin punto. */
 export function Chip({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-semibold leading-normal ${TONES[tone]}`}>
+    <span className={`inline-flex items-center whitespace-nowrap rounded px-2 py-0.5 text-[12px] font-medium leading-normal ${TONES[tone]}`}>
       {children}
     </span>
   );
@@ -187,7 +188,7 @@ export function Who({ name }: { name?: string | null }) {
 
 export function Filters({ children }: { children: ReactNode }) {
   return (
-    <div role="search" className={`app-surface mb-4 flex flex-wrap items-center gap-2.5 rounded-xl px-3.5 py-3 ${SHADOW}`}>
+    <div role="search" className="mb-3 flex flex-wrap items-center gap-2.5">
       {children}
     </div>
   );
@@ -220,7 +221,7 @@ export function SearchInput({
   }, []);
 
   return (
-    <label className="app-muted flex h-10 flex-[1_1_260px] items-center sm:max-w-[360px] gap-2 rounded-[9px] border border-transparent bg-[var(--app-surface-muted)] px-2.5 focus-within:border-[color:var(--p-accent,#1B8FC9)] focus-within:bg-[var(--app-surface)]">
+    <label className="app-muted flex h-10 flex-[1_1_260px] items-center sm:max-w-[360px] gap-2 rounded-md border border-[color:var(--p-field-border)] bg-[var(--app-surface)] px-2.5 focus-within:border-[color:var(--p-accent)] focus-within:bg-[var(--app-surface)]">
       <Search size={18} className="shrink-0" />
       <input
         type="search"
@@ -258,7 +259,7 @@ export function FilterSelect({
           value={value}
           onChange={onChange}
           options={[["", `${label}: todos`], ...options]}
-          className="app-surface app-text h-10 w-full rounded-[9px] sm:w-auto sm:max-w-[220px] border border-[color:var(--app-border)] pl-2.5 pr-2 text-[13px] outline-none focus:border-[color:var(--p-accent,#1B8FC9)]"
+          className="app-surface app-text h-10 w-full rounded-md sm:w-auto sm:max-w-[220px] border border-[color:var(--app-border)] pl-2.5 pr-2 text-[13px] outline-none focus:border-[color:var(--p-accent)]"
         />
       </span>
     );
@@ -271,7 +272,7 @@ export function FilterSelect({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-label={label}
-        className="app-surface app-text h-10 w-full cursor-pointer rounded-[9px] sm:w-auto sm:max-w-[220px] border border-[color:var(--app-border)] pl-2.5 pr-7 text-[13px] outline-none focus:border-[color:var(--p-accent,#1B8FC9)]"
+        className="app-surface app-text h-10 w-full cursor-pointer rounded-md sm:w-auto sm:max-w-[220px] border border-[color:var(--app-border)] pl-2.5 pr-7 text-[13px] outline-none focus:border-[color:var(--p-accent)]"
       >
         <option value="">{label}: todos</option>
         {options.map(([optionValue, optionLabel]) => (
@@ -303,12 +304,12 @@ export function Tabs({
             aria-selected={on}
             onClick={() => onChange(key)}
             className={`-mb-px cursor-pointer whitespace-nowrap border-b-2 px-3 py-[9px] font-medium ${
-              on ? "border-[color:var(--p-accent,#1B8FC9)] text-[color:var(--p-brand-text)]" : "app-muted border-transparent hover:text-[var(--app-text)]"
+              on ? "border-[color:var(--p-accent)] text-[color:var(--p-brand-text)]" : "app-muted border-transparent hover:text-[var(--app-text)]"
             }`}
           >
             {label}
             {count != null && (
-              <span className={`ml-[5px] rounded-[9px] px-1.5 text-[11px] ${on ? "bg-[var(--p-accent,#1B8FC9)] text-[color:var(--p-on-accent,#fff)]" : "bg-[var(--app-surface-muted)]"}`}>
+              <span className={`ml-[5px] rounded-md px-1.5 text-[11px] ${on ? "bg-[var(--p-accent)] text-[color:var(--p-on-accent)]" : "bg-[var(--app-surface-muted)]"}`}>
                 {count}
               </span>
             )}
@@ -321,30 +322,35 @@ export function Tabs({
 
 type KpiTone = "brand" | "warning" | "success" | "danger";
 
-const KPI_TONES: Record<KpiTone, [string, string]> = {
-  brand: ["border-l-[color:var(--p-accent,#1B8FC9)]", "bg-[var(--p-brand-soft)] text-[color:var(--p-brand)]"],
-  warning: ["border-l-[#B26E00]", "bg-[var(--p-warning-soft)] text-[color:var(--p-warning-text)]"],
-  success: ["border-l-[#22A55A]", "bg-[var(--p-success-soft)] text-[color:var(--p-success)]"],
-  danger: ["border-l-[#E5484D]", "bg-[var(--p-danger-soft)] text-[#E5484D]"],
+// El color va solo en el ícono: la cifra se lee igual en todos y el rojo queda para lo que urge.
+const KPI_TONES: Record<KpiTone, string> = {
+  brand: "text-[color:var(--app-muted)]",
+  warning: "text-[color:var(--p-warning-text)]",
+  success: "text-[color:var(--p-success-text)]",
+  danger: "text-[color:var(--p-danger-text)]",
 };
 
 /** `row`: la fila compacta de las fichas del prototipo (indicadores sin ícono, todos en una línea). */
 export function Kpis({ children, row = false }: { children: ReactNode; row?: boolean }) {
-  return <div className={`mb-4 grid gap-3 ${row ? "grid-cols-[repeat(auto-fit,minmax(150px,1fr))]" : "grid-cols-[repeat(auto-fit,minmax(210px,1fr))]"}`}>{children}</div>;
+  // Una sola franja con divisiones, no una tarjeta por cifra. Cada celda dibuja su línea derecha e inferior.
+  return (
+    <div className={`app-surface mb-4 overflow-hidden rounded-lg ${SHADOW}`}>
+      <div className={`-mb-px -mr-px grid grid-cols-2 ${row ? "sm:grid-cols-[repeat(auto-fit,minmax(150px,1fr))]" : "sm:grid-cols-[repeat(auto-fit,minmax(190px,1fr))]"}`}>{children}</div>
+    </div>
+  );
 }
 
 export function Kpi({
   label, value, sub, icon, tone = "brand",
 }: { label: string; value: ReactNode; sub?: ReactNode; icon?: ReactNode; tone?: KpiTone }) {
-  const [border, iconTone] = KPI_TONES[tone];
   return (
-    <div className={`app-surface flex min-w-0 items-center gap-2.5 rounded-xl border-l-4 p-4 ${border} ${SHADOW}`}>
-      {icon && <span className={`grid h-[46px] w-[46px] shrink-0 place-items-center rounded-xl ${iconTone}`}>{icon}</span>}
-      <div className="grid min-w-0 flex-1 gap-0.5">
-        <span className="app-muted text-[10.5px] font-semibold uppercase tracking-[.04em]">{label}</span>
-        <span className="text-[21px] font-semibold leading-[1.15] tabular-nums sm:text-2xl">{value}</span>
-        {sub && <span className="app-muted text-[11.5px]">{sub}</span>}
-      </div>
+    <div className="grid min-w-0 content-start gap-1 border-b border-r border-[color:var(--app-border)] px-4 py-3.5">
+      <span className="app-muted flex items-start justify-between gap-2 text-[12.5px] leading-snug">
+        {label}
+        {icon && <span aria-hidden="true" className={`mt-px shrink-0 [&>svg]:h-4 [&>svg]:w-4 ${KPI_TONES[tone]}`}>{icon}</span>}
+      </span>
+      <span className="text-[20px] font-semibold leading-tight tabular-nums [overflow-wrap:anywhere] sm:text-[22px]">{value}</span>
+      {sub && <span className="app-muted text-[12px] leading-snug">{sub}</span>}
     </div>
   );
 }
@@ -362,8 +368,8 @@ export type Column<T> = {
   render: (row: T) => ReactNode;
 };
 
-export const TH = "app-muted whitespace-nowrap border-b border-[color:var(--app-border)] px-3.5 pb-3 pt-3.5 text-left text-[10.5px] font-semibold uppercase tracking-[.06em]";
-export const TD = "border-b border-[color:var(--app-border)] px-3.5 py-[13px] align-middle";
+export const TH = "app-muted whitespace-nowrap border-b border-[color:var(--app-border)] px-3.5 py-3 text-left text-[12px] font-medium";
+export const TD = "border-b border-[color:var(--app-border)] px-3.5 py-3 align-middle";
 const NUM = "text-right tabular-nums whitespace-nowrap";
 
 /** Orden pedido desde la cabecera de una tabla; `null` es el orden habitual del listado. */
@@ -385,7 +391,7 @@ export type Selection<T> = {
   onToggleAll: (rows: T[], checked: boolean) => void;
 };
 
-const CHECKBOX = "h-4 w-4 cursor-pointer rounded border-[color:var(--p-field-border)] accent-[color:var(--p-accent,#1B8FC9)]";
+const CHECKBOX = "h-4 w-4 cursor-pointer rounded border-[color:var(--p-field-border)] accent-[color:var(--p-accent)]";
 
 export function DataTable<T>({
   cols, rows, rowKey, onRowClick, selection, loading = false, empty = "No hay registros con estos filtros.", dense = false, tableId,
@@ -463,7 +469,7 @@ export function DataTable<T>({
                 tabIndex={onRowClick ? 0 : undefined}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 onKeyDown={onRowClick ? (event) => { if (event.key === "Enter" && event.target === event.currentTarget) onRowClick(row); } : undefined}
-                className={`[&:last-child>td]:border-b-0 ${selected ? "bg-[rgb(27_143_201/0.08)]" : ""} ${onRowClick ? "cursor-pointer hover:bg-[var(--app-surface-muted)]" : ""}`}
+                className={`[&:last-child>td]:border-b-0 ${selected ? "bg-[var(--p-brand-soft)]" : ""} ${onRowClick ? "cursor-pointer hover:bg-[var(--app-surface-muted)]" : ""}`}
               >
                 {selection && (
                   // El clic en la casilla no abre la ficha.
@@ -491,11 +497,11 @@ export function DataTable<T>({
 
 // --- Tabla de listado con columnas que se mueven e inmovilizan ----------------------
 
-const COL_MENU = "app-surface app-text fixed z-[250] w-56 rounded-xl border border-[color:var(--app-border)] p-1.5 text-left text-xs font-normal normal-case tracking-normal shadow-[0_20px_50px_rgba(8,25,55,.28)]";
+const COL_MENU = "app-surface app-text fixed z-[250] w-56 rounded-lg border border-[color:var(--app-border)] p-1.5 text-left text-xs font-normal normal-case tracking-normal shadow-[0_20px_50px_rgba(8,25,55,.28)]";
 const COL_MENU_ITEM = "flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-[var(--app-surface-muted)]";
 const CELL_BG = "bg-[var(--app-surface)]";
 const CELL_BG_HOVER = "bg-[var(--app-surface)] group-hover:bg-[var(--app-surface-muted)]";
-const CELL_BG_SELECTED = "bg-[color-mix(in_srgb,var(--p-accent,#1B8FC9)_13%,var(--app-surface))]";
+const CELL_BG_SELECTED = "bg-[color-mix(in_srgb,var(--p-accent)_13%,var(--app-surface))]";
 const COL_SEP = "\u0000";
 
 function readStoredList(key: string): string[] {
@@ -508,7 +514,7 @@ function readStoredList(key: string): string[] {
 }
 
 /**
- * La tabla de los listados, con el mismo manejo que la de Clientes y actores:
+ * La tabla de los listados, con el mismo manejo que la de Clientes y contactos:
  * cabecera y casillas siempre a la vista, columnas que se mueven arrastrando
  * (la primera no) y que se inmovilizan desde su menú. Inmovilizar cualquiera
  * inmoviliza también la primera, y queda a su lado. Se recuerda en el navegador.
@@ -747,7 +753,7 @@ function ColumnTable<T>({
                     </button>
                   </div>
                   {dropIndicator?.key === key && (
-                    <span aria-hidden="true" className={`pointer-events-none absolute top-0 z-[210] h-full w-1 rounded-full bg-[var(--p-accent,#1B8FC9)] ${dropIndicator.side === "left" ? "left-0" : "right-0"}`} />
+                    <span aria-hidden="true" className={`pointer-events-none absolute top-0 z-[210] h-full w-1 rounded-full bg-[var(--p-accent)] ${dropIndicator.side === "left" ? "left-0" : "right-0"}`} />
                   )}
                   {openMenu === key && createPortal(
                     <div ref={menuRef} style={place} className={`${poppins.className} ${COL_MENU}`}>
@@ -874,7 +880,7 @@ export function SelectionBar({
 
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-[color:var(--p-brand-line)] bg-[var(--p-brand-soft)] px-3.5 py-2 text-[13px] text-[color:var(--p-brand-soft-text)]">
-      <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[var(--p-accent,#1B8FC9)] px-1.5 text-xs font-semibold text-[color:var(--p-on-accent,#fff)]">{count}</span>
+      <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[var(--p-accent)] px-1.5 text-xs font-semibold text-[color:var(--p-on-accent)]">{count}</span>
       <span className="mr-auto font-medium">{count === 1 ? "fila seleccionada" : "filas seleccionadas"}</span>
       <Btn size="sm" disabled={busy} onClick={() => onExport("xlsx")} permission={permission}>
         <Upload size={14} />
@@ -920,8 +926,8 @@ function pageNumbers(page: number, lastPage: number) {
 
 const PAGE_BTN = "grid h-8 min-w-8 cursor-pointer place-items-center rounded-lg border px-1.5 text-[12.5px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40";
 // Sin "app-surface": esa clase gana a las de hover y el botón no cambiaba al pasar el cursor.
-const PAGE_BTN_IDLE = "border-[color:var(--app-border)] bg-[var(--app-surface)] text-[color:var(--app-text)] enabled:hover:border-[color:var(--p-accent,#1B8FC9)] enabled:hover:bg-[rgb(27_143_201/0.14)] enabled:hover:text-[color:var(--p-brand)] enabled:active:scale-90";
-const PAGE_BTN_ON = "border-[color:var(--p-accent,#1B8FC9)] bg-[var(--p-accent,#1B8FC9)] text-[color:var(--p-on-accent,#fff)]";
+const PAGE_BTN_IDLE = "border-[color:var(--app-border)] bg-[var(--app-surface)] text-[color:var(--app-text)] enabled:hover:border-[color:var(--p-accent)] enabled:hover:bg-[rgb(27_143_201/0.14)] enabled:hover:text-[color:var(--p-brand)] enabled:active:scale-90";
+const PAGE_BTN_ON = "border-[color:var(--p-accent)] bg-[var(--p-accent)] text-[color:var(--p-on-accent)]";
 
 /** Pie de un listado: exportar, "Mostrando X a Y de N", filas por página y páginas numeradas. */
 export function Pager({
@@ -969,7 +975,7 @@ export function Pager({
         <select
           value={perPage}
           onChange={(event) => onPerPage(Number(event.target.value))}
-          className="app-surface app-text h-8 cursor-pointer rounded-lg border border-[color:var(--app-border)] px-1.5 outline-none focus:border-[color:var(--p-accent,#1B8FC9)]"
+          className="app-surface app-text h-8 cursor-pointer rounded-lg border border-[color:var(--app-border)] px-1.5 outline-none focus:border-[color:var(--p-accent)]"
         >
           {PAGE_SIZES.map((size) => (
             <option key={size} value={size}>{size}</option>
@@ -1019,15 +1025,15 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`proto-pop-in app-surface app-text absolute left-1/2 top-[6vh] flex max-h-[88vh] -translate-x-1/2 flex-col overflow-hidden rounded-[14px] shadow-[0_20px_50px_rgba(8,25,55,.28)] ${width}`}
+        className={`proto-pop-in app-surface app-text absolute left-1/2 top-[6vh] flex max-h-[88vh] -translate-x-1/2 flex-col overflow-hidden rounded-lg shadow-[0_20px_50px_rgba(8,25,55,.28)] ${width}`}
       >
-        <header className="flex items-center justify-between gap-2.5 bg-[var(--p-accent,#1B8FC9)] px-[18px] py-3.5 text-[color:var(--p-on-accent,#fff)]">
+        <header className="flex items-center justify-between gap-2.5 bg-[var(--p-accent)] px-[18px] py-3.5 text-[color:var(--p-on-accent)]">
           <h3 className="text-base font-medium">{title}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="grid h-9 w-9 cursor-pointer place-items-center rounded-[10px] hover:bg-[rgb(255_255_255/0.12)]"
+            className="grid h-9 w-9 cursor-pointer place-items-center rounded-lg hover:bg-[rgb(255_255_255/0.12)]"
           >
             <X size={18} />
           </button>
@@ -1041,7 +1047,7 @@ export function Modal({
   );
 }
 
-export const INPUT = "app-surface app-text min-h-10 w-full rounded-[9px] border border-[color:var(--p-field-border)] px-2.5 py-2 text-[13.5px] outline-none focus:border-[color:var(--p-accent,#1B8FC9)] focus:shadow-[0_0_0_3px_rgba(27,143,201,.18)] disabled:bg-[var(--app-surface-muted)]";
+export const INPUT = "app-surface app-text min-h-10 w-full rounded-md border border-[color:var(--p-field-border)] px-2.5 py-2 text-[13.5px] outline-none focus:border-[color:var(--p-accent)] focus:shadow-[0_0_0_3px_var(--p-focus)] disabled:bg-[var(--app-surface-muted)]";
 
 export type SelectOption = { value: string; label: string; hint?: string; disabled?: boolean };
 
@@ -1179,7 +1185,7 @@ export function SearchSelect({
         <div
           ref={panel}
           style={box}
-          className={`${poppins.className} app-surface app-text fixed z-[350] flex flex-col overflow-hidden rounded-[10px] border border-[color:var(--app-border)] text-[13.5px] shadow-[0_14px_34px_rgba(8,25,55,.22)]`}
+          className={`${poppins.className} app-surface app-text fixed z-[350] flex flex-col overflow-hidden rounded-lg border border-[color:var(--app-border)] text-[13.5px] shadow-[0_14px_34px_rgba(8,25,55,.22)]`}
         >
           <div className="app-muted flex items-center gap-2 border-b border-[color:var(--app-border)] px-2.5">
             <Search size={16} className="shrink-0" />
@@ -1274,7 +1280,7 @@ export function StateTrack({
           {index > 0 && <i className="h-px w-2.5 bg-[var(--app-border)]" />}
           <span
             title={key}
-            className={`rounded-[10px] px-2 py-[3px] text-[11.5px] ${
+            className={`rounded-lg px-2 py-[3px] text-[11.5px] ${
               key === current
                 ? `font-bold shadow-[inset_0_0_0_2px_currentColor] ${TONES[tone]}`
                 : visited.includes(key)
@@ -1301,7 +1307,7 @@ export function Timeline({ items, empty = "Sin movimientos." }: { items: Timelin
       {items.map((item, index) => (
         <li key={item.key} className="relative flex gap-2.5 pb-3">
           {index < items.length - 1 && <span className="absolute bottom-[-2px] left-1 top-3 w-px bg-[var(--app-border)]" />}
-          <span className="relative mt-1.5 h-[9px] w-[9px] shrink-0 rounded-full bg-[var(--p-accent,#1B8FC9)]" />
+          <span className="relative mt-1.5 h-[9px] w-[9px] shrink-0 rounded-full bg-[var(--p-accent)]" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">{item.head}</div>
             <div className="app-muted text-[12.5px]">{item.meta}</div>
@@ -1339,7 +1345,7 @@ export function ExportButtons({
 export function Notice({ tone = "info", children }: { tone?: "info" | "warn"; children: ReactNode }) {
   const style = tone === "warn" ? "border-[color:var(--p-notice-line)] bg-[var(--p-notice-bg)] text-[color:var(--p-notice-text)]" : "border-[color:var(--p-brand-line)] bg-[var(--p-brand-soft)] text-[color:var(--p-brand-soft-text)]";
   return (
-    <div className={`mb-3.5 flex items-start gap-2.5 rounded-xl border px-3.5 py-[11px] ${style}`}>
+    <div className={`mb-3.5 flex items-start gap-2.5 rounded-lg border px-3.5 py-[11px] ${style}`}>
       {tone === "warn" ? <AlertCircle size={18} className="mt-px shrink-0" /> : <Info size={18} className="mt-px shrink-0" />}
       <div className="min-w-0">{children}</div>
     </div>
@@ -1372,7 +1378,7 @@ export function useToasts() {
   const node = (
     <div className={`${poppins.className} pointer-events-none fixed bottom-4 right-[18px] z-[400] grid w-[min(380px,calc(100vw-36px))] gap-2 text-sm`}>
       {toasts.map((item) => (
-        <div key={item.id} role="status" className="pointer-events-auto flex items-start gap-2.5 rounded-[10px] bg-[var(--p-toast-bg)] px-3.5 py-[11px] text-[#fff] shadow-[var(--p-toast-shadow)] outline outline-1 outline-[color:var(--p-toast-line)]">
+        <div key={item.id} role="status" className="pointer-events-auto flex items-start gap-2.5 rounded-lg bg-[var(--p-toast-bg)] px-3.5 py-[11px] text-[#fff] shadow-[var(--p-toast-shadow)] outline outline-1 outline-[color:var(--p-toast-line)]">
           {item.tone === "success" ? <Check size={18} className="shrink-0 text-[#6fd6a0]" /> : item.tone === "danger" ? <AlertCircle size={18} className="shrink-0 text-[#ff8b82]" /> : <Info size={18} className="shrink-0 text-[#f2bd6e]" />}
           <div>
             <strong className="font-semibold">{item.text}</strong>

@@ -390,15 +390,15 @@ export function HrEventsTables({ toast, reload, onChanged, failedOut }: { toast:
   const [direction, setDirection] = useState<"in" | "out">("in");
   return (
     <>
-      <div role="group" aria-label="Mensajes" className="mb-3 inline-flex rounded-[9px] border border-[color:var(--app-border)] p-[3px]">
+      <div role="group" aria-label="Mensajes" className="mb-3 inline-flex rounded-md border border-[color:var(--app-border)] p-[3px]">
         {([["in", "Recibidos"], ["out", failedOut ? `Enviados (${failedOut} fallidos)` : "Enviados"]] as const).map(([key, label]) => (
           <button
             key={key}
             type="button"
             aria-pressed={direction === key}
             onClick={() => setDirection(key)}
-            className={`h-8 cursor-pointer whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-medium ${
-              direction === key ? "bg-[var(--p-accent,#1B8FC9)] text-[color:var(--p-on-accent,#fff)]" : "app-muted hover:bg-[var(--app-surface-muted)]"
+            className={`h-8 cursor-pointer whitespace-nowrap rounded-[5px] px-3 text-[12.5px] font-medium ${
+              direction === key ? "bg-[var(--p-accent)] text-[color:var(--p-on-accent)]" : "app-muted hover:bg-[var(--app-surface-muted)]"
             }`}
           >
             {label}

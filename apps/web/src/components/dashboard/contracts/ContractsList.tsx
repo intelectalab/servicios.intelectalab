@@ -28,7 +28,7 @@ const COLUMNS: Column<Contract>[] = [
   },
   { label: "Cliente", sortKey: "customer", filter: "text", render: (contract) => customerName(contract.customer) },
   { label: "Vigencia", sortKey: "start_date", filter: "date", render: (contract) => <span className="whitespace-nowrap">{validity(contract)}</span> },
-  { label: "SLA", sortKey: "sla", render: (contract) => <Chip tone={contract.sla_level === "PREMIUM" ? "accent" : "neutral"}>{slaLabel(contract.sla_level)}</Chip> },
+  { label: "Atención", sortKey: "sla", render: (contract) => <Chip tone={contract.sla_level === "PREMIUM" ? "accent" : "neutral"}>{slaLabel(contract.sla_level)}</Chip> },
   { label: "Valor", sortKey: "total", filter: "number", num: true, render: (contract) => money(contract.total_value, contract.currency) },
   {
     label: "Estado", sortKey: "status", filter: { top: "Estado" },
@@ -46,7 +46,7 @@ const EXPORT_COLUMNS: ExportColumn<Contract>[] = [
   { label: "Documento", value: (contract) => customerDocument(contract.customer), width: 20 },
   { label: "Inicio", value: (contract) => (contract.start_date ? shortDate(contract.start_date) : ""), width: 15, kind: "center" },
   { label: "Fin", value: (contract) => (contract.end_date ? shortDate(contract.end_date) : ""), width: 15, kind: "center" },
-  { label: "SLA", value: (contract) => slaLabel(contract.sla_level), width: 12, kind: "center" },
+  { label: "Atención", value: (contract) => slaLabel(contract.sla_level), width: 12, kind: "center" },
   { label: "Moneda", value: (contract) => contract.currency, width: 10, kind: "center" },
   { label: "Valor", value: (contract) => Number(contract.total_value), width: 16, kind: "money", currency: (contract) => contract.currency },
   {

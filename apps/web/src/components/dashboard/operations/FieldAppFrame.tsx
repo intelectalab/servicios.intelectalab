@@ -7,7 +7,7 @@ import { LayoutGrid, LogOut, Moon, Sun, Wifi, WifiOff } from "lucide-react";
 import { Btn, Modal } from "@/components/ui/proto";
 import { useFieldMode } from "@/lib/field-mode";
 
-const BAR_BUTTON = "grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-[10px] text-[#fff] transition hover:bg-[rgba(255,255,255,.16)] disabled:cursor-wait disabled:opacity-60";
+const BAR_BUTTON = "grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-lg text-[#fff] transition hover:bg-[rgba(255,255,255,.16)] disabled:cursor-wait disabled:opacity-60";
 
 /**
  * Marco de la app de campo a pantalla completa (técnico, app instalada o navegador del teléfono):
@@ -49,13 +49,13 @@ export function FieldAppFrame({
   }
 
   return (
-    <div className="app-page min-h-dvh">
+    <div className="app-page app-font min-h-dvh">
       <div className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col bg-[var(--app-bg,var(--app-surface-muted))]" data-field-app="full">
-        <header className="sticky top-0 z-[100] bg-[#1B8FC9] text-[#fff] shadow-[0_2px_10px_rgba(8,25,55,.18)]" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+        <header className="sticky top-0 z-[100] bg-[var(--p-accent)] text-[#fff] shadow-[0_2px_10px_rgba(8,25,55,.18)]" style={{ paddingTop: "env(safe-area-inset-top)" }}>
           <div className="flex items-center gap-1 px-3 pt-2">
             <div className="mr-auto flex min-w-0 items-center">
               {tenantLogo ? (
-                <span className="flex h-9 max-w-[150px] items-center rounded-[9px] bg-[#fff] px-2 py-1">
+                <span className="flex h-9 max-w-[150px] items-center rounded-md bg-[#fff] px-2 py-1">
                   {/* eslint-disable-next-line @next/next/no-img-element -- data URL del logo de la empresa. */}
                   <img src={tenantLogo} alt={tenantName ? `Logo de ${tenantName}` : "Logo de la empresa"} className="max-h-7 max-w-full object-contain" />
                 </span>
@@ -90,8 +90,8 @@ export function FieldAppFrame({
             </div>
             <button
               type="button" onClick={onToggleNetwork} disabled={busy}
-              className={`h-10 shrink-0 cursor-pointer whitespace-nowrap rounded-[9px] border px-3 text-[12.5px] font-medium disabled:cursor-wait disabled:opacity-60 ${
-                offline ? "border-[#fff] bg-[#fff] text-[#1B8FC9]" : "border-[rgba(255,255,255,.35)] bg-[rgba(255,255,255,.14)] text-[#fff]"
+              className={`h-10 shrink-0 cursor-pointer whitespace-nowrap rounded-md border px-3 text-[12.5px] font-medium disabled:cursor-wait disabled:opacity-60 ${
+                offline ? "border-[#fff] bg-[#fff] text-[color:var(--p-brand-text)]" : "border-[rgba(255,255,255,.35)] bg-[rgba(255,255,255,.14)] text-[#fff]"
               }`}
             >
               {offline ? "Volver a conectar" : "Trabajar sin conexión"}

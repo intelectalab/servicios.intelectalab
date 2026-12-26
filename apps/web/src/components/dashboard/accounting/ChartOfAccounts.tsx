@@ -18,7 +18,7 @@ import type { AccountType, AccountingAccount, AccountingPeriod, FiscalYear, Post
 type Tab = "PCGE" | "RULES" | "PER";
 type Toast = ReturnType<typeof useToasts>["toast"];
 
-const TH = "app-muted whitespace-nowrap border-b border-[color:var(--app-border)] px-3.5 pb-2.5 pt-3 text-left text-[10.5px] font-semibold uppercase tracking-[.06em]";
+const TH = "app-muted whitespace-nowrap border-b border-[color:var(--app-border)] px-3.5 pb-2.5 pt-3 text-left text-[12px] font-semibold";
 const TD = "border-b border-[color:var(--app-border)] px-3.5 py-2 align-middle";
 
 const ACCOUNT_EXPORT: ExportColumn<AccountingAccount>[] = [
@@ -226,12 +226,12 @@ function AccountModal({ account, onClose, onSaved }: { account: AccountingAccoun
         </div>
         {account ? (
           <label className="relative flex items-center gap-2 self-end pb-2 text-[13px]">
-            <input type="checkbox" className="h-4 w-4 accent-[#1B8FC9]" checked={active} onChange={(event) => setActive(event.target.checked)} />
+            <input type="checkbox" className="h-4 w-4 accent-[var(--p-accent)]" checked={active} onChange={(event) => setActive(event.target.checked)} />
             Activa
           </label>
         ) : (
           <label className="relative flex items-center gap-2 self-end pb-2 text-[13px]">
-            <input type="checkbox" className="h-4 w-4 accent-[#1B8FC9]" checked={postable} onChange={(event) => setPostable(event.target.checked)} />
+            <input type="checkbox" className="h-4 w-4 accent-[var(--p-accent)]" checked={postable} onChange={(event) => setPostable(event.target.checked)} />
             Imputable
           </label>
         )}

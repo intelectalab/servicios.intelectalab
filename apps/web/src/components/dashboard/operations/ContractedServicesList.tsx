@@ -144,7 +144,7 @@ export default function ContractedServicesList() {
     else transition(service, move);
   }
 
-  /** Abre "Nueva OT" con el servicio ya elegido; las listas del formulario se piden al abrirlo. */
+  /** Abre "Nueva orden de trabajo" con el servicio ya elegido; las listas del formulario se piden al abrirlo. */
   function newOrder(service: ContractedService) {
     setOrdering(service);
     if (!options) {
@@ -189,7 +189,7 @@ export default function ContractedServicesList() {
       ),
     },
     { label: "Vigencia", sortKey: "start", filter: "date", render: (service) => <span className="sm:whitespace-nowrap">{contractedPeriod(service)}</span> },
-    { label: "OT", num: true, render: (service) => service.work_orders_count },
+    { label: "Orden", num: true, render: (service) => service.work_orders_count },
     {
       label: "Estado", sortKey: "status", filter: { top: "Estado" },
       render: (service) => {
@@ -211,7 +211,7 @@ export default function ContractedServicesList() {
             <>
               <Btn size="sm" variant="secondary" onClick={() => newOrder(service)} permission="work_orders.create">
                 <Plus size={13} />
-                <span>Nueva OT</span>
+                <span>Nueva orden de trabajo</span>
               </Btn>
               <Btn size="sm" variant="ghost" onClick={() => newProject(service)} permission="projects.create">Nuevo proyecto</Btn>
             </>
@@ -418,7 +418,7 @@ function ContractedServiceModal({
                 <>
                   <Btn variant="secondary" onClick={() => onNewOrder(service)} permission="work_orders.create">
                     <Plus size={15} />
-                    <span>Nueva OT</span>
+                    <span>Nueva orden de trabajo</span>
                   </Btn>
                   <Btn variant="ghost" onClick={() => onNewProject(service)} permission="projects.create">Nuevo proyecto</Btn>
                 </>

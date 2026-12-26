@@ -107,7 +107,7 @@ const TENANT_EXPORT: ExportColumn<TenantBackupRow>[] = [
 function Info({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="app-muted text-[11px] font-semibold uppercase tracking-[.05em]">{label}</dt>
+      <dt className="app-muted text-[12px] font-semibold">{label}</dt>
       <dd className="mt-0.5 truncate text-[13px] font-medium">{children}</dd>
     </div>
   );

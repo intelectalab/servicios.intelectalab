@@ -57,9 +57,13 @@ export type FontKey = "poppins" | "inter" | "source_sans" | "nunito_sans" | "sys
 export type ThemeChoice = "system" | "light" | "dark";
 export type LoginBackground = "lines" | "grid" | "dots" | "waves" | "plain" | "image";
 
+/*
+ * La clave «poppins» es la de fábrica que ya está guardada en todas las empresas: se conserva para no
+ * tocar sus datos, pero desde el rediseño (2026-12-23) muestra Libre Franklin, la letra del sistema.
+ */
 /** Tipografías incluidas en el sistema (lib/fonts.ts): su nombre y lo que va en --app-font. */
 export const FONTS: { key: FontKey; label: string; stack: string }[] = [
-  { key: "poppins", label: "Poppins (la de siempre)", stack: "var(--font-poppins)" },
+  { key: "poppins", label: "Libre Franklin (la del sistema)", stack: "var(--font-franklin)" },
   { key: "inter", label: "Inter", stack: "var(--font-inter)" },
   { key: "source_sans", label: "Source Sans 3", stack: "var(--font-source-sans)" },
   { key: "nunito_sans", label: "Nunito Sans", stack: "var(--font-nunito-sans)" },
@@ -325,11 +329,9 @@ export function brandVars(primaryHex: string, accentHex?: string | null): Record
   const darkSurfaceMuted = mix(primary, DARK_MUTED_BASE, 0.11);
   const darkBorder = mix(primary, DARK_BORDER_BASE, 0.16);
   const darkBrand = lightOn(primary, darkSurface, 4.5);
-  // Barra lateral teñida con el color de la empresa (oscurecido para garantizar contraste con texto blanco).
-  const sideTop = accent;
+  // Barra lateral de un solo tono, teñida con el color de la empresa (oscurecido para garantizar contraste con texto blanco).
   const sideMid = accent.map((v) => v * 0.85) as Rgb;
   const sideBot = accent.map((v) => v * 0.63) as Rgb;
-  const darkTop = mix(accent, DARK_BASE, 0.68);
   const darkMid = mix(accent, DARK_BASE, 0.52);
   const darkBot = mix(accent, DARK_PAGE_BASE, 0.36);
   return {
@@ -338,7 +340,7 @@ export function brandVars(primaryHex: string, accentHex?: string | null): Record
     "--bl-brand-soft": css(tint(primaryHex, 0.12)),
     "--bl-brand-soft-text": css(accent.map((v) => v * 0.78) as Rgb),
     "--bl-brand-line": css(tint(primaryHex, 0.32)),
-    "--bl-page": css(tint(primaryHex, 0.055)),
+    "--bl-page": css(tint(primaryHex, 0.035)),
     "--bl-surface-muted": css(tint(primaryHex, 0.035)),
     "--bl-border": css(mix(primary, [212, 218, 226], 0.16)),
     "--bl-chart-1": css(accent),
@@ -358,11 +360,11 @@ export function brandVars(primaryHex: string, accentHex?: string | null): Record
     "--bd-toast-line": css(mix(primary, [86, 98, 118], 0.25)),
     "--bd-chart-1": css(darkBrand),
     "--bd-chart-2": css(mix(darkBrand, DARK_BASE, 0.65)),
-    "--bl-side-bg": `linear-gradient(180deg, ${css(sideTop)} 0%, ${css(sideMid)} 22%, ${css(sideBot)} 100%)`,
-    "--bl-side-flyout": `linear-gradient(180deg, ${css(sideMid)} 0%, ${css(sideBot)} 100%)`,
+    "--bl-side-bg": css(sideBot),
+    "--bl-side-flyout": css(sideBot),
     "--bl-side-ring": css(sideMid),
-    "--bd-side-bg": `linear-gradient(180deg, ${css(darkTop)} 0%, ${css(darkMid)} 22%, ${css(darkBot)} 100%)`,
-    "--bd-side-flyout": `linear-gradient(180deg, ${css(darkMid)} 0%, ${css(darkBot)} 100%)`,
+    "--bd-side-bg": css(darkBot),
+    "--bd-side-flyout": css(darkBot),
     "--bd-side-active": `rgb(${accent.map(Math.round).join(" ")} / 0.55)`,
     "--bd-side-group-active": `rgb(${accent.map(Math.round).join(" ")} / 0.38)`,
     "--bd-side-ring": css(darkMid),

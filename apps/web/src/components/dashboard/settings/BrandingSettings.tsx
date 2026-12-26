@@ -77,7 +77,7 @@ function DocumentPreview({ branding, form, look }: { branding: Branding; form: F
           </div>
         </div>
         <div className="rounded-md py-2 pl-3 pr-2" style={{ background: css(tint(primary, 0.07)), borderLeft: `3px solid ${primary}` }}>
-          <span className="block text-[9px] font-bold uppercase" style={{ color: accent }}>Cliente</span>
+          <span className="block text-[12px] font-bold " style={{ color: accent }}>Cliente</span>
           Minera Los Andes S.A.C.
         </div>
         <div className="overflow-hidden rounded-md">
@@ -446,22 +446,22 @@ export default function BrandingSettings() {
 
           <Card title="Dónde se ve cada uno">
             <div className="grid gap-3 text-[12px]">
-              <span className="app-muted text-[12px] font-semibold uppercase tracking-[.04em]">Pestaña del navegador</span>
+              <span className="app-muted text-[12px] font-semibold">Pestaña del navegador</span>
               <div className="flex items-center gap-2 rounded-t-lg border border-b-0 border-[color:var(--app-border)] bg-[var(--app-surface-muted)] px-3 py-2">
                 {branding.favicon
                   // eslint-disable-next-line @next/next/no-img-element -- data URL del ícono limpio.
                   ? <img src={branding.favicon} alt="" className="h-4 w-4 rounded-sm" />
                   : <span className="grid h-4 w-4 place-items-center rounded-sm bg-[var(--p-accent)] text-[8px] font-bold text-[color:var(--p-on-accent)]" aria-hidden="true">{initials.slice(0, 1)}</span>}
-                <span className="app-text truncate">Panel de control · {branding.trade_name || branding.name}</span>
+                <span className="app-text truncate">Inicio · {branding.trade_name || branding.name}</span>
               </div>
-              <span className="app-muted text-[12px] font-semibold uppercase tracking-[.04em]">Documentos y fondos claros</span>
+              <span className="app-muted text-[12px] font-semibold">Documentos y fondos claros</span>
               <div className="grid h-16 place-items-center rounded-lg border border-[color:var(--app-border)] bg-[#fff] p-2">
                 {branding.logo
                   // eslint-disable-next-line @next/next/no-img-element -- data URL del logo limpio.
                   ? <img src={branding.logo} alt="" className="max-h-[46px] max-w-[180px] object-contain" />
                   : <span className="text-[12px] text-[#5B6575]">Sin logo: las iniciales de la empresa</span>}
               </div>
-              <span className="app-muted text-[12px] font-semibold uppercase tracking-[.04em]">Barra lateral, portal e ingreso</span>
+              <span className="app-muted text-[12px] font-semibold">Barra lateral, portal e ingreso</span>
               <div className="grid h-16 place-items-center rounded-lg p-2" style={{ background: "var(--side-bg, #0F5F86)" }}>
                 {branding.logo_dark ? (
                   // eslint-disable-next-line @next/next/no-img-element -- data URL del logo limpio.

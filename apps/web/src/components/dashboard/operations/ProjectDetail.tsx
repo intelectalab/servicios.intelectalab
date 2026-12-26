@@ -309,7 +309,7 @@ export default function ProjectDetail() {
                         checked={task.required_check_done}
                         disabled={!editable || busy}
                         onChange={(event) => act(`tasks/${task.id}/check`, "PATCH", { done: event.target.checked }, "Control actualizado")}
-                        className="mt-0.5 h-3.5 w-3.5 cursor-pointer accent-[#1B8FC9] disabled:cursor-not-allowed"
+                        className="mt-0.5 h-3.5 w-3.5 cursor-pointer accent-[var(--p-accent)] disabled:cursor-not-allowed"
                       />
                       <span>{task.required_check} <em className="not-italic text-[color:var(--p-danger-text)]" title="Obligatorio">*</em></span>
                     </label>

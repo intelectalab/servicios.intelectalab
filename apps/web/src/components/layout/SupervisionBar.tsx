@@ -52,7 +52,7 @@ export function SupervisionBar({ info, tenantName }: { info: SupervisionInfo; te
       className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[color:var(--p-notice-line)] bg-[var(--p-warning-soft)] px-4 py-2 text-xs text-[color:var(--p-warning-text)]"
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="inline-flex items-center gap-1 rounded bg-[var(--app-surface)] px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide">
+        <span className="inline-flex items-center gap-1 rounded bg-[var(--app-surface)] px-1.5 py-0.5 text-[12px] font-semibold">
           <Eye size={12} /> Modo supervisor
         </span>
         <span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenNew } from "@/lib/open-new";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle, Plus, Trash2, Upload } from "lucide-react";
@@ -65,6 +66,7 @@ export default function ActorsList() {
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [creating, setCreating] = useState<ActorKind | null>(null);
+  useOpenNew(() => setCreating("ORGANIZATION"), "core.manage");
   const [importing, setImporting] = useState(false);
   const [bulk, setBulk] = useState<{ type: "activate" | "deactivate"; ids: string[] } | null>(null);
   const [fieldModal, setFieldModal] = useState(false);
@@ -271,7 +273,7 @@ export default function ActorsList() {
       ];
       // La API comprueba el permiso de exportar y deja la exportación en auditoría.
       await recordExport("core", format, rows.length, Boolean(picked));
-      if (format === "xlsx") await exportXlsx("clientes-y-actores", "Clientes y actores", columns, rows);
+      if (format === "xlsx") await exportXlsx("clientes-y-actores", "Clientes y contactos", columns, rows);
       else exportCsv("clientes-y-actores", columns, rows);
       toast(`${rows.length} ${rows.length === 1 ? "fila exportada" : "filas exportadas"}`);
     } catch {
@@ -286,7 +288,7 @@ export default function ActorsList() {
   return (
     <Screen>
       <PageHead
-        title="Clientes y actores"
+        title="Clientes y contactos"
         actions={
           <>
             <Btn onClick={() => setCreating("ORGANIZATION")} permission="core.manage">
@@ -322,7 +324,7 @@ export default function ActorsList() {
           <>
             {selectedIds.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 border-b border-[color:var(--p-brand-line)] bg-[var(--p-brand-soft)] px-3.5 py-2 text-[13px] text-[color:var(--p-brand-soft-text)]">
-                <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[#1B8FC9] px-1.5 text-xs font-semibold text-[#fff]">{selectedIds.length}</span>
+                <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[var(--p-accent)] px-1.5 text-xs font-semibold text-[#fff]">{selectedIds.length}</span>
                 <span className="mr-auto font-medium">{selectedIds.length === 1 ? "fila seleccionada" : "filas seleccionadas"}</span>
                 <Btn size="sm" disabled={exporting} onClick={() => runExport("xlsx", selected)} permission="core.export">
                   <Upload size={14} />
@@ -409,7 +411,7 @@ export default function ActorsList() {
 
       {importing && (
         <ImportModal
-          title="Importar clientes y actores"
+          title="Importar clientes y contactos"
           endpoint="/v1/parties"
           templateName="plantilla_importacion_clientes_y_actores.xlsx"
           hint="Una fila por organización o persona, con sus roles. Si el documento ya existe no se duplica: se le agregan los roles que falten. Las columnas que agregues al final se vuelven columnas personalizadas."

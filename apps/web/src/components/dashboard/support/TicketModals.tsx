@@ -10,7 +10,7 @@ import type { TicketCategory, TicketDetail, TicketOptions, TicketPriority } from
 
 type Toast = (text: string, tone?: "success" | "danger" | "warning", detail?: string) => void;
 
-const NEW_CHANNELS: [string, string][] = [["PHONE", "Teléfono"], ["EMAIL", "Correo"], ["BACKOFFICE", "Backoffice"]];
+const NEW_CHANNELS: [string, string][] = [["PHONE", "Teléfono"], ["EMAIL", "Correo"], ["BACKOFFICE", "En oficina"]];
 const CATEGORY_OPTIONS = Object.entries(CATEGORIES) as [TicketCategory, string][];
 
 /** Nuevo ticket (modal del prototipo): cliente, canal, asunto, categoría y descripción; contrato y servicio opcionales. */
@@ -236,7 +236,7 @@ export function AssignTicketModal({
   );
 }
 
-/** Crear OT desde el ticket: sobre un servicio contratado activo del cliente. */
+/** Crear orden de trabajo desde el ticket: sobre un servicio contratado activo del cliente. */
 export function TicketWorkOrderModal({
   ticket, onClose, onSaved, toast,
 }: {
@@ -262,18 +262,18 @@ export function TicketWorkOrderModal({
 
   return (
     <Modal
-      title="Crear OT desde el ticket"
+      title="Crear orden de trabajo desde el ticket"
       size="sm"
       onClose={onClose}
       footer={
         <>
           <Btn variant="ghost" onClick={onClose}>Cancelar</Btn>
-          <Btn onClick={save} disabled={busy || !ticket.contracted_services.length} permission="work_orders.create">Crear OT</Btn>
+          <Btn onClick={save} disabled={busy || !ticket.contracted_services.length} permission="work_orders.create">Crear orden de trabajo</Btn>
         </>
       }
     >
       <div className="grid gap-3">
-        <Field label="Servicio contratado" required hint={ticket.contracted_services.length ? "La OT toma la plantilla de checklist del servicio, si tiene." : undefined}>
+        <Field label="Servicio contratado" required hint={ticket.contracted_services.length ? "La orden toma la plantilla de checklist del servicio, si tiene." : undefined}>
           {ticket.contracted_services.length ? (
             <PickSelect
               className={INPUT}

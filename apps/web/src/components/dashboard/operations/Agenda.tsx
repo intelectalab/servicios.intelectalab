@@ -83,10 +83,10 @@ function personColor(index: number): string {
   return `hsl(${PERSON_HUES[index % PERSON_HUES.length]} 62% ${index >= PERSON_HUES.length ? 62 : 48}%)`;
 }
 
-const SEG = "app-surface inline-flex h-[38px] items-center gap-0.5 rounded-[9px] border border-[color:var(--app-border)] p-[3px]";
+const SEG = "app-surface inline-flex h-[38px] items-center gap-0.5 rounded-md border border-[color:var(--app-border)] p-[3px]";
 const segButton = (on: boolean) =>
-  `inline-flex h-full cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 text-[12.5px] font-medium transition-colors ${
-    on ? "bg-[#1B8FC9] text-[#fff]" : "app-muted hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-text)]"
+  `inline-flex h-full cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[5px] px-2.5 text-[12.5px] font-medium transition-colors ${
+    on ? "bg-[var(--p-accent)] text-[#fff]" : "app-muted hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-text)]"
   }`;
 
 export default function Agenda() {
@@ -225,13 +225,13 @@ export default function Agenda() {
       <Filters>
         <div className="flex-[1_1_180px] sm:w-[240px] sm:flex-none">
           <PickSelect
-            className="app-surface app-text flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-[9px] border border-[color:var(--app-border)] px-2.5 text-left text-[13px] outline-none focus:border-[#1B8FC9]"
+            className="app-surface app-text flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-[color:var(--app-border)] px-2.5 text-left text-[13px] outline-none focus:border-[color:var(--p-accent)]"
             ariaLabel="Persona" searchable value={person} onChange={setPerson} disabled={!options}
             options={[["", "Persona: todos"], ...(options?.people ?? []).map((item): [string, string] => [item.id, item.name])]}
           />
         </div>
         <label className="inline-flex cursor-pointer items-center gap-2 text-[13px]">
-          <input type="checkbox" checked={showCancelled} onChange={(event) => setShowCancelled(event.target.checked)} className="h-4 w-4 cursor-pointer accent-[#1B8FC9]" />
+          <input type="checkbox" checked={showCancelled} onChange={(event) => setShowCancelled(event.target.checked)} className="h-4 w-4 cursor-pointer accent-[var(--p-accent)]" />
           <span>Ver cancelados{cancelledCount ? ` (${cancelledCount})` : ""}</span>
         </label>
         {absences.length > 0 && (
@@ -261,7 +261,7 @@ export default function Agenda() {
                 // Un clic en el hueco libre del día agenda ahí.
                 onClick={(event) => { if (canCreate && event.target === event.currentTarget) setForm({ day }); }}
                 className={`group app-surface grid content-start gap-1.5 rounded-xl border p-2 sm:min-h-[180px] ${canCreate ? "cursor-cell" : ""} ${
-                  isToday ? "border-[#1B8FC9] shadow-[inset_0_0_0_1px_#1B8FC9]" : "border-[color:var(--app-border)]"
+                  isToday ? "border-[color:var(--p-accent)] shadow-[inset_0_0_0_1px_var(--p-accent)]" : "border-[color:var(--app-border)]"
                 }`}
               >
                 <header className="app-muted pointer-events-none flex items-center justify-between gap-1 text-xs capitalize">
@@ -320,7 +320,7 @@ export default function Agenda() {
         </div>
       ) : (
         <div className={`app-surface overflow-hidden rounded-xl border border-[color:var(--app-border)] transition-opacity ${loading && week ? "opacity-60" : ""}`} aria-busy={loading}>
-          <div className="app-muted grid grid-cols-7 border-b border-[color:var(--app-border)] text-center text-[10.5px] font-semibold uppercase tracking-[.06em]">
+          <div className="app-muted grid grid-cols-7 border-b border-[color:var(--app-border)] text-center text-[12px] font-semibold">
             {days.slice(0, 7).map((day) => <span key={day.getDay()} className="px-1 py-2">{day.toLocaleDateString("es-PE", { weekday: "short" })}</span>)}
           </div>
           <div className="grid grid-cols-7">
@@ -344,14 +344,14 @@ export default function Agenda() {
                   <span className="flex flex-wrap items-center justify-between gap-0.5">
                     <strong
                       className={`grid h-6 min-w-6 place-items-center rounded-full px-1 text-[13px] font-semibold tabular-nums ${
-                        isToday ? "bg-[#1B8FC9] text-[#fff]" : outside ? "app-muted" : "app-text"
+                        isToday ? "bg-[var(--p-accent)] text-[#fff]" : outside ? "app-muted" : "app-text"
                       }`}
                     >
                       {day.getDate()}
                     </strong>
                     <span className="inline-flex items-center gap-0.5 sm:hidden">
                       {away.length > 0 && <CalendarOff size={12} className="text-[color:var(--p-warning-text)]" aria-hidden="true" />}
-                      {list.length > 0 && <span className="rounded-[9px] bg-[var(--p-brand-soft)] px-1.5 text-[11px] font-semibold tabular-nums text-[color:var(--p-brand-text)]">{list.length}</span>}
+                      {list.length > 0 && <span className="rounded-md bg-[var(--p-brand-soft)] px-1.5 text-[11px] font-semibold tabular-nums text-[color:var(--p-brand-text)]">{list.length}</span>}
                     </span>
                   </span>
                   {away.slice(0, 2).map((absence) => (

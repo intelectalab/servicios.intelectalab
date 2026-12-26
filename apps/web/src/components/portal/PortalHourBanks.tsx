@@ -76,8 +76,8 @@ function BankCard({ bank }: { bank: PortalHourBank }) {
                 ["Saldo", `${hours(current.remaining)} h`],
                 ["Consumo", pctText(current.pct)],
               ].map(([label, value]) => (
-                <div key={label} className="rounded-[9px] bg-[var(--app-surface-muted)] px-3 py-2">
-                  <span className="app-muted block text-[10.5px] font-semibold uppercase tracking-[.04em]">{label}</span>
+                <div key={label} className="rounded-md bg-[var(--app-surface-muted)] px-3 py-2">
+                  <span className="app-muted block text-[12px] font-semibold">{label}</span>
                   <span className="text-[16px] font-semibold tabular-nums">{value}</span>
                 </div>
               ))}

@@ -104,7 +104,7 @@ function BlockedContent() {
         </p>
 
         {retried && !checking && (
-          <p role="status" className="mt-3 rounded-[9px] bg-[var(--p-warning-soft)] px-3 py-2.5 text-[13px] text-[color:var(--p-notice-text)]">
+          <p role="status" className="mt-3 rounded-md bg-[var(--p-warning-soft)] px-3 py-2.5 text-[13px] text-[color:var(--p-notice-text)]">
             El acceso sigue sin estar disponible.
           </p>
         )}
@@ -115,7 +115,7 @@ function BlockedContent() {
               type="button"
               onClick={handleRetry}
               disabled={checking}
-              className="flex h-[42px] w-full items-center justify-center gap-2 rounded-[9px] bg-[#1B8FC9] text-[14px] font-semibold text-white transition-colors hover:bg-[#1679AB] disabled:opacity-60"
+              className="flex h-[42px] w-full items-center justify-center gap-2 rounded-md bg-[var(--p-accent)] text-[14px] font-semibold text-white transition-colors hover:bg-[var(--p-accent-hover)] disabled:opacity-60"
             >
               {checking ? <Loader2 size={16} className="animate-spin" /> : "Volver a intentar"}
             </button>
@@ -123,7 +123,7 @@ function BlockedContent() {
           <button
             type="button"
             onClick={handleLogout}
-            className="app-muted app-hover flex h-9 w-full items-center justify-center rounded-[9px] text-[13.5px] font-medium transition-colors"
+            className="app-muted app-hover flex h-9 w-full items-center justify-center rounded-md text-[13.5px] font-medium transition-colors"
           >
             Cerrar sesión
           </button>

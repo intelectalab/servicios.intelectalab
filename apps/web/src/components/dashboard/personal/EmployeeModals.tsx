@@ -28,7 +28,7 @@ export function useEmployeeOptions(toast: Toast) {
 type PersonMode = "existing" | "new";
 
 /**
- * Alta o edición de un trabajador. En el alta, la persona se elige de Clientes y actores o se
+ * Alta o edición de un trabajador. En el alta, la persona se elige de Clientes y contactos o se
  * escribe una nueva. Si lo mantiene el SaaS de RRHH, aquí solo se cambian el usuario y la sede.
  */
 export function EmployeeFormModal({
@@ -60,7 +60,7 @@ export function EmployeeFormModal({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
-  // Sin personas pendientes en Clientes y actores, se escribe una nueva.
+  // Sin personas pendientes en Clientes y contactos, se escribe una nueva.
   const people = options?.people ?? [];
   const effectiveMode: PersonMode = options && !people.length ? "new" : personMode;
 
@@ -149,20 +149,20 @@ export function EmployeeFormModal({
               <label className="relative inline-flex cursor-pointer items-center gap-2">
                 <input
                   type="radio" name="person-mode" checked={effectiveMode === "existing"} disabled={!people.length}
-                  onChange={() => setPersonMode("existing")} className="h-4 w-4 accent-[color:var(--p-accent,#1B8FC9)]"
+                  onChange={() => setPersonMode("existing")} className="h-4 w-4 accent-[color:var(--p-accent)]"
                 />
-                <span>Persona de Clientes y actores</span>
+                <span>Persona de Clientes y contactos</span>
               </label>
               <label className="relative inline-flex cursor-pointer items-center gap-2">
                 <input
                   type="radio" name="person-mode" checked={effectiveMode === "new"}
-                  onChange={() => setPersonMode("new")} className="h-4 w-4 accent-[color:var(--p-accent,#1B8FC9)]"
+                  onChange={() => setPersonMode("new")} className="h-4 w-4 accent-[color:var(--p-accent)]"
                 />
                 <span>Persona nueva</span>
               </label>
             </div>
             {effectiveMode === "existing" ? (
-              <Field label="Persona de Clientes y actores" required error={errors.party_id}>
+              <Field label="Persona de Clientes y contactos" required error={errors.party_id}>
                 <SearchSelect
                   value={partyId}
                   onChange={setPartyId}

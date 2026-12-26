@@ -224,7 +224,7 @@ export default function RecurringDetail() {
                 <Kv
                   rows={[
                     ["Frecuencia", frequencyLabel(instance.frequency, instance.interval_value)],
-                    ["Precio snapshot", `${money(instance.unit_price, currency)} × ${instance.quantity} (sin IGV)`],
+                    ["Precio acordado", `${money(instance.unit_price, currency)} × ${instance.quantity} (sin IGV)`],
                     ["Monto por ciclo", <strong key="amount" className="font-semibold tabular-nums">{money(instance.amount, currency)}</strong>],
                     [
                       "Próximo ciclo",

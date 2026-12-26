@@ -21,7 +21,7 @@ type ModuleRow = CatalogModule & { on: boolean; inPlan: boolean; hasPlan: boolea
 
 function Meter({ label, used, limit, unit = "" }: { label: string; used: number; limit: number | null; unit?: string }) {
   const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-  const color = pct >= 100 ? "bg-[#E5484D]" : pct >= 80 ? "bg-[#B26E00]" : "bg-[#1B8FC9]";
+  const color = pct >= 100 ? "bg-[#E5484D]" : pct >= 80 ? "bg-[#B26E00]" : "bg-[var(--p-accent)]";
   return (
     <div className="border-b border-[color:var(--app-border)] py-2.5 last:border-b-0">
       <div className="flex items-center justify-between gap-3">
@@ -551,9 +551,9 @@ export function TenantDetail({ id }: { id: string }) {
         >
           <div className="space-y-4 text-xs">
             {/* Cabecera resumen del plan */}
-            <div className="flex items-center justify-between rounded-[10px] border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] p-3.5">
+            <div className="flex items-center justify-between rounded-lg border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] p-3.5">
               <div>
-                <span className="app-muted block text-[11px] font-medium uppercase tracking-wider">Plan actual</span>
+                <span className="app-muted block text-[12px] font-medium">Plan actual</span>
                 <div className="mt-0.5 flex items-baseline gap-2">
                   <strong className="text-base font-semibold">{currentPlan?.name ?? sub?.plan}</strong>
                   <span className="font-mono text-xs text-[color:var(--app-muted)]">
@@ -616,9 +616,9 @@ export function TenantDetail({ id }: { id: string }) {
                       key={m}
                       type="button"
                       onClick={() => handleMonthsChange(m)}
-                      className={`rounded-[10px] border px-2.5 py-2 text-center transition cursor-pointer ${
+                      className={`rounded-lg border px-2.5 py-2 text-center transition cursor-pointer ${
                         active
-                          ? "border-[var(--p-accent,#1B8FC9)] bg-[var(--p-accent,#1B8FC9)] text-white shadow-xs font-medium"
+                          ? "border-[var(--p-accent)] bg-[var(--p-accent)] text-white shadow-xs font-medium"
                           : "border-[color:var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-muted)] text-[color:var(--app-text)]"
                       }`}
                     >

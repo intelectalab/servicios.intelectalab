@@ -64,7 +64,7 @@ const SERVICE_COLUMNS: Column<ContractedService>[] = [
     render: (service) => <Badge tone={SERVICE_STATUS[service.status]?.[1] ?? "neutral"}>{SERVICE_STATUS[service.status]?.[0] ?? service.status}</Badge>,
   },
   {
-    label: "OT / proyectos",
+    label: "Órdenes y proyectos",
     render: (service) => <span className="whitespace-nowrap">{Number(service.work_orders_count)} OT · {Number(service.projects_count)} proy.</span>,
   },
 ];
@@ -144,7 +144,7 @@ function EditModal({ contract, onClose, onSaved }: { contract: Contract; onClose
           <Field label="Fin" required error={errors.end_date}>
             <input className={INPUT} type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
           </Field>
-          <Field label="Nivel de servicio (SLA)" error={errors.sla_level}>
+          <Field label="Nivel de atención" error={errors.sla_level}>
             <select className={INPUT} value={sla} onChange={(e) => setSla(e.target.value)}>
               {Object.entries(SLA_LEVELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
@@ -440,7 +440,7 @@ export default function ContractDetail() {
           {
             id: "lines",
             node: (
-              <Card title="Líneas contratadas (snapshot copiado de la cotización)">
+              <Card title="Lo que incluye el contrato">
                 <div className="proto-tbl-wrap -mx-3 overflow-x-auto sm:-mx-5">
                   <table className="proto-tbl w-full border-collapse text-[13px]">
                     <thead>
@@ -676,7 +676,7 @@ export default function ContractDetail() {
           <label className="mt-3 flex cursor-pointer items-start gap-2.5">
             <input
               type="checkbox"
-              className="mt-0.5 h-[17px] w-[17px] accent-[#1B8FC9]"
+              className="mt-0.5 h-[17px] w-[17px] accent-[var(--p-accent)]"
               checked={generate}
               onChange={(e) => setGenerate(e.target.checked)}
             />

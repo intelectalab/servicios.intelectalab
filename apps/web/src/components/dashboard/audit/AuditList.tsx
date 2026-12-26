@@ -47,7 +47,7 @@ const RECORD_LINKS: Record<string, { path: string; permission: string }> = {
 };
 
 const CODE = "rounded bg-[var(--app-surface-muted)] px-1.5 py-0.5 font-mono text-[12px] [overflow-wrap:anywhere]";
-const PRE = "max-h-[320px] overflow-auto whitespace-pre-wrap rounded-[9px] border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] p-3 font-mono text-[12px] leading-relaxed [overflow-wrap:anywhere]";
+const PRE = "max-h-[320px] overflow-auto whitespace-pre-wrap rounded-md border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] p-3 font-mono text-[12px] leading-relaxed [overflow-wrap:anywhere]";
 
 /** Fecha con segundos: en auditoría importa el orden exacto. */
 const dateTime = (value: string) => new Date(value).toLocaleString("es-PE", { dateStyle: "medium", timeStyle: "medium" });
@@ -83,7 +83,7 @@ const COLUMNS: Column<AuditEntry>[] = [
   },
   { label: "IP", sortKey: "ip", filter: "text", render: (entry) => <span className="whitespace-nowrap font-mono text-[12px]">{entry.ip_address ?? "—"}</span> },
   {
-    label: "Correlation", sortKey: "correlation", filter: "text",
+    label: "Código de seguimiento", sortKey: "correlation", filter: "text",
     render: (entry) => (entry.correlation_id ? <code className={`${CODE} whitespace-nowrap text-[11px]`} title={entry.correlation_id}>{shortId(entry.correlation_id)}</code> : "—"),
   },
 ];
@@ -98,7 +98,7 @@ const EXPORT_COLUMNS: ExportColumn<AuditEntry>[] = [
   { label: "ID del registro", value: (entry) => entry.entity_id ?? "", width: 38 },
   { label: "IP", value: (entry) => entry.ip_address ?? "", width: 16, kind: "center" },
   { label: "Navegador", value: (entry) => entry.user_agent ?? "", width: 40 },
-  { label: "Correlation ID", value: (entry) => entry.correlation_id ?? "", width: 38 },
+  { label: "Código de seguimiento", value: (entry) => entry.correlation_id ?? "", width: 38 },
   { label: "Detalle", value: (entry) => cellJson(entry.metadata), width: 50 },
   { label: "Antes", value: (entry) => cellJson(entry.before), width: 50 },
   { label: "Después", value: (entry) => cellJson(entry.after), width: 50 },
@@ -144,7 +144,7 @@ function AuditEntryModal({ entry, onClose }: { entry: AuditEntry; onClose: () =>
           ["Fecha", dateTime(entry.at)],
           ["Dirección IP", entry.ip_address ?? "—"],
           entry.user_agent ? ["Navegador", <span key="agent" className="text-[12.5px]">{entry.user_agent}</span>] : null,
-          ["Correlation ID", entry.correlation_id ? <code className={CODE}>{entry.correlation_id}</code> : "—"],
+          ["Código de seguimiento", entry.correlation_id ? <code className={CODE}>{entry.correlation_id}</code> : "—"],
         ]}
       />
 
@@ -255,7 +255,7 @@ export default function AuditList() {
   if (denied) {
     return (
       <Screen>
-        <PageHead title="Auditoría" />
+        <PageHead title="Historial de cambios" />
         <Card>
           <div className="app-muted flex flex-col items-center gap-2 px-4 py-10 text-center">
             <Lock size={26} aria-hidden="true" />
@@ -268,7 +268,7 @@ export default function AuditList() {
 
   return (
     <Screen>
-      <PageHead title="Auditoría" />
+      <PageHead title="Historial de cambios" />
 
       <Filters>
         <SearchInput value={searchInput} onChange={setSearchInput} placeholder="Buscar acción, entidad, usuario o correlation_id" />

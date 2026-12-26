@@ -9,7 +9,7 @@ import {
   KeyRound,
   RotateCcw,
   LogOut,
-  Home,
+  ChevronRight,
   Moon,
   Sun,
   CircleHelp,
@@ -47,9 +47,9 @@ type HeaderProps = {
   onHelp?: () => void;
 };
 
-// Botón de ícono de la barra: color de la marca, igual en tema claro y oscuro.
+// Botón de ícono de la barra: neutro; el color de la marca queda para las acciones.
 const ICON_BUTTON =
-  "relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-[color:var(--p-brand)] transition-colors hover:bg-[var(--p-brand-soft)] active:scale-95";
+  "relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-[color:var(--app-muted)] transition-colors hover:bg-[var(--app-surface-muted)] hover:text-[color:var(--app-text)]";
 
 function initials(name: string) {
   return name
@@ -88,7 +88,7 @@ export default function Header({
   const userRole = user?.role ?? "Administrador";
   const userEmail = user?.email ?? "online";
   const avatar = (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--p-accent,#1B8FC9)] text-[12.5px] font-semibold text-[color:var(--p-on-accent,#fff)]">
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--p-accent)] text-[12.5px] font-semibold text-[color:var(--p-on-accent)]">
       {initials(userName)}
     </span>
   );
@@ -130,16 +130,15 @@ export default function Header({
 
       <div className="mr-auto min-w-0">
         <nav aria-label="Ruta" className="app-muted flex items-center gap-[5px] overflow-hidden whitespace-nowrap text-[11.5px]">
-          <Home size={13} className="shrink-0" />
           <span className="truncate">{tenantName ?? "IntelectaERP"}</span>
-          {currentGroup && (
+          {currentGroup && currentGroup !== currentSection && (
             <>
-              <span aria-hidden="true">·</span>
+              <ChevronRight size={12} aria-hidden="true" className="shrink-0 opacity-70" />
               <span className="truncate">{currentGroup}</span>
             </>
           )}
         </nav>
-        <h1 className="app-text truncate text-[17px] font-semibold leading-tight tracking-[-0.01em]">
+        <h1 className="app-text truncate text-[18px] font-semibold leading-tight">
           {currentSection}
         </h1>
       </div>
@@ -166,7 +165,7 @@ export default function Header({
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-haspopup="true"
             aria-expanded={menuOpen}
-            className="flex cursor-pointer items-center gap-2.5 rounded-xl py-1 pl-2.5 pr-1.5 transition-colors hover:bg-[var(--p-brand-soft)]"
+            className="flex cursor-pointer items-center gap-2.5 rounded-xl py-1 pl-2.5 pr-1.5 transition-colors hover:bg-[var(--app-surface-muted)]"
           >
             <span className="hidden text-right md:grid">
               <strong className="app-text text-[13px] font-medium leading-tight">{userName}</strong>

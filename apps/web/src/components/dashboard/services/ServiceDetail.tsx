@@ -184,7 +184,7 @@ export default function ServiceDetail() {
 
   const usageColumns: Column<NonNullable<Service["quotations"]>[number]>[] = [
     { label: "Cotización", render: (row) => row.quotation_number },
-    { label: "Precio snapshot", num: true, render: (row) => money(row.unit_price, row.currency) },
+    { label: "Precio acordado", num: true, render: (row) => money(row.unit_price, row.currency) },
     {
       label: "Estado",
       render: (row) => {

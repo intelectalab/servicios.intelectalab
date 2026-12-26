@@ -193,7 +193,7 @@ export default function ApprovalRulesView() {
                           <button key={role.id} type="button" disabled={!canManage} aria-pressed={on}
                             onClick={() => setLevels((l) => ({ ...l, [key]: { ...l[key], role_ids: on ? l[key].role_ids.filter((id) => id !== role.id) : [...l[key].role_ids, role.id] } }))}
                             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12.5px] transition-colors disabled:cursor-default ${
-                              on ? "border-[#1B8FC9] bg-[var(--p-brand-soft)] text-[color:var(--p-brand-text)]" : "border-[color:var(--app-border)] hover:bg-[var(--app-surface-muted)]"
+                              on ? "border-[color:var(--p-accent)] bg-[var(--p-brand-soft)] text-[color:var(--p-brand-text)]" : "border-[color:var(--app-border)] hover:bg-[var(--app-surface-muted)]"
                             }`}>
                             {on && <Check size={12} />}
                             {role.name}

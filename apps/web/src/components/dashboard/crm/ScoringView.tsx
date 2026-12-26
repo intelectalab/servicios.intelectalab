@@ -14,7 +14,7 @@ import type { ScoreGrade, Scoring, ScoringRule } from "@/types/crm";
 // Barra de cada grado, con los colores de estado del tema.
 const GRADE_BARS: Record<ScoreGrade, string> = {
   A: "bg-[var(--p-success)]",
-  B: "bg-[#1B8FC9]",
+  B: "bg-[var(--p-accent)]",
   C: "bg-[var(--p-warning-text)]",
   D: "bg-[var(--p-danger-text)]",
 };
@@ -50,7 +50,7 @@ export default function ScoringView() {
   if (error) {
     return (
       <Screen>
-        <PageHead title="Puntuación automática de leads" />
+        <PageHead title="Prioridad de leads" />
         <Card><LoadError text={error} onRetry={() => setReload((n) => n + 1)} /></Card>
         {toasts}
       </Screen>
@@ -60,7 +60,7 @@ export default function ScoringView() {
   if (!scoring) {
     return (
       <Screen>
-        <PageHead title="Puntuación automática de leads" />
+        <PageHead title="Prioridad de leads" />
         <Card><div className="h-48 animate-pulse rounded bg-[var(--app-surface-muted)]" aria-busy="true" /></Card>
         {toasts}
       </Screen>
@@ -113,7 +113,7 @@ export default function ScoringView() {
   return (
     <Screen>
       <PageHead
-        title="Puntuación automática de leads"
+        title="Prioridad de leads"
         actions={
           <>
             <ScopeNote resource="leads" />

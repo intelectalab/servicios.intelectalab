@@ -447,7 +447,7 @@ export default function OnboardingWizard() {
               de la empresa (<code className="rounded bg-[var(--app-surface-muted)] px-1 py-0.5">tenant.manage</code>).
             </p>
             <Link href="/dashboard" className="mt-2 text-[13px] font-medium text-[color:var(--p-brand)] hover:underline">
-              Ir al Panel de control
+              Ir al inicio
             </Link>
           </div>
         </Card>
@@ -797,7 +797,7 @@ export default function OnboardingWizard() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-[13px]">
                       <thead>
-                        <tr className="border-b border-[color:var(--app-border)] text-[11px] font-semibold uppercase tracking-wider text-[color:var(--app-muted)]">
+                        <tr className="border-b border-[color:var(--app-border)] text-[12px] font-semibold text-[color:var(--app-muted)]">
                           <th className="w-10 pb-2"></th>
                           <th className="pb-2">Código</th>
                           <th className="pb-2">Servicio</th>
@@ -947,7 +947,7 @@ export default function OnboardingWizard() {
                   <b>Conexión OSE:</b> IntelectaERP incluye integración con OSE Nubefact para validación inmediata de comprobantes.
                   Puedes configurar las credenciales de producción o pruebas desde{" "}
                   <Link href="/fiscal" target="_blank" className="text-[color:var(--p-brand)] hover:underline">
-                    Finanzas → Facturación electrónica ↗
+                    Caja e impuestos → Facturación electrónica ↗
                   </Link>.
                 </p>
               </div>
@@ -1111,7 +1111,7 @@ export default function OnboardingWizard() {
                 <div className="rounded-lg border border-[color:var(--app-border)] p-3">
                   <div className="flex items-center gap-2 text-[color:var(--p-brand)]">
                     <Building2 size={16} />
-                    <span className="text-[12px] font-semibold uppercase">Empresa</span>
+                    <span className="text-[12px] font-semibold ">Empresa</span>
                   </div>
                   <p className="mt-1 text-[13.5px] font-medium truncate">{status.tenant_info.trade_name}</p>
                   <small className="app-muted block text-[11px]">RUC: {status.tenant_info.ruc || "Registrado"}</small>
@@ -1120,7 +1120,7 @@ export default function OnboardingWizard() {
                 <div className="rounded-lg border border-[color:var(--app-border)] p-3">
                   <div className="flex items-center gap-2 text-[color:var(--p-brand)]">
                     <MapPin size={16} />
-                    <span className="text-[12px] font-semibold uppercase">Sedes</span>
+                    <span className="text-[12px] font-semibold ">Sedes</span>
                   </div>
                   <p className="mt-1 text-[13.5px] font-medium">{branches.length} sede(s) activa(s)</p>
                   <small className="app-muted block text-[11px]">Operación delimitada</small>
@@ -1129,7 +1129,7 @@ export default function OnboardingWizard() {
                 <div className="rounded-lg border border-[color:var(--app-border)] p-3">
                   <div className="flex items-center gap-2 text-[color:var(--p-brand)]">
                     <Users size={16} />
-                    <span className="text-[12px] font-semibold uppercase">Equipo</span>
+                    <span className="text-[12px] font-semibold ">Equipo</span>
                   </div>
                   <p className="mt-1 text-[13.5px] font-medium">{userCount} usuario(s)</p>
                   <small className="app-muted block text-[11px]">Administración activa</small>
@@ -1138,7 +1138,7 @@ export default function OnboardingWizard() {
                 <div className="rounded-lg border border-[color:var(--app-border)] p-3">
                   <div className="flex items-center gap-2 text-[color:var(--p-brand)]">
                     <Layers size={16} />
-                    <span className="text-[12px] font-semibold uppercase">Catálogo</span>
+                    <span className="text-[12px] font-semibold ">Catálogo</span>
                   </div>
                   <p className="mt-1 text-[13.5px] font-medium">{status.stats.services_count} servicio(s)</p>
                   <small className="app-muted block text-[11px]">Plantillas aplicadas</small>
@@ -1147,7 +1147,7 @@ export default function OnboardingWizard() {
                 <div className="rounded-lg border border-[color:var(--app-border)] p-3">
                   <div className="flex items-center gap-2 text-[color:var(--p-brand)]">
                     <Receipt size={16} />
-                    <span className="text-[12px] font-semibold uppercase">Facturación</span>
+                    <span className="text-[12px] font-semibold ">Facturación</span>
                   </div>
                   <p className="mt-1 text-[13.5px] font-medium">{seriesInvoice} / {seriesReceipt}</p>
                   <small className="app-muted block text-[11px]">Series configuradas</small>
@@ -1156,7 +1156,7 @@ export default function OnboardingWizard() {
                 <div className="rounded-lg border border-[color:var(--app-border)] p-3">
                   <div className="flex items-center gap-2 text-[color:var(--p-brand)]">
                     <Landmark size={16} />
-                    <span className="text-[12px] font-semibold uppercase">Bancos</span>
+                    <span className="text-[12px] font-semibold ">Bancos</span>
                   </div>
                   <p className="mt-1 text-[13.5px] font-medium">{bankAccounts.length} cuenta(s)</p>
                   <small className="app-muted block text-[11px]">Listas para cotizar</small>

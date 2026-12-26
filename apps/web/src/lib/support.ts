@@ -89,7 +89,7 @@ export type SlaView = { label: string; tone: Tone; pct: number };
 
 /** Estado del SLA de resolución para mostrar: barra, texto y tono (los del prototipo). */
 export function slaView(sla: TicketSla, now = Date.now()): SlaView {
-  if (!sla.resolution_due_at || sla.status === "none") return { label: "Sin SLA (pendiente de triage)", tone: "neutral", pct: 0 };
+  if (!sla.resolution_due_at || sla.status === "none") return { label: "Sin plazo: falta clasificar", tone: "neutral", pct: 0 };
   const start = new Date(sla.started_at ?? sla.resolution_due_at).getTime();
   const due = new Date(sla.resolution_due_at).getTime();
   const end = sla.resolved_at ? new Date(sla.resolved_at).getTime() : sla.paused_at ? new Date(sla.paused_at).getTime() : now;

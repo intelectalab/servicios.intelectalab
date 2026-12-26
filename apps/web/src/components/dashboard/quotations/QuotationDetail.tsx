@@ -364,7 +364,7 @@ export default function QuotationDetail() {
           {
             id: "lines",
             node: (
-          <Card title="Líneas cotizadas (snapshot comercial)">
+          <Card title="Lo que incluye la cotización">
             <div className="proto-tbl-wrap -mx-3 overflow-x-auto sm:-mx-5">
               <table className="proto-tbl w-full border-collapse text-[13px]">
                 <thead>
@@ -562,7 +562,7 @@ export default function QuotationDetail() {
                       {approval.decision === "APPROVED" ? "Aprobada" : "Rechazada"}
                     </Badge>
                     <strong className="font-semibold">{approval.approver?.name ?? "—"}</strong>
-                    <span>· backoffice</span>
+                    <span>· equipo interno</span>
                     <small className="app-muted w-full text-xs">
                       {dateTime(approval.decided_at)}{approval.comments ? ` · ${approval.comments}` : ""}
                     </small>

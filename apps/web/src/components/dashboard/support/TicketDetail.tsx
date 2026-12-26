@@ -120,7 +120,7 @@ export default function TicketDetail() {
   const back = (
     <Link href="/tickets" className="app-muted mb-3 inline-flex items-center gap-1.5 text-[13px] hover:text-[var(--app-text)]">
       <ArrowLeft size={15} />
-      Tickets y SLA
+      Tickets de atención
     </Link>
   );
 
@@ -167,7 +167,7 @@ export default function TicketDetail() {
             {["OPEN", "TRIAGED", "REOPENED"].includes(status) && (
               <Btn onClick={() => setModal("triage")} permission="tickets.manage" disabled={busy}>
                 <Filter size={16} />
-                <span>{status === "TRIAGED" ? "Reclasificar" : "Clasificar (triage)"}</span>
+                <span>{status === "TRIAGED" ? "Reclasificar" : "Clasificar"}</span>
               </Btn>
             )}
             {!["OPEN", "CLOSED"].includes(status) && (
@@ -184,7 +184,7 @@ export default function TicketDetail() {
             {!ticket.work_order && !["OPEN", "CLOSED"].includes(status) && (
               <Btn variant="ghost" onClick={() => setModal("work-order")} permission="work_orders.create" disabled={busy}>
                 <Wrench size={16} />
-                <span>Crear OT</span>
+                <span>Crear orden de trabajo</span>
               </Btn>
             )}
             {!ticket.claim && ticket.contract && (
@@ -208,7 +208,7 @@ export default function TicketDetail() {
           {
             id: "sla",
             node: (
-              <Card title="SLA">
+              <Card title="Plazos de atención">
                 <SlaBig sla={ticket.sla} now={now} />
                 {policy && ticket.sla.resolution_due_at ? (
                   <Kv
@@ -241,7 +241,7 @@ export default function TicketDetail() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="app-muted text-[12.5px]">Las notas internas nunca se muestran en el portal.</span>
                   <label className="relative inline-flex cursor-pointer items-center gap-2 text-[12.5px]">
-                    <input type="checkbox" checked={showInternal} onChange={(e) => setShowInternal(e.target.checked)} className="h-4 w-4 accent-[#1B8FC9]" />
+                    <input type="checkbox" checked={showInternal} onChange={(e) => setShowInternal(e.target.checked)} className="h-4 w-4 accent-[var(--p-accent)]" />
                     <span>Mostrar notas internas</span>
                   </label>
                 </div>
@@ -267,7 +267,7 @@ export default function TicketDetail() {
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <label className="relative inline-flex cursor-pointer items-center gap-2 text-[13px]">
-                        <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} className="h-4 w-4 accent-[#1B8FC9]" />
+                        <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} className="h-4 w-4 accent-[var(--p-accent)]" />
                         <span>Nota interna</span>
                       </label>
                       <Btn onClick={send} permission="tickets.manage" disabled={busy}>Enviar</Btn>
@@ -321,7 +321,7 @@ export default function TicketDetail() {
                       ticket.contract ? (
                         <span key="contract">
                           {ticket.contract.visible ? <Link href={`/contracts/${ticket.contract.id}`} className={LINK}>{ticket.contract.number}</Link> : ticket.contract.number}
-                          {" · SLA "}{ticket.contract.sla_level === "PREMIUM" ? "Premium" : "Estándar"}
+                          {" · Atención "}{ticket.contract.sla_level === "PREMIUM" ? "Premium" : "Estándar"}
                         </span>
                       ) : "Sin contrato (permitido por política)",
                     ],
@@ -390,7 +390,7 @@ export default function TicketDetail() {
           onSaved={(next) => {
             setTicket(next);
             setModal(null);
-            toast("Ticket clasificado · SLA calculado");
+            toast("Ticket clasificado, con su plazo calculado");
           }}
         />
       )}
