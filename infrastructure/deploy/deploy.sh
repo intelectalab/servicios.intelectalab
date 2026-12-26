@@ -2,7 +2,10 @@
 # Actualiza el ERP en el servidor con lo último de GitHub (rama main).
 #
 # Uso (como root, desde cualquier carpeta):
-#   bash /var/www/servicios.intelectalab.com/infrastructure/deploy/deploy.sh
+#   bash /var/www/intelectaerp.com/infrastructure/deploy/deploy.sh
+#
+# El servidor del ERP es intelectaerp.com. servicios.intelectalab.com solo redirige desde el
+# 26/12/2026 y ya no se actualiza (docs/cambios/2026-12-26_cambio-de-servidor.md).
 #
 # Qué hace, en orden:
 #   1. Se detiene si hay archivos cambiados a mano en el servidor.
@@ -28,7 +31,7 @@ APP_DIR="${APP_DIR:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
 API="$APP_DIR/apps/api"
 WEB="$APP_DIR/apps/web"
 BRANCH="${BRANCH:-main}"
-PM2_NAME="${PM2_NAME:-servicios-web}"
+PM2_NAME="${PM2_NAME:-intelectaerp-web}"
 SITE_URL="${DEPLOY_URL:-https://$(basename "$APP_DIR")}"
 MIGRATE_USER="${MIGRATE_USER:-erp_user}"
 NEXT_PREV="/var/tmp/erp-next-anterior"

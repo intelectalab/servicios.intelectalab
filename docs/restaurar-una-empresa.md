@@ -6,7 +6,7 @@ Lo hace el script `infrastructure/deploy/restaurar_empresa.sh`. Vuelve los datos
 
 ## Antes de empezar
 
-- Hace falta acceso al servidor como root (`ssh cubo`) y trabajar en `/var/www/servicios.intelectalab.com`.
+- Hace falta acceso al servidor como root (`ssh intelectaerp`) y trabajar en `/var/www/intelectaerp.com`.
 - Lo registrado por la empresa **después** de la fecha elegida se pierde. Antes de restaurar, confírmalo con quien hizo el pedido. Si quiere conservar algo, que descargue antes su copia completa desde Respaldo y mantenimiento.
 - Mejor hacerlo en un momento de poco uso. La carga dura segundos, pero si alguien de esa empresa registra algo mientras tanto, se pierde.
 
@@ -25,7 +25,7 @@ Lo hace el script `infrastructure/deploy/restaurar_empresa.sh`. Vuelve los datos
 3. **Revisa sin cambiar nada.** El código de la empresa sale en la consola, en el pedido o en Empresas (por ejemplo, `EMP-F785A9`):
 
    ```bash
-   cd /var/www/servicios.intelectalab.com
+   cd /var/www/intelectaerp.com
    bash infrastructure/deploy/restaurar_empresa.sh /root/backups/erp/<respaldo> <CÓDIGO>
    ```
 
