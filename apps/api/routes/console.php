@@ -69,3 +69,6 @@ Illuminate\Support\Facades\Schedule::command('sla:watch')->everyMinute()->withou
 // Copias de datos de las empresas (Configuración → Respaldo y mantenimiento): genera las que quedaron
 // en cola, marca como fallidas las que se cortaron y borra el archivo de las vencidas.
 Illuminate\Support\Facades\Schedule::command('tenant-backups:maintain')->everyMinute()->withoutOverlapping(60);
+
+// Errores del sistema (consola): borra los cerrados hace 90 días y los que no se repiten desde hace 180.
+Illuminate\Support\Facades\Schedule::call(fn () => \App\Modules\Subscription\Support\PlatformErrors::prune())->name('platform-errors:prune')->dailyAt('03:40')->timezone('America/Lima');

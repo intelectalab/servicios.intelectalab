@@ -1468,6 +1468,23 @@ CREATE FUNCTION public.platform_dashboard(p_soon_days integer DEFAULT 7) RETURNS
 ALTER FUNCTION public.platform_dashboard(p_soon_days integer) OWNER TO erp_user;
 
 --
+-- Name: platform_error_tenant(uuid, text); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.platform_error_tenant(p_id uuid, p_slug text) RETURNS TABLE(id uuid, name text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+        SELECT t.id, t.name::text FROM tenants t
+        WHERE (p_id IS NOT NULL AND t.id = p_id)
+           OR (p_id IS NULL AND p_slug IS NOT NULL AND (lower(t.login_slug::text) = lower(p_slug) OR lower(t.subdomain_ready::text) = lower(p_slug)))
+        LIMIT 1
+    $$;
+
+
+ALTER FUNCTION public.platform_error_tenant(p_id uuid, p_slug text) OWNER TO erp_user;
+
+--
 -- Name: platform_restore_requests(integer); Type: FUNCTION; Schema: public; Owner: erp_user
 --
 
@@ -6089,6 +6106,40 @@ CREATE VIEW public.platform_audit_view AS
 ALTER VIEW public.platform_audit_view OWNER TO erp_user;
 
 --
+-- Name: platform_errors; Type: TABLE; Schema: public; Owner: erp_user
+--
+
+CREATE TABLE public.platform_errors (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    fingerprint character varying(64) NOT NULL,
+    source character varying(10) NOT NULL,
+    status character varying(10) DEFAULT 'OPEN'::character varying NOT NULL,
+    message character varying(500) NOT NULL,
+    exception_class character varying(160),
+    route character varying(300) NOT NULL,
+    host character varying(160),
+    target_tenant_id uuid,
+    tenant_name character varying(200),
+    http_status smallint,
+    user_agent character varying(300),
+    stack text,
+    version character varying(20),
+    occurrences integer DEFAULT 1 NOT NULL,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_notified_at timestamp with time zone,
+    resolved_at timestamp with time zone,
+    resolved_by_name character varying(150),
+    note character varying(500),
+    CONSTRAINT platform_errors_occurrences_check CHECK ((occurrences >= 1)),
+    CONSTRAINT platform_errors_source_check CHECK (((source)::text = ANY ((ARRAY['WEB'::character varying, 'API'::character varying, 'TASK'::character varying])::text[]))),
+    CONSTRAINT platform_errors_status_check CHECK (((status)::text = ANY ((ARRAY['OPEN'::character varying, 'RESOLVED'::character varying, 'IGNORED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.platform_errors OWNER TO erp_user;
+
+--
 -- Name: platform_settings; Type: TABLE; Schema: public; Owner: erp_user
 --
 
@@ -10311,6 +10362,22 @@ ALTER TABLE ONLY public.platform_audit_logs
 
 
 --
+-- Name: platform_errors platform_errors_fingerprint_unique; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.platform_errors
+    ADD CONSTRAINT platform_errors_fingerprint_unique UNIQUE (fingerprint);
+
+
+--
+-- Name: platform_errors platform_errors_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
+--
+
+ALTER TABLE ONLY public.platform_errors
+    ADD CONSTRAINT platform_errors_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: platform_settings platform_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: erp_user
 --
 
@@ -12856,6 +12923,13 @@ CREATE INDEX ix_payment_batches_tenant_date ON public.payment_batches USING btre
 --
 
 CREATE INDEX ix_payment_batches_tenant_status ON public.payment_batches USING btree (tenant_id, status);
+
+
+--
+-- Name: ix_platform_errors_status; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE INDEX ix_platform_errors_status ON public.platform_errors USING btree (status, last_seen_at DESC);
 
 
 --
@@ -23294,6 +23368,14 @@ GRANT ALL ON FUNCTION public.platform_dashboard(p_soon_days integer) TO erp_plat
 
 
 --
+-- Name: FUNCTION platform_error_tenant(p_id uuid, p_slug text); Type: ACL; Schema: public; Owner: erp_user
+--
+
+REVOKE ALL ON FUNCTION public.platform_error_tenant(p_id uuid, p_slug text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.platform_error_tenant(p_id uuid, p_slug text) TO erp_platform;
+
+
+--
 -- Name: FUNCTION platform_restore_requests(p_limit integer); Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -24456,6 +24538,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.platform_audit_view TO erp_app
 
 
 --
+-- Name: TABLE platform_errors; Type: ACL; Schema: public; Owner: erp_user
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.platform_errors TO erp_platform;
+
+
+--
 -- Name: TABLE platform_settings; Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -25121,8 +25210,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE erp_user IN SCHEMA public GRANT SELECT,INSERT,
 -- PostgreSQL database dump complete
 --
 
-
-
 --
 -- PostgreSQL database dump
 --
@@ -25275,6 +25362,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 123	2026_12_12_000200_legal_documents	108
 124	2026_12_15_000100_portal_users_mfa_exempt	109
 125	2026_12_26_000100_tenant_subdomain	110
+126	2026_12_26_000200_platform_errors	111
 \.
 
 
@@ -25550,7 +25638,7 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AG
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 125, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 126, true);
 
 
 --

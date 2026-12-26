@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { fontVariables } from "@/lib/fonts";
+import { ErrorReporter } from "@/components/errors/ErrorReporter";
 import { siteOrigin } from "@/lib/site-origin";
 
 const geistSans = Geist({
@@ -48,6 +49,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col">
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+        <ErrorReporter />
         {children}
       </body>
     </html>

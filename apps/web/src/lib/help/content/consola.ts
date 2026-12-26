@@ -466,6 +466,33 @@ export const CONSOLE_SECTIONS: HelpSection[] = [
         keywords: ["soporte", "contacto", "WhatsApp", "ajustes", "renovación"],
       },
       {
+        id: "consola-errores",
+        title: "Errores del sistema",
+        href: "/superadmin/errores",
+        roles: ["ADMIN"],
+        what: "Ves las fallas del servidor, de las pantallas y de las tareas automáticas, en qué empresa pasaron y cuántas veces, y llevas cuáles ya se corrigieron.",
+        actions: [
+          { label: "Abiertos / Resueltos / Ignorados / Todos", text: "Pestañas por estado. La misma falla se junta en una sola fila que suma veces." },
+          { label: "Marcar resuelto", text: "Cierra el error con una nota opcional. Si vuelve a ocurrir, se reabre solo." },
+          { label: "Ignorar", text: "Para fallas sin importancia: sigue contando veces, pero no se reabre ni avisa." },
+          { label: "Copiar detalle", text: "Copia el error con su rastro técnico para enviarlo a quien lo va a corregir." },
+          { label: "Avisos por correo", text: "Escribe hasta 5 correos y cada cuánto se repite el aviso de un mismo error. Sin correos, los avisos quedan apagados. \"Enviar prueba\" comprueba que llegan." },
+          { label: "Exportar a Excel / CSV", text: "Exporta los errores de la pestaña con sus filtros." },
+        ],
+        steps: [
+          "Entra a Plataforma → Errores del sistema y mira los abiertos que ocurrieron en las últimas 24 horas.",
+          "Haz clic en una fila para ver dónde pasó, en qué empresa y cuántas veces.",
+          "Pulsa \"Copiar detalle\" y envíalo al equipo de desarrollo.",
+          "Cuando esté corregido, escribe la nota y pulsa \"Marcar resuelto\".",
+        ],
+        faqs: [
+          { q: "¿Se guardan datos de las empresas?", a: "No lo que escribieron ni los valores de las consultas. Los correos, números largos y claves que aparezcan en el mensaje se tapan antes de guardarlo." },
+          { q: "¿Por qué no aparece un aviso que vio un usuario?", a: "Los avisos de reglas (un dato obligatorio, falta de permiso, un saldo insuficiente) no son fallas: el sistema respondió bien. Tampoco se guardan los cortes de internet del usuario." },
+          { q: "¿Cuánto tiempo se guardan?", a: "Los cerrados se borran 90 días después de la última vez que ocurrieron; los abiertos, si no se repiten en 180 días." },
+        ],
+        keywords: ["fallas", "fallos", "bugs", "error 500", "caídas", "alertas", "avisos por correo"],
+      },
+      {
         id: "consola-auditoria",
         title: "Auditoría de plataforma",
         href: "/superadmin/audit",

@@ -133,4 +133,7 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    // Guardar las fallas en la consola → Errores del sistema. En las pruebas automáticas, solo la que lo pide.
+    'platform_errors' => (bool) env('PLATFORM_ERRORS', env('APP_ENV') !== 'testing'),
+
 ];

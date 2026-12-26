@@ -63,6 +63,7 @@ final class PlatformIntents
             [$demos, 'solicitudes de demo nuevas', 'info', '/superadmin/demos'],
             [$failed, 'copias de empresas fallidas (7 días)', 'danger', '/superadmin/maintenance'],
             [(int) ($health['failed_last_24h'] ?? 0), 'trabajos fallidos en 24 h', 'danger', '/superadmin/maintenance'],
+            [$this->openErrors(), 'errores del sistema abiertos', 'danger', '/superadmin/errores'],
             [(int) ($health['files_quarantined'] ?? 0), 'archivos en cuarentena', 'warning', null],
         ] as [$n, $text, $tone, $href]) {
             if ($n > 0) {
@@ -131,15 +132,22 @@ final class PlatformIntents
     {
         $h = $this->dashboard()['health'] ?? [];
         $row = fn (string $key, string $label, string $tone) => TenantIntents::item($label, null, (string) ($h[$key] ?? 0), ($h[$key] ?? 0) > 0 ? $tone : 'success');
-        $bad = ($h['failed_last_24h'] ?? 0) + ($h['dead_letters'] ?? 0) + ($h['outbox_failed'] ?? 0);
+        $errors = $this->openErrors();
+        $bad = $errors + ($h['failed_last_24h'] ?? 0) + ($h['dead_letters'] ?? 0) + ($h['outbox_failed'] ?? 0);
 
-        return TenantIntents::card('Salud de la plataforma', $bad ? 'Hay fallos que revisar.' : 'Sin fallos en las colas ni en las integraciones.', [
+        return TenantIntents::card('Salud de la plataforma', $bad ? 'Hay fallos que revisar.' : 'Sin fallos en el sistema, las colas ni las integraciones.', [
+            TenantIntents::item('Errores del sistema abiertos', null, (string) $errors, $errors > 0 ? 'danger' : 'success', '/superadmin/errores'),
             $row('failed_last_24h', 'Trabajos fallidos (24 h)', 'danger'),
             $row('jobs_pending', 'Trabajos en cola', 'info'),
             $row('outbox_failed', 'Eventos salientes fallidos', 'danger'),
             $row('dead_letters', 'Eventos sin entregar (DLQ)', 'danger'),
             $row('files_quarantined', 'Archivos en cuarentena', 'warning'),
         ], '/superadmin/maintenance', 'Ver mantenimiento');
+    }
+
+    private function openErrors(): int
+    {
+        return $this->db()->table('platform_errors')->where('status', 'OPEN')->count();
     }
 
     private function demos(): array

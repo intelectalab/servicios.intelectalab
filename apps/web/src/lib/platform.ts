@@ -45,6 +45,8 @@ export const PLATFORM_ACTIONS: Record<string, string> = {
   "platform.blog.image": "Imagen del blog subida",
   "platform.complaint.respond": "Hoja de reclamación respondida",
   "platform.complaint.resend": "Hoja de reclamación reenviada por correo",
+  "platform.error.status_changed": "Estado de un error del sistema cambiado",
+  "platform.error.settings_updated": "Avisos de errores por correo actualizados",
   "platform.demo_request.update": "Solicitud de demo actualizada",
   "platform.landing_case.create": "Caso de la landing creado",
   "platform.landing_case.update": "Caso de la landing editado",

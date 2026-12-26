@@ -32,6 +32,19 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Consola → Errores del sistema. En la API cuenta la respuesta final: lo que abajo se convierte en
+        // un 404, 409 o 422 es una regla que se explicó al usuario, no una falla.
+        $exceptions->respond(function ($response, \Throwable $e, \Illuminate\Http\Request $request) {
+            if ($response->getStatusCode() >= 500 && $response->getStatusCode() !== 503 && $request->is('api/*')) {
+                \App\Modules\Subscription\Support\PlatformErrors::fromRequest($e, $request, $response->getStatusCode());
+            }
+
+            return $response;
+        });
+        $exceptions->report(function (\Throwable $e): void {
+            \App\Modules\Subscription\Support\PlatformErrors::fromConsole($e);
+        });
+
         // Todo lo de /api responde en JSON, aunque el cliente no mande "Accept: application/json".
         $exceptions->shouldRenderJsonWhen(fn (\Illuminate\Http\Request $request) => $request->is('api/*') || $request->expectsJson());
 

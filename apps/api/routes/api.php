@@ -95,6 +95,8 @@ Route::prefix('v1')->group(function () {
     Route::get('/public/landing/images/{name}', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\LandingSectionsController::class, 'image'])->middleware('throttle:600,1,landing-images');
     Route::get('/public/contact', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\LandingBlocksController::class, 'contact'])->middleware('throttle:60,1,landing-contact');
     // Libro de Reclamaciones (Ley 29571): registrar y consultar la hoja, sin sesión.
+    // Una pantalla que falló en el navegador avisa aquí (consola → Errores del sistema).
+    Route::post('/public/client-errors', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformErrorController::class, 'report'])->middleware('throttle:20,1,client-errors');
     Route::prefix('public/complaints')->group(function () {
         $book = \App\Modules\Subscription\Http\Controllers\ComplaintsBookController::class;
         Route::get('/info', [$book, 'info'])->middleware('throttle:60,1,complaints-info');
@@ -1444,6 +1446,13 @@ Route::prefix('v1')->group(function () {
 
         // Respaldo y mantenimiento: estado del servidor, respaldos, copias de las empresas y caché.
         Route::get('/maintenance', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformMaintenanceController::class, 'show']);
+
+        // Errores del sistema: fallas de la API, las pantallas y las tareas, y a quién avisar por correo.
+        Route::get('/errors', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformErrorController::class, 'index']);
+        Route::put('/errors/settings', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformErrorController::class, 'updateSettings']);
+        Route::post('/errors/test-mail', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformErrorController::class, 'testMail'])->middleware('throttle:5,10,platform-errors-mail');
+        Route::get('/errors/{error}', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformErrorController::class, 'show'])->whereUuid('error');
+        Route::put('/errors/{error}', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformErrorController::class, 'update'])->whereUuid('error');
 
         // Asistente de la consola (Alt+K): solo datos de control de la plataforma.
         Route::get('/assistant', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformAssistantController::class, 'index']);
