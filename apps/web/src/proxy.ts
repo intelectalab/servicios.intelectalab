@@ -93,7 +93,9 @@ function tenantProxy(request: NextRequest, tenant: string) {
     if (pathname !== "/ingresar") return NextResponse.redirect(new URL(`/ingresar${search}`, request.url));
     const headers = new Headers(request.headers);
     headers.set(TENANT_HOST_HEADER, tenant);
-    return NextResponse.rewrite(new URL(`/e/${tenant}`, request.url), { request: { headers } });
+    // El cambio a /e/{nombre-corto} lo hace next.config.ts según este encabezado. Hacerlo aquí con
+    // NextResponse.rewrite falla detrás de nginx: con «-H 127.0.0.1» y https, Next se llama a sí mismo cifrado.
+    return NextResponse.next({ request: { headers } });
   }
   return guard(request);
 }

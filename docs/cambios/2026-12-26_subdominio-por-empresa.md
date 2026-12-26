@@ -38,3 +38,7 @@ Para apagarlo: vaciar `TENANT_URL` en la API y la web, y quitar el cron.
 - `subdominios.sh`: con programas simulados (sin DNS, certificado que falla, cambio de nombre, nginx con error, lista vacía). Falta probarlo con certificados reales.
 - Navegador, en local: ingreso general, llegada, cuenta de otra empresa, salir y celular.
 - En local: `TENANT_URL=http://localhost:3000` y `TENANT_URL_READY=true`; cada empresa abre en `{nombre-corto}.localhost:3000`. Las pruebas de Playwright se corren con la API sin `TENANT_URL`.
+
+## Al encenderlo (26/12)
+
+Los nueve certificados salieron, pero `/ingresar` daba error 500 en los subdominios: Next está detrás de nginx con https y arranca con `-H 127.0.0.1`, y al cambiar de página dentro de `proxy.ts` se llamaba a sí mismo cifrado. Ahora ese cambio lo hace `next.config.ts`. Para repetir el caso en local: `npx next start -p 3199 -H 127.0.0.1` y pedir la página con el encabezado `X-Forwarded-Proto: https`.

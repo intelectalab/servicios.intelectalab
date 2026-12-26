@@ -7,8 +7,19 @@ const nextConfig: NextConfig = {
   // mismo origen (/api), como en producción, para que viaje la cookie HttpOnly de la sesión. En el
   // servidor /api lo atiende nginx antes de llegar a Next.
   async rewrites() {
-    if (process.env.NODE_ENV === "production" && !process.env.API_PROXY_TARGET) return [];
-    return [{ source: "/api/:path*", destination: `${process.env.API_PROXY_TARGET ?? "http://127.0.0.1:8000"}/api/:path*` }];
+    const api = process.env.NODE_ENV === "production" && !process.env.API_PROXY_TARGET
+      ? []
+      : [{ source: "/api/:path*", destination: `${process.env.API_PROXY_TARGET ?? "http://127.0.0.1:8000"}/api/:path*` }];
+    return {
+      // Subdominio de una empresa: su /ingresar es la página con su marca (el encabezado lo pone proxy.ts).
+      beforeFiles: [{
+        source: "/ingresar",
+        has: [{ type: "header" as const, key: "x-tenant-host", value: "(?<slug>[a-z0-9-]+)" }],
+        destination: "/e/:slug",
+      }],
+      afterFiles: api,
+      fallback: [],
+    };
   },
   // Service worker de la App del técnico: siempre la versión al día y solo con scripts propios.
   async headers() {
