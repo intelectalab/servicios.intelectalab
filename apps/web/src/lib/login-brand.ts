@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 /** Lo público de la marca de una empresa para su pantalla de ingreso (/e/{nombre-corto}). */
 export type LoginBrand = {
   slug: string;
+  /** Dirección propia de la empresa, si ya abre (las marcas en caché de antes no la traen). */
+  url?: string | null;
   name: string;
   /** Logo limpio como data URL PNG, o null. */
   logo: string | null;

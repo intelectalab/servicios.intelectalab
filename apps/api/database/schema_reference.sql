@@ -7872,6 +7872,7 @@ CREATE TABLE public.tenants (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     login_slug public.citext,
+    subdomain_ready public.citext,
     CONSTRAINT tenants_login_slug_format CHECK (((login_slug IS NULL) OR (((login_slug)::text ~ '^[a-z0-9]([a-z0-9-]{1,38}[a-z0-9])$'::text) AND (POSITION(('--'::text) IN ((login_slug)::text)) = 0)))),
     CONSTRAINT tenants_status_check CHECK (((status)::text = ANY (ARRAY[('PROVISIONING'::character varying)::text, ('ACTIVE'::character varying)::text, ('SUSPENDED'::character varying)::text, ('MAINTENANCE'::character varying)::text, ('CLOSED'::character varying)::text])))
 );
@@ -13135,6 +13136,13 @@ CREATE INDEX tenant_subscription_payments_tenant ON public.tenant_subscription_p
 --
 
 CREATE UNIQUE INDEX tenants_login_slug_unique ON public.tenants USING btree (login_slug);
+
+
+--
+-- Name: tenants_subdomain_ready_unique; Type: INDEX; Schema: public; Owner: erp_user
+--
+
+CREATE UNIQUE INDEX tenants_subdomain_ready_unique ON public.tenants USING btree (subdomain_ready);
 
 
 --
@@ -25266,6 +25274,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 121	2026_12_11_000400_payment_gateways	107
 123	2026_12_12_000200_legal_documents	108
 124	2026_12_15_000100_portal_users_mfa_exempt	109
+125	2026_12_26_000100_tenant_subdomain	110
 \.
 
 
@@ -25541,7 +25550,7 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AG
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 124, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 125, true);
 
 
 --

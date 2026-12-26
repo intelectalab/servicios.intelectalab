@@ -58,7 +58,9 @@ class PlatformTenantController extends Controller
 
         $data['payments'] = $this->payments($tenant);
         // Enlace de ingreso con su marca (/e/…).
-        $data['login_slug'] = \App\Services\LoginSlug::of($tenant);
+        $site = DB::table('tenants')->where('id', $tenant)->first(['login_slug', 'subdomain_ready']);
+        $data['login_slug'] = $site?->login_slug;
+        $data['subdomain'] = \App\Services\TenantSite::summary($site?->login_slug, $site?->subdomain_ready);
 
         return response()->json([
             'tenant' => $data,
@@ -340,7 +342,7 @@ class PlatformTenantController extends Controller
             throw ValidationException::withMessages(['tenant' => ['La empresa no tiene administradores activos a quienes enviarlo.']]);
         }
 
-        $url = rtrim((string) config('app.frontend_url'), '/').'/e/'.$row->login_slug;
+        $url = \App\Services\TenantSite::loginUrl($tenant, $row->login_slug);
         $sent = [];
         foreach ($emails as $email) {
             try {
@@ -469,7 +471,7 @@ class PlatformTenantController extends Controller
                 ->distinct()->pluck('user_roles.user_id');
         });
         $company = DB::table('tenants')->where('id', $tenant)->value('name');
-        $url = rtrim((string) config('app.frontend_url'), '/').'/reset-password';
+        $url = \App\Services\TenantSite::base($tenant).'/reset-password';
         $slug = \App\Services\LoginSlug::of($tenant);
 
         $sent = [];

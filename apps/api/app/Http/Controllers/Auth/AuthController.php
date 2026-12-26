@@ -17,6 +17,7 @@ use App\Services\SecurityPolicy;
 use App\Services\SessionCookie;
 use App\Services\Supervision;
 use App\Services\TenantAccess;
+use App\Services\TenantSite;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -91,6 +92,15 @@ class AuthController extends Controller
             ]);
         }
 
+        $this->ensureOwnSite($request, $tenantId, 'email');
+
+        // Desde la dirección general, a la de su empresa si ya abre: ahí escribe su contraseña y queda
+        // su sesión. Solo se dice después de validar la contraseña. El correo va tras el «#»: el
+        // navegador no lo envía, así que no queda en los registros del servidor.
+        if ($tenantId && TenantSite::slugOf($request) === null && ($own = TenantSite::url($tenantId))) {
+            return response()->json(['redirect' => $own.'/ingresar#correo='.rawurlencode($user->email)]);
+        }
+
         // Con verificación en dos pasos no se entrega sesión todavía:
         // se envía un código por correo y el login termina en verifyMfa().
         if ($this->requiresMfa($user, $tenantId)) {
@@ -144,7 +154,19 @@ class AuthController extends Controller
             ]);
         }
 
+        $this->ensureOwnSite($request, $this->resolveActiveTenant($user), 'code');
+
         return $this->issueSession($user, $challenge['remember'] ?? false, ['mfa' => true]);
+    }
+
+    /** En el subdominio de una empresa solo entran sus cuentas (la plataforma tampoco entra por ahí). */
+    private function ensureOwnSite(Request $request, ?string $tenantId, string $field): void
+    {
+        if (! TenantSite::allows($request, $tenantId)) {
+            throw ValidationException::withMessages([
+                $field => ['Esta cuenta no es de esta empresa. Ingresa desde '.preg_replace('#^https?://#', '', TenantSite::general()).'/ingresar.'],
+            ]);
+        }
     }
 
     private function startMfaChallenge(User $user, bool $remember)

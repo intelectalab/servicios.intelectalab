@@ -4,7 +4,7 @@ import type { LoginBrand } from "@/lib/login-brand";
  * Dirección absoluta de la API para las consultas que hace el servidor web. La web llama a la API
  * por "/api" (mismo origen, por la cookie de la sesión), pero `fetch` en el servidor necesita una
  * dirección completa: con "/api" se toma el origen de API_PROXY_TARGET; si no hay, en producción el
- * del sistema (APP_URL o SITE_URL, donde nginx atiende /api) y en desarrollo la API local. Nunca
+ * del sistema (APP_URL, SITE_URL o TENANT_URL, donde nginx atiende /api) y en desarrollo la API local. Nunca
  * sale del encabezado Host de la visita, que lo elige quien la hace.
  */
 function serverApiBase(): string | null {
@@ -12,7 +12,7 @@ function serverApiBase(): string | null {
   if (/^https?:\/\//.test(base)) return base;
   if (!base.startsWith("/")) return null;
   const origin = process.env.API_PROXY_TARGET
-    ?? (process.env.NODE_ENV === "production" ? process.env.APP_URL ?? process.env.SITE_URL : "http://127.0.0.1:8000");
+    ?? (process.env.NODE_ENV === "production" ? process.env.APP_URL || process.env.SITE_URL || process.env.TENANT_URL : "http://127.0.0.1:8000");
   return origin && /^https?:\/\//.test(origin) ? `${origin.replace(/\/+$/, "")}${base}` : null;
 }
 

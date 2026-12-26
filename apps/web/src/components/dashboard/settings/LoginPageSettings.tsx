@@ -200,7 +200,8 @@ export function LoginPageSettings({
     setForm((current) => ({ ...current, login_cards: current.login_cards.map((c, i) => (i === index ? { ...c, ...patch } : c)) }));
   const cardsIncomplete = form.login_cards.some((c) => !c.title.trim());
   const changed = JSON.stringify(form) !== savedKey;
-  const loginLink = branding.login_slug ? `${typeof window !== "undefined" ? window.location.origin : ""}/e/${branding.login_slug}` : "";
+  const subdomain = branding.subdomain ?? null;
+  const loginLink = subdomain?.ready ? subdomain.url : branding.login_slug ? `${typeof window !== "undefined" ? window.location.origin : ""}/e/${branding.login_slug}` : "";
   const slugChanged = Boolean(branding.login_slug) && form.login_slug.trim().toLowerCase() !== branding.login_slug;
   const disabled = !canManage || busy !== null;
   const preview = useMemo(() => draftBrand(branding, form, appearance), [branding, form, appearance]);
@@ -276,6 +277,11 @@ export function LoginPageSettings({
               </a>
             </div>
           )}
+          {subdomain && !subdomain.ready && (
+            <div className="mb-3">
+              <Notice>Tu dirección propia, {subdomain.url.replace(/^https?:\/\//, "")}, se está preparando. Mientras tanto usa este enlace.</Notice>
+            </div>
+          )}
           <FormGrid>
             <Field label="Nombre corto del enlace" required error={errors.login_slug} hint="De 3 a 40 letras minúsculas, números o guiones.">
               <input
@@ -286,7 +292,9 @@ export function LoginPageSettings({
           </FormGrid>
           {slugChanged && (
             <div className="mt-3">
-              <Notice tone="warn">Al guardar, el enlace anterior dejará de funcionar: avisa a tu equipo del nuevo.</Notice>
+              <Notice tone="warn">{subdomain
+                ? `Tu dirección pasará a ser ${form.login_slug.trim() || "…"}.${subdomain.root}. En unos minutos la anterior dejará de abrir y todos tendrán que entrar por la nueva: avísales antes.`
+                : "Al guardar, el enlace anterior dejará de funcionar: avisa a tu equipo del nuevo."}</Notice>
             </div>
           )}
         </Card>

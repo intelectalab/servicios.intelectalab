@@ -73,7 +73,7 @@ final class Webhooks
                 $data = array_filter([
                     'id' => $entityId,
                     'label' => $payload['label'],
-                    'url' => rtrim((string) config('app.frontend_url', config('app.url')), '/').$payload['link'],
+                    'url' => TenantSite::base($tenantId).$payload['link'],
                     ...array_intersect_key($payload, array_flip(['customer_id', 'amount', 'hours', 'billable', 'priority', 'category', 'channel', 'type', 'score'])),
                 ], fn ($value) => $value !== null);
                 $entityType = class_basename($model);

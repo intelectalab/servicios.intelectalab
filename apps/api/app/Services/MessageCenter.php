@@ -120,7 +120,7 @@ Te compartimos el informe de avance del proyecto {proyecto} del {periodo}. Lo en
     public static function internal(string $tenantId, string $event, array $recipients, string $title, string $detail, ?string $link): void
     {
         $company = self::company($tenantId);
-        $vars = ['titulo' => $title, 'detalle' => $detail, 'empresa' => $company, 'enlace' => $link ? self::frontend($link) : ''];
+        $vars = ['titulo' => $title, 'detalle' => $detail, 'empresa' => $company, 'enlace' => $link ? self::frontend($tenantId, $link) : ''];
         [$subject, $body, $skip] = self::compose($tenantId, $event, '{titulo}', '{detalle}', $vars);
 
         $ids = [];
@@ -143,7 +143,7 @@ Te compartimos el informe de avance del proyecto {proyecto} del {periodo}. Lo en
         $link = $portal ? $portalPath : null;
 
         $vars = array_map(fn ($value) => (string) $value, $vars + [
-            'cliente' => $recipients['name'], 'empresa' => $company, 'enlace' => $link ? self::frontend($link) : '',
+            'cliente' => $recipients['name'], 'empresa' => $company, 'enlace' => $link ? self::frontend($tenantId, $link) : '',
         ]);
         [$subject, $body, $skip] = self::compose($tenantId, $event, $definition['subject'], $definition['body'], $vars);
 
@@ -260,7 +260,7 @@ Te compartimos el informe de avance del proyecto {proyecto} del {periodo}. Lo en
             $message->subject,
             $message->body,
             self::company($tenantId),
-            $message->link ? self::frontend($message->link) : null,
+            $message->link ? self::frontend($tenantId, $message->link) : null,
             $message->audience,
             $message->open_token ? rtrim((string) config('app.url'), '/')."/api/m/{$message->open_token}.gif" : null,
             $channels['sender_name'] ?: null,
@@ -309,8 +309,8 @@ Te compartimos el informe de avance del proyecto {proyecto} del {periodo}. Lo en
         return (string) DB::table('tenants')->where('id', $tenantId)->value('name');
     }
 
-    private static function frontend(string $path): string
+    private static function frontend(string $tenantId, string $path): string
     {
-        return rtrim((string) config('app.frontend_url'), '/').$path;
+        return TenantSite::base($tenantId).$path;
     }
 }

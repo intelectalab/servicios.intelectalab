@@ -27,6 +27,9 @@
         <env name="MAIL_MAILER" value="array"/>
         <!-- Las pruebas parten de la regla por defecto, aunque el .env local la apague. -->
         <env name="ADMIN_MFA_REQUIRED" value="true" force="true"/>
+        <!-- Sin subdominios por empresa, aunque el .env local los tenga: TenantSubdomainTest los enciende. -->
+        <env name="TENANT_URL" value="" force="true"/>
+        <env name="TENANT_URL_READY" value="false" force="true"/>
         <env name="HR_SAAS_DRIVER" value="fake" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

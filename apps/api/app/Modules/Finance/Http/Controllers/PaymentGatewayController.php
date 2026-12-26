@@ -245,8 +245,8 @@ class PaymentGatewayController extends Controller
             ->where('pu.user_id', $request->user()->id)
             ->first(['pu.id', 'u.name', 'u.email']);
 
-        // Al portal se vuelve por el dominio del front, el mismo que usan las invitaciones.
-        $site = rtrim((string) config('app.frontend_url'), '/');
+        // Se vuelve por la misma dirección en la que está la sesión: el subdominio de la empresa o la general.
+        $site = \App\Services\TenantSite::slugOf($request) !== null ? \App\Services\TenantSite::base($tenantId) : \App\Services\TenantSite::general();
         $start = PaymentIntents::start($tenantId, $row, $data['provider'], $portalUser?->id, [
             'name' => $portalUser?->name,
             'email' => $portalUser?->email,

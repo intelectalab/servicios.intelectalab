@@ -42,7 +42,7 @@ class TenantLoginPageTest extends TestCase
 
         $brand = $this->getJson("/api/v1/public/login-brand/{$slug}")->assertOk()->json();
         $this->assertEqualsCanonicalizing([
-            'slug', 'name', 'logo', 'logo_width', 'logo_height', 'logo_dark', 'favicon', 'primary_color', 'accent_color', 'font', 'default_theme',
+            'slug', 'url', 'name', 'logo', 'logo_width', 'logo_height', 'logo_dark', 'favicon', 'primary_color', 'accent_color', 'font', 'default_theme',
             'welcome', 'title', 'highlight', 'background', 'background_image', 'panel_side', 'cards', 'notice', 'notice_until',
         ], array_keys($brand));
         $this->assertSame([$slug, 'Minera Prueba', '#C2410C', 'Bienvenido al sistema de Minera'], [$brand['slug'], $brand['name'], $brand['primary_color'], $brand['welcome']]);

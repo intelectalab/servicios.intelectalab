@@ -212,7 +212,7 @@ class PlatformTenantsTest extends TestCase
         $this->assertEqualsCanonicalizing(['tenant', 'transitions', 'catalog', 'plans'], array_keys($tenant));
         $this->assertEqualsCanonicalizing([
             'id', 'code', 'name', 'legal_name', 'trade_name', 'ruc', 'status', 'created_at', 'subscription', 'modules', 'users', 'users_limit',
-            'portal_users', 'portal_users_limit', 'customers', 'customers_limit', 'storage_mb', 'storage_limit_gb', 'subscriptions', 'status_log', 'admins', 'payments', 'login_slug',
+            'portal_users', 'portal_users_limit', 'customers', 'customers_limit', 'storage_mb', 'storage_limit_gb', 'subscriptions', 'status_log', 'admins', 'payments', 'login_slug', 'subdomain',
         ], array_keys($tenant['tenant']));
 
         $this->getJson('/api/v1/superadmin/tenants/'.Str::uuid())->assertNotFound();

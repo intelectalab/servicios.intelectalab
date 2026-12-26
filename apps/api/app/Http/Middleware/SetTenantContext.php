@@ -7,6 +7,7 @@ use App\Services\PlatformAuditLogger;
 use App\Services\SecurityPolicy;
 use App\Services\Supervision;
 use App\Services\TenantAccess;
+use App\Services\TenantSite;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -28,6 +29,9 @@ class SetTenantContext
         // una membresía antigua: pasa sin app.tenant_id ni permisos de tenant
         // (le alcanza para /me) y no ve datos de negocio de ninguna empresa.
         if ($user->is_super_admin) {
+            if (! TenantSite::allows($request, null)) {
+                return response()->json(['message' => 'La plataforma no entra por la dirección de una empresa.', 'code' => 'TENANT_MISMATCH'], 401);
+            }
             $supervised = Supervision::tenantOfToken($user->currentAccessToken());
 
             return $supervised ? $this->supervise($request, $next, $supervised) : $next($request);
@@ -46,6 +50,11 @@ class SetTenantContext
         }
 
         $tenantId = (string) $tenantId;
+
+        // En el subdominio de una empresa solo sirve una sesión de esa empresa.
+        if (! TenantSite::allows($request, $tenantId)) {
+            return response()->json(['message' => 'Esta sesión es de otra empresa. Ingresa con una cuenta de esta.', 'code' => 'TENANT_MISMATCH'], 401);
+        }
 
         // Una empresa que no está activa tampoco puede seguir usando sesiones ya
         // abiertas; el código le indica al frontend que muestre la pantalla de bloqueo.

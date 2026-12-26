@@ -204,7 +204,7 @@ class PortalInvitations
         $email = DB::table('users')->where('id', $portalUser->user_id)->value('email');
         // Con el enlace de la empresa: la pantalla para activar el acceso sale con su marca.
         $slug = \App\Services\LoginSlug::of($tenantId);
-        $url = rtrim((string) config('app.frontend_url'), '/').'/portal/activate'.($slug ? '?empresa='.rawurlencode($slug) : '');
+        $url = \App\Services\TenantSite::base($tenantId).'/portal/activate'.($slug ? '?empresa='.rawurlencode($slug) : '');
 
         try {
             Mail::to($email)->send((new PortalInvitationMail(

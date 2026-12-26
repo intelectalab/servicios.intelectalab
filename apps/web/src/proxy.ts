@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SCOPE_COOKIE, TOKEN_COOKIE } from "@/lib/auth";
+import { TENANT_HOST_HEADER, tenantOfHost } from "@/lib/tenant-host";
 
 // La landing ("/") es pública: se ve con o sin sesión.
 // "/e/{empresa}": ingreso con la marca de una empresa.
@@ -33,11 +34,22 @@ const SITE_HOST = hostOf(SITE_URL);
 const APP_HOST = hostOf(APP_URL);
 const SPLIT_DOMAINS = Boolean(SITE_HOST && APP_HOST && SITE_HOST !== APP_HOST);
 
+// Dirección general del sistema: ahí viven la consola y, desde ahí, cada empresa va a su subdominio.
+const GENERAL_URL = APP_URL || process.env.TENANT_URL?.replace(/\/+$/, "");
+// Páginas del SaaS: en el subdominio de una empresa se abren en el sitio público.
+const MARKETING = ["/blog", "/nosotros", "/contacto", ...LEGAL_PAGES];
+// En el subdominio hay un solo ingreso, con la marca, para el equipo y para los clientes del portal.
+const TENANT_LOGIN = ["/login", "/ingresar", "/clientes", "/e"];
+
+const homeOf = (scope?: string) => (scope === "platform" ? PLATFORM_HOME : scope === "portal" ? PORTAL_HOME : TENANT_HOME);
+
 const matches = (pathname: string, routes: string[]) =>
   routes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const tenant = tenantOfHost(request.headers.get("host"));
+  if (tenant) return tenantProxy(request, tenant);
   const host = SPLIT_DOMAINS ? request.headers.get("host")?.toLowerCase() : null;
 
   // En el dominio público viven la landing, el blog, Nosotros, Contacto y los documentos legales: lo demás se abre en el del sistema.
@@ -47,17 +59,10 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(`${pathname}${search}`, APP_URL));
   }
 
-  const hasToken = Boolean(request.cookies.get(TOKEN_COOKIE)?.value);
-  // Solo decide a dónde redirigir; los permisos reales los valida la API.
-  const scope = request.cookies.get(SCOPE_COOKIE)?.value;
-  const inTenantArea = matches(pathname, TENANT_PREFIXES);
-  const inPlatformArea = matches(pathname, PLATFORM_PREFIXES);
-  const inPortalPublic = matches(pathname, PORTAL_PUBLIC);
-  const inPortalArea = matches(pathname, PORTAL_PREFIXES) && !inPortalPublic;
-  const home = scope === "platform" ? PLATFORM_HOME : scope === "portal" ? PORTAL_HOME : TENANT_HOME;
-
   // En el dominio del sistema no hay landing: la raíz lleva al login o a la consola.
   if (SPLIT_DOMAINS && host === APP_HOST && pathname === "/") {
+    const hasToken = Boolean(request.cookies.get(TOKEN_COOKIE)?.value);
+    const scope = request.cookies.get(SCOPE_COOKIE)?.value;
     // «Modificar Landing»: el superadmin edita la landing aquí, donde está su sesión (las cookies son de
     // este dominio); lo que guarda lo ven los visitantes en el dominio público. Sin esa sesión, a la landing.
     // La vista previa (?preview=1) también: muestra los borradores con esa sesión.
@@ -65,9 +70,45 @@ export function proxy(request: NextRequest) {
       if (hasToken && scope === "platform") return NextResponse.next();
       return NextResponse.redirect(new URL("/", SITE_URL));
     }
-    const target = !hasToken ? "/ingresar" : home;
+    const target = !hasToken ? "/ingresar" : homeOf(scope);
     return NextResponse.redirect(new URL(target, APP_URL));
   }
+
+  return guard(request);
+}
+
+/** Subdominio de una empresa: su ingreso con la marca, su sistema y su portal; lo demás, en la dirección general. */
+function tenantProxy(request: NextRequest, tenant: string) {
+  const { pathname, search } = request.nextUrl;
+  if (matches(pathname, MARKETING)) return NextResponse.redirect(new URL(`${pathname}${search}`, SITE_URL || GENERAL_URL));
+  if (matches(pathname, ["/consola", ...PLATFORM_PREFIXES])) return NextResponse.redirect(new URL(`${pathname}${search}`, GENERAL_URL));
+
+  const hasToken = Boolean(request.cookies.get(TOKEN_COOKIE)?.value);
+  if (pathname === "/") {
+    const portal = request.cookies.get(SCOPE_COOKIE)?.value === "portal";
+    return NextResponse.redirect(new URL(!hasToken ? "/ingresar" : portal ? PORTAL_HOME : TENANT_HOME, request.url));
+  }
+  if (!hasToken && matches(pathname, TENANT_LOGIN)) {
+    // Una sola dirección de ingreso; la página es la de la marca (/e/{nombre-corto}).
+    if (pathname !== "/ingresar") return NextResponse.redirect(new URL(`/ingresar${search}`, request.url));
+    const headers = new Headers(request.headers);
+    headers.set(TENANT_HOST_HEADER, tenant);
+    return NextResponse.rewrite(new URL(`/e/${tenant}`, request.url), { request: { headers } });
+  }
+  return guard(request);
+}
+
+/** A dónde puede ir cada quien según tenga sesión y de qué tipo. */
+function guard(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  const hasToken = Boolean(request.cookies.get(TOKEN_COOKIE)?.value);
+  // Solo decide a dónde redirigir; los permisos reales los valida la API.
+  const scope = request.cookies.get(SCOPE_COOKIE)?.value;
+  const inTenantArea = matches(pathname, TENANT_PREFIXES);
+  const inPlatformArea = matches(pathname, PLATFORM_PREFIXES);
+  const inPortalPublic = matches(pathname, PORTAL_PUBLIC);
+  const inPortalArea = matches(pathname, PORTAL_PREFIXES) && !inPortalPublic;
+  const home = homeOf(scope);
 
   if (!hasToken) {
     // Cada área a su propia página de ingreso.
@@ -111,6 +152,13 @@ export const config = {
     "/login/:path*",
     "/ingresar/:path*",
     "/instalar",
+    "/blog/:path*",
+    "/nosotros",
+    "/contacto",
+    "/terminos",
+    "/privacidad",
+    "/cookies",
+    "/nivel-de-servicio",
     "/clientes/:path*",
     "/consola/:path*",
     "/forgot-password/:path*",

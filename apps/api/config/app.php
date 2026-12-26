@@ -68,6 +68,12 @@ return [
     'timezone' => 'UTC',
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
 
+    // Un subdominio por empresa ({nombre-corto}.midominio.com). Vacío: sin subdominios.
+    'tenant_url' => env('TENANT_URL'),
+    // true si todos los subdominios ya abren sin publicarlos uno por uno (la PC de desarrollo o un
+    // certificado comodín). En falso, cada uno se usa cuando subdominios.sh lo deja listo.
+    'tenant_url_ready' => (bool) env('TENANT_URL_READY', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

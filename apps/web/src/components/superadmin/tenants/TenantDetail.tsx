@@ -262,11 +262,11 @@ export function TenantDetail({ id }: { id: string }) {
             [
               "Enlace de ingreso",
               <span key="login" className="flex flex-wrap items-center gap-1.5">
-                {tenant.login_slug ? <code className="break-all text-[12.5px]">/e/{tenant.login_slug}</code> : <span className="app-muted">Sin enlace</span>}
+                {tenant.login_slug ? <code className="break-all text-[12.5px]">{tenant.subdomain?.ready ? tenant.subdomain.url.replace(/^https?:\/\//, "") : `/e/${tenant.login_slug}`}</code> : <span className="app-muted">Sin enlace</span>}
                 {tenant.login_slug && (
                   <button
                     type="button" className="cursor-pointer text-xs font-medium text-[color:var(--p-brand-text)] hover:underline"
-                    onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/e/${tenant.login_slug}`).then(() => toast("Enlace copiado")); }}
+                    onClick={() => { void navigator.clipboard?.writeText(tenant.subdomain?.ready ? tenant.subdomain.url : `${window.location.origin}/e/${tenant.login_slug}`).then(() => toast("Enlace copiado")); }}
                   >
                     Copiar
                   </button>
@@ -277,6 +277,7 @@ export function TenantDetail({ id }: { id: string }) {
                 >
                   Cambiar
                 </button>
+                {tenant.subdomain && !tenant.subdomain.ready && <span className="app-muted w-full text-xs">{tenant.subdomain.url.replace(/^https?:\/\//, "")} se está preparando</span>}
                 {tenant.login_slug && tenant.status === "ACTIVE" && (
                   <button
                     type="button" disabled={busy}
@@ -515,7 +516,7 @@ export function TenantDetail({ id }: { id: string }) {
               onChange={(e) => setSlugDraft(e.target.value.toLowerCase().replace(/\s+/g, "-"))}
             />
           </Field>
-          <p className="app-muted mt-2 text-[12.5px]">Quedará como /e/{slugDraft || "…"}. El enlace anterior dejará de funcionar.</p>
+          <p className="app-muted mt-2 text-[12.5px]">Quedará como {tenant.subdomain ? `${slugDraft || "…"}.${tenant.subdomain.root}` : `/e/${slugDraft || "…"}`}. {tenant.subdomain ? "En unos minutos la dirección anterior dejará de abrir." : "El enlace anterior dejará de funcionar."}</p>
           {formError && <p className="mt-2 text-[13px] text-[color:var(--p-danger-text)]">{formError}</p>}
         </Modal>
       )}

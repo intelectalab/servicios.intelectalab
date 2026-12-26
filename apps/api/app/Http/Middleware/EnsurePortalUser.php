@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Modules\Portal\Support\PortalAccess;
 use App\Services\TenantAccess;
+use App\Services\TenantSite;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,11 @@ class EnsurePortalUser
             return response()->json(['message' => 'No tienes acceso al portal del cliente.', 'code' => 'NOT_PORTAL_USER'], 403);
         }
         $tenantId = (string) $tenantId;
+
+        // En el subdominio de una empresa solo sirve una sesión de esa empresa.
+        if (! TenantSite::allows($request, $tenantId)) {
+            return response()->json(['message' => 'Esta sesión es de otra empresa. Ingresa con una cuenta de esta.', 'code' => 'TENANT_MISMATCH'], 401);
+        }
 
         if ($blocked = TenantAccess::blocked($tenantId)) {
             return response()->json([

@@ -16,8 +16,10 @@ class LoginSlug
 {
     /** Palabras que no pueden ser el enlace de una empresa (rutas y nombres de la plataforma). */
     public const RESERVED = [
-        'admin', 'api', 'app', 'e', 'login', 'logout', 'portal', 'superadmin', 'plataforma', 'consola', 'www', 'soporte',
-        'support', 'ayuda', 'help', 'gscreativas', 'erp', 'erp-saas', 'sistema', 'demo', 'test', 'prueba', 'static', 'assets',
+        'api', 'app', 'e', 'login', 'logout', 'portal', 'superadmin', 'plataforma', 'consola', 'www', 'soporte',
+        'mail', 'correo', 'webmail', 'smtp', 'imap', 'pop', 'pop3', 'ftp', 'cpanel', 'whm', 'webdisk', 'autoconfig', 'autodiscover', 'ns1', 'ns2',
+        'admin', 'administrador', 'auth', 'blog', 'cdn', 'clientes', 'docs', 'dev', 'staging', 'pruebas', 'ingresar', 'instalar', 'intelectaerp',
+        'intelectalab', 'pagos', 'panel', 'root', 'seguridad', 'status', 'support', 'ayuda', 'help', 'gscreativas', 'erp', 'erp-saas', 'sistema', 'demo', 'test', 'prueba', 'static', 'assets',
     ];
 
     public const PATTERN = '/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/';
@@ -70,7 +72,7 @@ class LoginSlug
         }
 
         $brand = Cache::remember(self::CACHE_PREFIX.$slug, 600, function () use ($slug) {
-            $tenant = DB::table('tenants')->where('login_slug', $slug)->where('status', 'ACTIVE')->first(['id']);
+            $tenant = DB::table('tenants')->where('login_slug', $slug)->where('status', 'ACTIVE')->first(['id', 'subdomain_ready']);
             if (! $tenant) {
                 return false;
             }
@@ -82,6 +84,8 @@ class LoginSlug
 
                 return [
                     'slug' => $slug,
+                    // Dirección propia de la empresa, si ya abre: el enlace /e/… lleva ahí.
+                    'url' => TenantSite::ready($slug, $tenant->subdomain_ready),
                     'name' => $brand['trade_name'] ?: $brand['name'],
                     'logo' => $brand['logo'],
                     'logo_width' => $brand['logo_width'],
@@ -135,7 +139,8 @@ class LoginSlug
 
     private static function taken(string $slug, ?string $exceptTenantId): bool
     {
-        return DB::table('tenants')->where('login_slug', $slug)
+        // Tampoco el subdominio anterior de otra empresa, que sigue abriendo hasta que el nuevo esté listo.
+        return DB::table('tenants')->where(fn ($query) => $query->where('login_slug', $slug)->orWhere('subdomain_ready', $slug))
             ->when($exceptTenantId, fn ($query) => $query->where('id', '<>', $exceptTenantId))->exists();
     }
 }

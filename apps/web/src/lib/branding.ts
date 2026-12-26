@@ -27,6 +27,8 @@ export type Branding = {
   customized: boolean;
   /** Enlace de ingreso con la marca: /e/{login_slug}. */
   login_slug: string | null;
+  /** Su subdominio; null si este servidor no los da. `ready`: ya abre con su certificado. */
+  subdomain?: { root: string; url: string; ready: boolean } | null;
   /** Texto de bienvenida de esa pantalla. */
   login_welcome: string | null;
   /** Apariencia (Configuración → Apariencia). */

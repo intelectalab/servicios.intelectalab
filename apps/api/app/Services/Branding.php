@@ -45,7 +45,7 @@ class Branding
         $row = DB::table('company_branding')->where('tenant_id', $tenantId)->first();
         $company = DB::table('companies')->where('tenant_id', $tenantId)->orderBy('created_at')
             ->first(['legal_name', 'trade_name', 'tax_identifier', 'address']);
-        $tenant = DB::table('tenants')->where('id', $tenantId)->first(['name', 'legal_name']);
+        $tenant = DB::table('tenants')->where('id', $tenantId)->first(['name', 'legal_name', 'login_slug', 'subdomain_ready']);
         $address = json_decode((string) ($company->address ?? ''), true);
         $address = is_array($address) ? $address : [];
         // Sin datos propios en la marca, el pie usa la dirección y el teléfono registrados de la empresa.
@@ -83,7 +83,9 @@ class Branding
             'logo_dark_height' => $row?->logo_dark_height,
             'favicon' => $withLogo && $row?->favicon ? 'data:image/png;base64,'.base64_encode(self::bytes($row->favicon)) : null,
             // Página de ingreso propia: /e/{login_slug} con su bienvenida.
-            'login_slug' => DB::table('tenants')->where('id', $tenantId)->value('login_slug'),
+            'login_slug' => $tenant?->login_slug,
+            // Su subdominio (dominio, dirección y si ya abre), o null si este servidor no los da.
+            'subdomain' => TenantSite::summary($tenant?->login_slug, $tenant?->subdomain_ready),
             'login_welcome' => $row?->login_welcome,
             'login_title' => $row?->login_title,
             'login_highlight' => $row?->login_highlight,

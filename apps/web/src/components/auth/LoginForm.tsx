@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Eye, EyeOff, Loader2, Users, Check } from "lucide-react";
@@ -12,6 +12,8 @@ type LoginResponse = {
   token?: string;
   user?: { is_super_admin?: boolean; portal?: boolean };
   mfa_required?: boolean;
+  /** Ingresó por la dirección general y su empresa tiene la suya: ahí se termina de entrar. */
+  redirect?: string;
   mfa_token?: string;
   message?: string;
   errors?: Record<string, string[]>;
@@ -75,6 +77,25 @@ export default function LoginForm({
   const [mfaToken, setMfaToken] = useState<string | null>(null);
   const [code, setCode] = useState("");
 
+  // El enlace /e/… lleva a la dirección propia de la empresa, si ya abre (lo normal es que ya lo haya
+  // hecho el servidor; esto cubre cuando la API no le respondió a tiempo).
+  const ownUrl = brand?.url;
+  useEffect(() => {
+    if (ownUrl && window.location.pathname.startsWith("/e/")) window.location.replace(`${ownUrl}/ingresar`);
+  }, [ownUrl]);
+
+  // Viene de la dirección general con la contraseña ya validada: su correo llega puesto (tras el «#»).
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    const value = new URLSearchParams(window.location.hash.slice(1)).get("correo");
+    if (!value) return;
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- solo el navegador conoce lo que va tras el «#»
+    setEmail(value);
+    setArrived(true);
+    document.getElementById("password")?.focus();
+  }, []);
+
   function finishLogin(data: LoginResponse) {
     if (!data.token) throw new Error("No se pudo iniciar sesión.");
 
@@ -98,6 +119,11 @@ export default function LoginForm({
 
     try {
       const data = await postJson("/v1/login", { email, password, remember });
+
+      if (data.redirect) {
+        window.location.href = data.redirect;
+        return;
+      }
 
       if (data.mfa_required && data.mfa_token) {
         setMfaToken(data.mfa_token);
@@ -254,6 +280,11 @@ export default function LoginForm({
       }
     >
       <form onSubmit={handleSubmit} noValidate className="grid gap-3.5">
+        {arrived && (
+          <motion.p variants={item} className="rounded-md bg-[var(--p-brand-soft)] px-3 py-2.5 text-[13px] text-[color:var(--p-brand-text)]">
+            Esta es la dirección de su empresa. Guárdela y escriba su contraseña para entrar.
+          </motion.p>
+        )}
         <motion.div variants={item}>
           <label htmlFor="email" className={authLabel}>
             Usuario (correo)

@@ -148,6 +148,7 @@ export type PlatformTenantDetail = PlatformTenant & {
   payments?: SubscriptionPayment[];
   /** Enlace de ingreso con la marca de la empresa: /e/{login_slug}. */
   login_slug?: string | null;
+  subdomain?: { root: string; url: string; ready: boolean } | null;
 };
 
 export type PlatformPlanOption = {

@@ -145,7 +145,7 @@ class PlatformMaintenanceController extends Controller
                     'Respuesta de soporte' => $note,
                 ], fn ($value) => filled($value)),
                 'Abrir el sistema',
-                rtrim((string) config('app.frontend_url'), '/').'/settings?tab=backup',
+                \App\Services\TenantSite::base((string) $row->tenant_id).'/settings?tab=backup',
             ));
         } catch (\Throwable $e) {
             report($e);

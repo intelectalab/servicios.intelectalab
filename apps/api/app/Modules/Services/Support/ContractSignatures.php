@@ -136,7 +136,7 @@ class ContractSignatures
             Mail::to($signer->email)->send((new ContractSignatureMail(
                 PortalCustomer::companyName($contract->tenant_id), $contract->contract_number,
                 ['Contrato' => $contract->contract_number, 'Firmante' => $signer->name, 'Vence' => $expires->format('d/m/Y')],
-                rtrim((string) config('app.frontend_url'), '/').'/portal/signatures',
+                \App\Services\TenantSite::base((string) $contract->tenant_id).'/portal/signatures',
             ))->withBrand($contract->tenant_id));
         } catch (Throwable $e) {
             Log::warning('No se pudo avisar del contrato por firmar.', ['request_id' => $id, 'error' => $e->getMessage()]);
