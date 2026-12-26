@@ -123,6 +123,15 @@ class PlatformDashboardTest extends TestCase
         $this->postJson('/api/v1/superadmin/dashboard/exports', ['table' => 'usage', 'format' => 'xlsx', 'rows' => 6, 'selection' => true])
             ->assertOk();
 
+        // Todas las tablas de la consola (<ClientTable table="…">) deben poder exportarse.
+        $views = \Illuminate\Support\Facades\File::allFiles(base_path('../web/src/components/superadmin'));
+        foreach ($views as $view) {
+            preg_match_all('/<\w*Table\s+table="(\w+)"/', $view->getContents(), $found);
+            foreach ($found[1] as $table) {
+                $this->assertContains($table, \App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformDashboardController::EXPORTS, $view->getFilename());
+            }
+        }
+
         // La consola escribe con su propia conexión (su transacción aún no se ve desde la de la app)
         // y el registro sale primero en la actividad reciente del panel.
         $this->assertNull(DB::table('platform_audit_logs')->where('user_id', $user->id)->where('action', 'platform.export')->first());

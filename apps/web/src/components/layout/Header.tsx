@@ -39,6 +39,8 @@ type HeaderProps = {
   /** Pantallas disponibles para el buscador global. */
   screens?: SearchScreen[];
   canSearchRecords?: boolean;
+  /** Solo la consola de plataforma: el buscador también encuentra empresas. */
+  canSearchCompanies?: boolean;
   /** Ruta de "Mi perfil y seguridad" (la consola de plataforma usa la suya). */
   profileHref?: string;
   /** Campana de notificaciones: solo en el sistema de la empresa (la consola de plataforma no tiene). */
@@ -70,6 +72,7 @@ export default function Header({
   tenantName,
   screens = [],
   canSearchRecords = false,
+  canSearchCompanies = false,
   profileHref = "/profile",
   notifications = false,
   onHelp,
@@ -145,7 +148,7 @@ export default function Header({
 
       {/* Derecha: buscador, tema, notificaciones y menú de usuario */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-        <GlobalSearch screens={screens} canSearchRecords={canSearchRecords} />
+        <GlobalSearch screens={screens} canSearchRecords={canSearchRecords} canSearchCompanies={canSearchCompanies} />
 
         <button type="button" onClick={toggleTheme} aria-label="Cambiar tema" title="Cambiar tema" className={ICON_BUTTON}>
           <Moon size={19} className="theme-moon-icon" />

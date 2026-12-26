@@ -101,7 +101,10 @@ let cache: Promise<Branding | null> | null = null;
  * salen con los colores de siempre.
  */
 export function loadBranding(): Promise<Branding | null> {
-  const portal = typeof window !== "undefined" && /^\/portal(\/|$)/.test(window.location.pathname);
+  const path = typeof window === "undefined" ? "" : window.location.pathname;
+  // La consola de plataforma no es de ninguna empresa: no hay marca que pedir.
+  if (/^\/superadmin(\/|$)/.test(path)) return Promise.resolve(null);
+  const portal = /^\/portal(\/|$)/.test(path);
   cache ??= apiFetch<Branding>(portal ? "/v1/portal/branding" : "/v1/branding").catch(() => {
     cache = null;
     return null;

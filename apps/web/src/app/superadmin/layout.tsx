@@ -185,6 +185,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
           onLogout={handleLogout}
           tenantName={PLATFORM_NAME}
           screens={SEARCH_SCREENS}
+          canSearchCompanies
           profileHref={PROFILE_HREF}
           onHelp={() => setHelpOpen(true)}
         />

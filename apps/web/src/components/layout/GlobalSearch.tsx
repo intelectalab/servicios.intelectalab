@@ -8,12 +8,17 @@ import { apiFetch } from "@/lib/api";
 import { actorDocument, rolesText } from "@/lib/actors";
 import type { Actor } from "@/types/actor";
 import type { PaginatedResponse } from "@/types/customer";
+import type { PlatformTenant } from "@/types/platform";
+import { tenantStatus } from "@/lib/platform";
 import { poppins } from "@/lib/fonts";
 
 /** `words`: qué hace la pantalla y su nombre anterior, para encontrarla con otras palabras. */
 export type SearchScreen = { label: string; href: string; group?: string; words?: string };
 
 const RECORD_LIMIT = 8;
+
+/** Sin tildes ni mayúsculas, como el buscador de la lista de empresas. */
+const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 type Entry = {
   key: string;
@@ -29,14 +34,17 @@ type GlobalSearchProps = {
   screens: SearchScreen[];
   /** Si el usuario puede buscar en Clientes y contactos (permiso core.view). */
   canSearchRecords: boolean;
+  /** Consola de plataforma: buscar también entre las empresas (tenants). */
+  canSearchCompanies?: boolean;
 };
 
 /** Botón de la cabecera + diálogo de búsqueda (Ctrl K). */
-export default function GlobalSearch({ screens, canSearchRecords }: GlobalSearchProps) {
+export default function GlobalSearch({ screens, canSearchRecords, canSearchCompanies = false }: GlobalSearchProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [records, setRecords] = useState<Actor[]>([]);
+  const [companies, setCompanies] = useState<PlatformTenant[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [selected, setSelected] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -47,6 +55,7 @@ export default function GlobalSearch({ screens, canSearchRecords }: GlobalSearch
     setOpen(false);
     setQuery("");
     setRecords([]);
+    setCompanies(null);
     setSelected(0);
   }
 
@@ -102,6 +111,22 @@ export default function GlobalSearch({ screens, canSearchRecords }: GlobalSearch
     };
   }, [open, canSearchRecords, term]);
 
+  // Empresas de la consola: la API las da todas juntas; se piden una vez cada vez que se abre.
+  useEffect(() => {
+    if (!open || !canSearchCompanies) return;
+
+    let cancelled = false;
+    apiFetch<{ data: PlatformTenant[] }>("/v1/superadmin/tenants")
+      .then(({ data }) => { if (!cancelled) setCompanies(data); })
+      .catch(() => { if (!cancelled) setCompanies([]); });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, canSearchCompanies]);
+
+  const loading = searching || (canSearchCompanies && companies === null && term.length >= 2);
+
   const entries = useMemo<Entry[]>(() => {
     const needle = term.toLowerCase();
 
@@ -126,8 +151,20 @@ export default function GlobalSearch({ screens, canSearchRecords }: GlobalSearch
       run: () => router.push(`/actors/${actor.id}`),
     }));
 
-    return [...recordEntries, ...screenEntries];
-  }, [screens, records, term, router]);
+    const companyEntries: Entry[] = term.length < 2 ? [] : (companies ?? [])
+      .filter((t) => plain([t.name, t.legal_name, t.trade_name, t.ruc, t.code].filter(Boolean).join(" ")).includes(plain(term)))
+      .slice(0, RECORD_LIMIT)
+      .map((t) => ({
+        key: `tenant-${t.id}`,
+        title: t.name,
+        subtitle: [t.ruc ? `RUC ${t.ruc}` : t.code, t.subscription?.plan, tenantStatus(t.status)[0]].filter(Boolean).join(" · "),
+        section: "Empresas",
+        icon: Building2,
+        run: () => router.push(`/superadmin/tenants/${t.id}`),
+      }));
+
+    return [...companyEntries, ...recordEntries, ...screenEntries];
+  }, [screens, records, companies, term, router]);
 
   function choose(entry: Entry) {
     entry.run();
@@ -193,18 +230,18 @@ export default function GlobalSearch({ screens, canSearchRecords }: GlobalSearch
                 value={query}
                 onChange={(event) => changeQuery(event.target.value)}
                 onKeyDown={onInputKeyDown}
-                placeholder={canSearchRecords ? "Busca un cliente, proveedor, contacto, empleado o pantalla…" : "Busca una pantalla…"}
+                placeholder={canSearchRecords ? "Busca un cliente, proveedor, contacto, empleado o pantalla…" : canSearchCompanies ? "Busca una empresa (nombre, RUC o código) o una pantalla…" : "Busca una pantalla…"}
                 aria-label="Texto a buscar"
                 className="app-text h-12 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-[color:var(--app-muted)]"
               />
-              {searching && <Loader2 size={16} className="app-muted shrink-0 animate-spin" />}
+              {loading && <Loader2 size={16} className="app-muted shrink-0 animate-spin" />}
               <kbd className="app-surface-muted app-border app-muted rounded-[5px] border px-1.5 py-px text-[10.5px]">Esc</kbd>
             </div>
 
             <div className="max-h-[52vh] overflow-y-auto py-1.5">
               {entries.length === 0 ? (
                 <p className="app-muted px-4 py-8 text-center text-[13px]">
-                  {searching ? "Buscando…" : term ? `Sin resultados para «${term}».` : "Escribe para buscar."}
+                  {loading ? "Buscando…" : term ? `Sin resultados para «${term}».` : "Escribe para buscar."}
                 </p>
               ) : (
                 entries.map((entry, index) => {

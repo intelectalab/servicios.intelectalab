@@ -63,7 +63,8 @@ export function LegalEditor({ id }: { id: string }) {
       loaded.current = true;
       editor.commands.setContent(doc.body_html || "", { emitUpdate: false });
     }
-    if (editor && doc) editor.setEditable(doc.status === "DRAFT");
+    // Sin avisar de un cambio: abrir o publicar no es editar (si no, saldría «Cambios sin guardar»).
+    if (editor && doc) editor.setEditable(doc.status === "DRAFT", false);
   }, [editor, doc]);
 
   useEffect(() => {
