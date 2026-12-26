@@ -125,6 +125,8 @@ class TenantSubdomainTest extends TestCase
         // Nadie más puede tomar el nombre que todavía abre.
         $this->assertNotSame($old, \App\Services\LoginSlug::forName($old));
 
+        // Como en el servidor: la tarea corre sin ninguna empresa elegida (la base no deja tocar otra).
+        DB::statement("SELECT set_config('app.tenant_id', '', false)");
         Artisan::call('tenants:subdominios', ['--listo' => "{$new}.erp.test"]);
         $this->assertSame("https://{$new}.erp.test", TenantSite::url($tenant));
         $this->assertSame([false, true], [$this->listed("{$old}.erp.test"), $this->listed("{$new}.erp.test")]);

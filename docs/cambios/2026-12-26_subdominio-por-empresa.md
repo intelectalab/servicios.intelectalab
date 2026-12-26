@@ -42,3 +42,7 @@ Para apagarlo: vaciar `TENANT_URL` en la API y la web, y quitar el cron.
 ## Al encenderlo (26/12)
 
 Los nueve certificados salieron, pero `/ingresar` daba error 500 en los subdominios: Next está detrás de nginx con https y arranca con `-H 127.0.0.1`, y al cambiar de página dentro de `proxy.ts` se llamaba a sí mismo cifrado. Ahora ese cambio lo hace `next.config.ts`. Para repetir el caso en local: `npx next start -p 3199 -H 127.0.0.1` y pedir la página con el encabezado `X-Forwarded-Proto: https`.
+
+También falló la activación: la base solo deja cambiar los datos de una empresa trabajando en su nombre (`guard_tenant_tables`). `tenants:subdominios --listo` ahora lo hace así, y la prueba corre sin empresa elegida, como en el servidor.
+
+El archivo de cron lleva `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`: sin eso, cron no encuentra nginx.

@@ -26,9 +26,16 @@ class TenantSubdomains extends Command
 
         if ($host = $this->option('listo')) {
             $slug = strtolower((string) preg_replace('/\.'.preg_quote((string) TenantSite::root(), '/').'$/i', '', (string) $host));
-            $changed = DB::table('tenants')->where('login_slug', $slug)->where('status', '<>', 'CLOSED')
+            $tenantId = DB::table('tenants')->where('login_slug', $slug)->where('status', '<>', 'CLOSED')
                 ->where(fn ($q) => $q->whereNull('subdomain_ready')->orWhereColumn('subdomain_ready', '<>', 'login_slug'))
-                ->update(['subdomain_ready' => $slug, 'updated_at' => now()]);
+                ->value('id');
+            // La base solo deja cambiar los datos de una empresa trabajando en su nombre (guard_tenant_tables).
+            $changed = $tenantId && DB::transaction(function () use ($tenantId, $slug) {
+                DB::statement("SELECT set_config('app.tenant_id', ?, true)", [(string) $tenantId]);
+
+                return DB::table('tenants')->where('id', $tenantId)->where('login_slug', $slug)
+                    ->update(['subdomain_ready' => $slug, 'updated_at' => now()]);
+            });
             LoginSlug::forget($slug);
             $this->line($changed ? "{$host} activo" : "{$host} no estaba pendiente");
 

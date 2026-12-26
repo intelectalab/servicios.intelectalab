@@ -4,6 +4,7 @@
 # gente a un subdominio solo cuando ya abre con su certificado.
 #
 # Corre como root cada minuto (/etc/cron.d/erp-subdominios):
+#   PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin   (sin esto cron no encuentra nginx)
 #   * * * * * root bash /var/www/intelectaerp.com/infrastructure/deploy/subdominios.sh >> /var/log/erp-subdominios.log 2>&1
 # Antes, una sola vez:
 #   - DNS: registro A «*» del dominio hacia este servidor.
