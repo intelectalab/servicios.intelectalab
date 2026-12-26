@@ -193,7 +193,7 @@ export default function GlobalSearch({ screens, canSearchRecords, canSearchCompa
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Buscar (Ctrl+K)"
-        className="app-surface-muted app-border app-muted hidden h-10 w-[min(300px,30vw)] cursor-pointer items-center gap-2.5 rounded-lg border pl-3 pr-2 text-[13px] transition-colors hover:border-[color:var(--p-accent)] lg:flex"
+        className="app-surface-muted app-border app-muted hidden h-10 w-[min(300px,30vw)] cursor-pointer items-center gap-2.5 rounded-lg border pl-3 pr-2 text-[13px] transition-colors hover:border-[color:var(--p-accent)] xl:flex"
       >
         <Search size={17} className="shrink-0" />
         <span className="flex-1 truncate text-left">Buscar en la plataforma…</span>
@@ -205,7 +205,7 @@ export default function GlobalSearch({ screens, canSearchRecords, canSearchCompa
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Buscar"
-        className="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[color:var(--p-brand)] transition-colors hover:bg-[rgb(27_143_201/0.1)] lg:hidden"
+        className="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[color:var(--p-brand)] transition-colors hover:bg-[rgb(27_143_201/0.1)] xl:hidden"
       >
         <Search size={20} />
       </button>

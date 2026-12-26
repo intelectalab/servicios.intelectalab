@@ -127,7 +127,7 @@ export default function Header({
 
   return (
     <header
-      className={`${poppins.className} app-surface app-border sticky top-0 z-[100] flex h-16 w-full shrink-0 items-center gap-3.5 overflow-visible border-b px-3 sm:px-6`}
+      className={`${poppins.className} app-surface app-border sticky top-0 z-[100] flex h-16 w-full shrink-0 items-center gap-1.5 overflow-visible border-b px-2 sm:gap-3.5 sm:px-6`}
     >
       {/* Izquierda: hamburguesa, migas y título de la pantalla */}
       <button onClick={onToggle} aria-label={open ? "Cerrar menú" : "Abrir menú"} className={ICON_BUTTON}>
@@ -135,7 +135,7 @@ export default function Header({
       </button>
 
       <div className="mr-auto min-w-0">
-        <nav aria-label="Ruta" className="app-muted flex items-center gap-[5px] overflow-hidden whitespace-nowrap text-[11.5px]">
+        <nav aria-label="Ruta" className="app-muted flex items-center gap-[5px] overflow-hidden whitespace-nowrap text-[11.5px] max-lg:hidden">
           <span className="truncate">{tenantName ?? "IntelectaERP"}</span>
           {currentGroup && currentGroup !== currentSection && (
             <>
@@ -144,13 +144,14 @@ export default function Header({
             </>
           )}
         </nav>
-        <h1 className="app-text truncate text-[18px] font-semibold leading-tight">
+        {/* En el teléfono y la tablet no caben las migas: el título usa ese alto y puede ir en dos líneas. */}
+        <h1 className="app-text line-clamp-2 text-[15px] font-semibold leading-tight sm:text-[17px] lg:line-clamp-1 lg:text-[18px]">
           {currentSection}
         </h1>
       </div>
 
       {/* Derecha: buscador, tema, notificaciones y menú de usuario */}
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+      <div className="flex shrink-0 items-center gap-0 sm:gap-2.5">
         <GlobalSearch screens={screens} canSearchRecords={canSearchRecords} canSearchCompanies={canSearchCompanies} />
 
         <button type="button" onClick={toggleTheme} aria-label="Cambiar tema" title="Cambiar tema" className={ICON_BUTTON}>
@@ -171,16 +172,16 @@ export default function Header({
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-haspopup="true"
             aria-expanded={menuOpen}
-            className="flex cursor-pointer items-center gap-2.5 rounded-xl py-1 pl-2.5 pr-1.5 transition-colors hover:bg-[var(--app-surface-muted)]"
+            className="flex cursor-pointer items-center gap-2.5 rounded-xl px-1 py-1 sm:pl-2.5 sm:pr-1.5 transition-colors hover:bg-[var(--app-surface-muted)]"
           >
-            <span className="hidden text-right md:grid">
+            <span className="hidden text-right xl:grid">
               <strong className="app-text text-[13px] font-medium leading-tight">{userName}</strong>
               <small className="app-muted text-[11.5px] leading-tight">{userRole}</small>
             </span>
             {avatar}
             <ChevronDown
               size={15}
-              className={`app-muted transition-transform duration-200 ${menuOpen ? "rotate-180" : ""}`}
+              className={`app-muted transition-transform duration-200 max-sm:hidden ${menuOpen ? "rotate-180" : ""}`}
             />
           </button>
 

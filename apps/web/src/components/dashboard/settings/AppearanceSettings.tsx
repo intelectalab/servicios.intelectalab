@@ -163,7 +163,7 @@ export function AppearanceSettings({
       <form onSubmit={save} className="min-w-0">
         <Card title="Temas listos" actions={readOnly}>
           <p className="app-muted mb-3 text-[12.5px]">Un clic llena los colores; se ven en la vista previa y se aplican a todos al guardar.</p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 2xl:grid-cols-4">
             {PRESETS.map((p) => {
               const on = preset?.key === p.key;
               return (
@@ -173,8 +173,8 @@ export function AppearanceSettings({
                   className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-[12.5px] transition disabled:cursor-not-allowed disabled:opacity-60 ${on ? "border-[color:var(--p-brand)] bg-[var(--p-brand-soft)] font-semibold text-[color:var(--p-brand-soft-text)]" : "border-[color:var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-muted)]"}`}
                 >
                   <span className="flex shrink-0 overflow-hidden rounded-md border border-[rgb(0_0_0/0.08)]" aria-hidden="true">
-                    <span className="h-6 w-4" style={{ background: p.primary }} />
-                    <span className="h-6 w-2.5" style={{ background: p.accent ?? "#FFFFFF" }} />
+                    <span className="h-6 w-4" style={{ background: p.swatch?.[0] ?? p.primary }} />
+                    <span className="h-6 w-2.5" style={{ background: p.swatch?.[1] ?? p.accent ?? "#FFFFFF" }} />
                   </span>
                   <span className="min-w-0 truncate">{p.label}</span>
                 </button>

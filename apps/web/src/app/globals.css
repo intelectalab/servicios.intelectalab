@@ -259,7 +259,10 @@ body {
   .proto-tbl, .proto-tbl tbody, .proto-tbl tr, .proto-tbl td { display: block; width: 100%; }
   .proto-tbl tbody { padding: 12px 12px 2px; }
   .proto-tbl tr { border: 1px solid var(--app-border); border-radius: 12px; padding: 4px 14px; margin-bottom: 10px; }
-  .proto-tbl td { display: grid; grid-template-columns: 38% 1fr; gap: 0 10px; align-items: start; border: 0 !important; border-bottom: 1px solid color-mix(in srgb, var(--app-border) 55%, transparent) !important; padding: 9px 0 !important; text-align: left !important; white-space: normal !important; }
+  .proto-tbl td { display: grid; grid-template-columns: 38% minmax(0, 1fr); gap: 0 10px; align-items: start; border: 0 !important; border-bottom: 1px solid color-mix(in srgb, var(--app-border) 55%, transparent) !important; padding: 9px 0 !important; text-align: left !important; white-space: normal !important; overflow-wrap: anywhere; }
+  /* Un nombre, correo o código largo baja de línea dentro de su tarjeta. */
+  .proto-tbl td div { min-width: 0; }
+  .proto-tbl td :is(small, code, strong, .app-muted) { white-space: normal; }
   .proto-tbl td:last-child { border-bottom: 0 !important; }
   .proto-tbl td::before { content: attr(data-label); grid-row: 1 / span 6; font-size: 12px; color: var(--app-muted); padding-top: 2px; }
   .proto-tbl td > * { grid-column: 2; min-width: 0; }

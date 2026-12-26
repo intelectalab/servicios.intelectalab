@@ -401,8 +401,8 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
         {/* Solo lectura: para todos, sin cerrar; quien administra puede ir a renovar. */}
         {subscriptionState === "read_only" && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--p-danger-line)] bg-[var(--p-danger-soft)] px-4 py-2 text-xs text-[color:var(--p-danger-strong-text)]" data-banner="read-only">
-            <div className="flex items-center gap-2">
-              <span className="rounded bg-[var(--app-surface)] px-1.5 py-0.5 text-[10.5px] font-semibold">Solo lectura</span>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
+              <span className="shrink-0 whitespace-nowrap rounded bg-[var(--app-surface)] px-1.5 py-0.5 text-[10.5px] font-semibold">Solo lectura</span>
               <span>
                 La suscripción venció el {shortDate(subscription?.ends_at ?? null)}: puedes ver y exportar, pero no crear ni modificar.{" "}
                 {permissions.includes("tenant.manage") ? "Renuévala para volver a trabajar con normalidad." : "Pide al administrador de tu empresa que la renueve."}
@@ -419,8 +419,8 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
         {/* Gracia: venció, pero todo funciona hasta 7 días después. */}
         {showGrace && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--p-notice-line)] bg-[var(--p-notice-bg)] px-4 py-2 text-xs text-[color:var(--p-notice-text)]" data-banner="grace">
-            <div className="flex items-center gap-2">
-              <span className="rounded bg-[var(--p-warning-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[color:var(--p-warning-text)]">Suscripción vencida</span>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
+              <span className="shrink-0 whitespace-nowrap rounded bg-[var(--p-warning-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[color:var(--p-warning-text)]">Suscripción vencida</span>
               <span>
                 Venció el {shortDate(subscription?.ends_at ?? null)}. Tienes hasta el <strong className="font-semibold">{shortDate(subscription?.grace_until ?? null)}</strong> para renovarla; después el sistema quedará en solo lectura.
               </span>
@@ -439,8 +439,8 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
         {/* Límites del plan: a quien administra, desde el 80 % de uso. */}
         {planLimits.length > 0 && !limitsDismissed && !supervision && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--p-notice-line)] bg-[var(--p-notice-bg)] px-4 py-2 text-xs text-[color:var(--p-notice-text)]" data-banner="plan-limits">
-            <div className="flex items-center gap-2">
-              <span className="rounded bg-[var(--p-warning-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[color:var(--p-warning-text)]">Límites del plan</span>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
+              <span className="shrink-0 whitespace-nowrap rounded bg-[var(--p-warning-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[color:var(--p-warning-text)]">Límites del plan</span>
               <span>
                 {reachedLimits.length > 0 && (
                   <>Llegaste al límite en {reachedLimits.map((row) => `${row.label.toLowerCase()} (${row.used}/${row.limit})`).join(", ")}: no se pueden crear más. </>
@@ -469,8 +469,8 @@ export default function AppShell({ children, plansUrl = "/#plans" }: { children:
 
         {showRenewal && !supervision && renewalDays !== null && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--p-notice-line)] bg-[var(--p-notice-bg)] px-4 py-2 text-xs text-[color:var(--p-notice-text)]">
-            <div className="flex items-center gap-2">
-              <span className="rounded bg-[var(--p-warning-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[color:var(--p-warning-text)]">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
+              <span className="shrink-0 whitespace-nowrap rounded bg-[var(--p-warning-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[color:var(--p-warning-text)]">
                 {subscription?.is_trial ? "Periodo de prueba" : "Aviso de suscripción"}
               </span>
               <span>

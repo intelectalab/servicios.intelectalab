@@ -248,7 +248,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                 {/* 1. Información */}
                 {activeTabIdx === 0 && (
                   <div className="space-y-6 bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)]">
-                    <div className="grid grid-cols-2 gap-5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                       <div>
                         <label className="mb-1.5 block text-[12.5px] font-medium">Nombre del plan *</label>
                         <input
@@ -282,7 +282,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                       />
                     </div>
 
-                    <div className="grid grid-cols-3 gap-5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                       <div>
                         <label className="mb-1.5 block text-[12.5px] font-medium">Estado</label>
                         <select
@@ -323,7 +323,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                   <div className="space-y-6">
                     <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-4">
                       <h3 className="text-[15px] font-semibold">Precio del plan</h3>
-                      <div className="grid grid-cols-3 gap-5">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                         <div>
                           <label className="mb-1.5 block text-[12.5px] font-medium">Precio mensual</label>
                           <input
@@ -360,7 +360,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
 
                     <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-4">
                       <h3 className="text-[15px] font-semibold">Prueba gratuita</h3>
-                      <div className="grid grid-cols-3 gap-5">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                         <div>
                           <label className="mb-1.5 block text-[12.5px] font-medium">¿Tiene prueba?</label>
                           <select
@@ -397,7 +397,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
 
                     <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-4">
                       <h3 className="text-[15px] font-semibold">Suscripción</h3>
-                      <div className="grid grid-cols-2 gap-5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <div>
                           <label className="mb-1.5 block text-[12.5px] font-medium">Renovación automática</label>
                           <select
@@ -437,7 +437,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                     {moduleSections.map((sec) => (
                       <div key={sec.title} className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-3">
                         <h3 className="text-[15px] font-semibold">{sec.title}</h3>
-                        <div className="grid grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           {sec.modules.map((mod) => {
                             const isChecked = mod.is_core || Boolean(form.modules[mod.code]);
                             const shared = !mod.own_screens && !mod.is_core;
@@ -487,7 +487,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                   <div className="space-y-6">
                     <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-4">
                       <h3 className="text-[15px] font-semibold">Límites principales del tenant</h3>
-                      <div className="grid grid-cols-2 gap-5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         {Object.entries({
                           users: "Usuarios", branches: "Sucursales",
                           sites: "Sedes / sitios", clients: "Clientes",
@@ -511,7 +511,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
 
                     <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-4">
                       <h3 className="text-[15px] font-semibold">Límites por módulo</h3>
-                      <div className="grid grid-cols-2 gap-5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         {Object.entries({
                           timesheet_hours: "Horas de Timesheets / mes", project_users: "Usuarios por proyecto",
                           crm_leads: "Leads CRM", crm_opportunities: "Oportunidades CRM",
@@ -535,7 +535,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                 {activeTabIdx === 4 && (
                   <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-4">
                     <h3 className="text-[15px] font-semibold">Consumo SaaS</h3>
-                    <div className="grid grid-cols-2 gap-5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                       <div>
                         <label className="mb-1.5 block text-[12.5px] font-medium">Almacenamiento (GB)</label>
                         <input
@@ -598,7 +598,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                 {activeTabIdx === 5 && (
                   <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-4">
                     <h3 className="text-[15px] font-semibold">Nivel de soporte</h3>
-                    <div className="grid grid-cols-3 gap-5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                       <div>
                         <label className="mb-1.5 block text-[12.5px] font-medium">Nivel</label>
                         <select
@@ -633,7 +633,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                     </div>
 
                     <h4 className="text-xs font-bold app-text pt-3">Canales incluidos</h4>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {Object.entries({
                         portal: "Portal de soporte", email: "Correo electrónico",
                         whatsapp: "WhatsApp", priority_attention: "Atención prioritaria",
@@ -660,7 +660,7 @@ function SaasPlanDrawerPanel({ onClose, onSuccess, planToEdit }: SaasPlanDrawerP
                   <div className="space-y-6">
                     <div className="bg-[var(--app-surface)] p-6 rounded-xl border border-[color:var(--app-border)] border border-[color:var(--app-border)] space-y-4">
                       <h3 className="text-[15px] font-semibold">Características incluidas</h3>
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {Object.entries({
                           multi_tenant: "Multi-tenant", roles_permissions: "Roles y permisos",
                           audit: "Auditoría", mfa: "MFA",

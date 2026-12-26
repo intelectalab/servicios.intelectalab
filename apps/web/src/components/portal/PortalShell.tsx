@@ -12,7 +12,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { logoutPath } from "@/lib/login-company";
 import { poppins } from "@/lib/fonts";
-import { applyCompanyLook, brandVars, loadBranding, readableOnWhite, type Branding } from "@/lib/branding";
+import { applyCompanyLook, brandVars, buttonColor, isFactoryPrimary, loadBranding, readableOnWhite, type Branding } from "@/lib/branding";
 import { PORTAL_NAV, type PortalMe, type PortalSection } from "@/lib/portal";
 import { Btn, Field, INPUT, LoadError, Modal, useToasts } from "@/components/ui/proto";
 import { PortalInstallPrompt } from "./PortalInstallPrompt";
@@ -59,6 +59,7 @@ const css = (rgb: [number, number, number]) => `rgb(${rgb.join(" ")})`;
 /** Barra del portal con el color de la empresa (si definió su marca); si no, la de siempre. */
 function brandBar(brand: Branding | null): CSSProperties | undefined {
   if (!brand?.customized) return undefined;
+  if (isFactoryPrimary(brand.primary_color)) return brand.secondary_color ? { borderBottomColor: brand.secondary_color } : undefined;
   const base = readableOnWhite(brand.primary_color);
   const deep = base.map((v) => v * 0.72) as [number, number, number];
   return {
@@ -240,7 +241,7 @@ export default function PortalShell({ children }: { children: ReactNode }) {
           style={{
             ...brandBar(brand),
             // Color de la marca sobre las piezas blancas de la barra: no cambia con el modo oscuro.
-            "--portal-on-white": brand ? css(readableOnWhite(brand.primary_color)) : "#0F5A82",
+            "--portal-on-white": brand ? css(buttonColor(brand.primary_color)) : "#0F5A82",
           } as CSSProperties}
         >
           <div className="flex min-w-0 items-center gap-2.5">

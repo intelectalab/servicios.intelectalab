@@ -102,7 +102,7 @@ export function PortalInstallPrompt() {
   return (
     <div className="relative mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[color:var(--p-brand)] bg-[var(--p-brand-soft)] p-3.5 text-[color:var(--p-brand)] shadow-sm">
       <div className="flex items-start gap-3 min-w-0 flex-1">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--p-brand)] text-white shadow-sm">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--p-accent)] text-white shadow-sm">
           <Smartphone size={20} />
         </span>
         <div className="min-w-0">

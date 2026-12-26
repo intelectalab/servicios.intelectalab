@@ -108,7 +108,7 @@ export function PlatformSettingsView() {
             </div>
             <a
               href="/superadmin/landing"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--app-brand)] text-white text-xs font-semibold hover:opacity-90 transition shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--p-accent)] text-white text-xs font-semibold hover:opacity-90 transition shrink-0"
             >
               <Globe size={15} />
               <span>Modificar Landing</span>

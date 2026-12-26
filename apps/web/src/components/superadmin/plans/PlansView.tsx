@@ -138,11 +138,11 @@ export function PlansView() {
           />
         </Card>
       ) : !plans ? (
-        <div className="grid gap-[18px] sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((n) => <div key={n} className="app-surface h-64 animate-pulse rounded-xl" />)}</div>
+        <div className="grid gap-[18px] lg:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((n) => <div key={n} className="app-surface h-64 animate-pulse rounded-xl" />)}</div>
       ) : filtered.length === 0 ? (
         <Card><p className="app-muted py-6 text-center">No hay planes con estos filtros.</p></Card>
       ) : (
-        <div className="grid gap-x-[18px] sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-x-[18px] lg:grid-cols-2 xl:grid-cols-3">
           {filtered.map((plan) => (
             <Card
               key={plan.id}

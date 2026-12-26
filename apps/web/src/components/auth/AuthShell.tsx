@@ -5,7 +5,7 @@ import Image from "next/image";
 import { motion, type Variants } from "framer-motion";
 import { ArrowLeft, FileText, Megaphone, Wrench, Receipt } from "lucide-react";
 import { poppins } from "@/lib/fonts";
-import { accentOnPanel, brandVars, fontStack, readableOnWhite, type Rgb } from "@/lib/branding";
+import { accentOnPanel, brandVars, fontStack, isFactoryPrimary, loginPanelColor, type Rgb } from "@/lib/branding";
 import type { LoginBrand } from "@/lib/login-brand";
 import { loginCardIcon } from "@/lib/login-cards";
 
@@ -88,9 +88,10 @@ const WAVES = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://
  */
 function panelBackground(brand: LoginBrand | null | undefined): string {
   if (!brand) return "#0B2F45";
-  const base = readableOnWhite(brand.primary_color);
-  const deep = base.map((v) => v * 0.6) as Rgb;
-  const gradient = `linear-gradient(150deg, ${css(base)} 0%, ${css(base.map((v) => v * 0.8) as Rgb)} 45%, ${css(deep)} 100%)`;
+  const base = loginPanelColor(brand.primary_color);
+  // El de fábrica ya es oscuro: baja apenas, hasta el azul del menú.
+  const deep = base.map((v) => v * (isFactoryPrimary(brand.primary_color) ? 0.8 : 0.6)) as Rgb;
+  const gradient = `linear-gradient(150deg, ${css(base)} 0%, ${css(base.map((v, i) => (v + deep[i]) / 2) as Rgb)} 45%, ${css(deep)} 100%)`;
   const glow = ["radial-gradient(circle at 80% 15%, rgba(255,255,255,.18), transparent 40%)", "radial-gradient(circle at 10% 90%, rgba(255,255,255,.10), transparent 45%)"];
   switch (brand.background) {
     case "plain":

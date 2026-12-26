@@ -78,8 +78,9 @@ export const fontStack = (key: string | null | undefined) => (FONTS.find((font) 
  * Temas listos: color principal y de acento, elegidos para leerse en claro y en oscuro (el sistema
  * igual ajusta lo que haga falta). El primero es el diseño de fábrica.
  */
-export const PRESETS: { key: string; label: string; primary: string; accent: string | null }[] = [
-  { key: "fabrica", label: "IntelectaERP", primary: "#1B8FC9", accent: null },
+export const PRESETS: { key: string; label: string; primary: string; accent: string | null; swatch?: [string, string] }[] = [
+  // La muestra enseña lo que se ve en pantalla: el menú y los botones del diseño de fábrica.
+  { key: "fabrica", label: "IntelectaERP", primary: "#1B8FC9", accent: null, swatch: ["#0B2F45", "#13688F"] },
   { key: "institucional", label: "Institucional", primary: "#1D4F91", accent: "#D97706" },
   { key: "esmeralda", label: "Esmeralda", primary: "#0F8A5F", accent: "#F2C14E" },
   { key: "bosque", label: "Bosque", primary: "#2F6B3B", accent: "#C9A227" },
@@ -320,12 +321,42 @@ const DARK_MUTED_BASE: Rgb = [32, 37, 48];
 const DARK_BORDER_BASE: Rgb = [52, 60, 76];
 const css = (rgb: Rgb) => `rgb(${rgb.map(Math.round).join(" ")})`;
 
+/** El color guardado de fábrica: la empresa no eligió otro, aunque haya subido su logo. */
+export const isFactoryPrimary = (hex: string) => hex.toUpperCase() === DEFAULT_PRIMARY;
+
+/*
+ * El diseño de fábrica no se calcula a partir del celeste del logo: son los colores del sistema, los
+ * mismos de :root y [data-theme="dark"] en globals.css. Si cambian allí, se cambian también aquí.
+ */
+const FACTORY_ACCENT = { light: "#13688F", dark: "#1C7AA6" };
+const FACTORY_SIDE = { light: "#0B2F45", dark: "#0A151D" };
+const FACTORY_VARS: Record<string, string> = {
+  "--bl-brand": "#13688F", "--bl-brand-text": "#13688F", "--bl-brand-soft": "#E6F1F6", "--bl-brand-soft-text": "#0B4766", "--bl-brand-line": "#B9D7E4",
+  "--bl-page": "#F4F6F8", "--bl-surface-muted": "#F3F6F8", "--bl-border": "#DBE2E8", "--bl-chart-1": "#13688F", "--bl-chart-2": "#8FA9B8",
+  "--bd-brand": "#6DB9DA", "--bd-brand-text": "#86C8E4", "--bd-brand-soft": "#1A3646", "--bd-brand-soft-text": "#BFE0EF", "--bd-brand-line": "#2E5669",
+  "--bd-page": "#0E1A22", "--bd-surface": "#15242E", "--bd-surface-muted": "#1C2E3A", "--bd-border": "#2A3E4B", "--bd-field-border": "#3D5462",
+  "--bd-muted": "#9FB2BE", "--bd-toast-bg": "#2C4C5B", "--bd-toast-line": "#5A8194", "--bd-chart-1": "#4FA3C7", "--bd-chart-2": "#6F8796",
+  "--bl-side-bg": FACTORY_SIDE.light, "--bl-side-flyout": FACTORY_SIDE.light, "--bl-side-ring": FACTORY_SIDE.light,
+  "--bd-side-bg": FACTORY_SIDE.dark, "--bd-side-flyout": "#13212B", "--bd-side-ring": FACTORY_SIDE.dark,
+  "--bd-side-active": "rgb(255 255 255 / 0.10)", "--bd-side-group-active": "rgb(255 255 255 / 0.10)",
+};
+
+/** Color de los botones y enlaces sobre fondo claro. */
+export function buttonColor(primaryHex: string): Rgb {
+  return isFactoryPrimary(primaryHex) ? hexToRgb(FACTORY_ACCENT.light) : readableOnWhite(primaryHex);
+}
+
 /**
  * Variables de color de la marca para el ERP y el portal del cliente: las mismas
  * que usan las piezas de interfaz (--p-brand…, --p-accent…, --app-page, --app-surface…),
  * en claro (--bl-…) y en oscuro (--bd-…). La regla `.tenant-brand` de globals.css elige las del tema activo.
  */
 export function brandVars(primaryHex: string, accentHex?: string | null): Record<string, string> {
+  if (isFactoryPrimary(primaryHex)) {
+    // Sin --p-accent: los botones toman los del sistema, que ya cambian entre claro y oscuro.
+    const sides = { lightSide: hexToRgb(FACTORY_SIDE.light), darkSide: hexToRgb(FACTORY_SIDE.dark), darkSurface: hexToRgb(FACTORY_VARS["--bd-surface"]) };
+    return { ...FACTORY_VARS, ...accentVars(accentHex ?? null, sides) };
+  }
   const primary = hexToRgb(primaryHex);
   const accent = readableOnWhite(primaryHex);
   const accentHover = accent.map((v) => v * 0.85) as Rgb;
@@ -397,6 +428,7 @@ function accentVars(accentHex: string | null, bg: { lightSide: Rgb; darkSide: Rg
 
 /** El fondo del panel de color de la pantalla de ingreso: el principal oscurecido para el texto blanco. */
 export function loginPanelColor(primaryHex: string): Rgb {
+  if (isFactoryPrimary(primaryHex)) return [11, 58, 85];
   return readableOnWhite(primaryHex);
 }
 
@@ -428,7 +460,7 @@ export function contrastReport(primaryHex: string, accentHex: string | null): Co
   const white: Rgb = [255, 255, 255];
   const vars = brandVars(primaryHex, accentHex);
   const darkSurface = parseCss(vars["--bd-surface"]);
-  const button = readableOnWhite(primaryHex);
+  const button = buttonColor(primaryHex);
   const darkText = parseCss(vars["--bd-brand-text"]);
   const rows: ContrastRow[] = [
     {
@@ -476,8 +508,9 @@ export function contrastReport(primaryHex: string, accentHex: string | null): Co
   return rows;
 }
 
-/** "rgb(1 2 3)" → [1, 2, 3]. */
+/** "rgb(1 2 3)" o "#010203" → [1, 2, 3]. */
 function parseCss(value: string): Rgb {
+  if (value.startsWith("#")) return hexToRgb(value);
   const parts = value.match(/\d+(\.\d+)?/g)?.slice(0, 3).map(Number) ?? [0, 0, 0];
   return [parts[0], parts[1], parts[2]];
 }
@@ -507,8 +540,8 @@ export function themeTokens(primaryHex: string, accentHex: string | null, mode: 
     "--side-bg": pick("side-bg"),
     "--side-active": light ? "rgb(255 255 255 / 0.16)" : pick("side-active"),
     "--side-indicator": pick("side-indicator") ?? "#fff",
-    "--p-accent": vars["--p-accent"],
-    "--p-on-accent": vars["--p-on-accent"],
+    "--p-accent": vars["--p-accent"] ?? FACTORY_ACCENT[mode],
+    "--p-on-accent": vars["--p-on-accent"] ?? "#fff",
   };
 }
 

@@ -497,7 +497,7 @@ export default function OnboardingWizard() {
                 <span
                   className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-[12px] font-bold ${
                     isCurrent
-                      ? "bg-[var(--p-brand)] text-white"
+                      ? "bg-[var(--p-accent)] text-white"
                       : isCompleted
                       ? "bg-[var(--p-success)] text-white"
                       : "bg-[var(--app-surface-muted)] text-[color:var(--app-muted)]"
@@ -743,7 +743,7 @@ export default function OnboardingWizard() {
                       <div className="mb-2 flex w-full items-center justify-between">
                         <span
                           className={`grid h-8 w-8 place-items-center rounded-lg ${
-                            isSelected ? "bg-[var(--p-brand)] text-white" : "bg-[var(--app-surface-muted)] text-[color:var(--app-muted)]"
+                            isSelected ? "bg-[var(--p-accent)] text-white" : "bg-[var(--app-surface-muted)] text-[color:var(--app-muted)]"
                           }`}
                         >
                           <Icon size={18} />

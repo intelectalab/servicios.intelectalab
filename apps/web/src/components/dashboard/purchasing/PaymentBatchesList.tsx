@@ -131,7 +131,7 @@ export function PaymentBatchesList({
                 type="button"
                 onClick={() => { setStatus(st); setPage(1); }}
                 className={`rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors ${
-                  status === st ? "bg-[color:var(--p-brand)] text-white" : "border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] text-[color:var(--app-fg)] hover:bg-[var(--app-surface)]"
+                  status === st ? "bg-[color:var(--p-accent)] text-white" : "border border-[color:var(--app-border)] bg-[var(--app-surface-muted)] text-[color:var(--app-fg)] hover:bg-[var(--app-surface)]"
                 }`}
               >
                 {label}
