@@ -572,7 +572,7 @@ function VisitCard({
         <div className="min-w-0">
           <strong className="block text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{order.title}</strong>
           <small className="app-muted block text-xs [overflow-wrap:anywhere]">{[order.customer, order.location].filter(Boolean).join(" · ") || "—"}</small>
-          <small className="app-muted block text-xs">{order.scheduled_start ? dateTime(order.scheduled_start) : "Sin hora"} · {order.code}</small>
+          <small className="app-muted block text-xs">{order.scheduled_start ? dateTime(order.scheduled_start) : "Sin hora"} · <span className="whitespace-nowrap">{order.code}</span></small>
         </div>
         <Badge tone={tone}>{label}</Badge>
       </div>
@@ -596,15 +596,18 @@ function VisitCard({
               Materiales / Repuestos utilizados ({totalMaterials})
             </span>
           </div>
-          <ul className="grid gap-1.5">
+          <ul className="grid divide-y divide-[color:var(--app-border)]">
             {serverMaterials.map((m) => (
-              <li key={m.id} className="flex items-center justify-between text-[12px] text-[color:var(--app-foreground)]">
-                <span className="font-medium">{m.quantity} {m.unit} · {m.code} {m.name}</span>
-                <span className="app-muted text-[11px]">{m.reason || "Registrado"}</span>
+              <li key={m.id} className="flex items-start justify-between gap-3 py-1.5 text-[12.5px] leading-snug text-[color:var(--app-foreground)]">
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  <span className="block font-medium">{m.name}</span>
+                  <span className="app-muted block text-[11.5px]">{m.code}{m.reason ? ` · ${m.reason}` : ""}</span>
+                </span>
+                <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums">{m.quantity} {m.unit}</span>
               </li>
             ))}
             {pendingMaterials.map((op) => (
-              <li key={op.id} className="flex items-center justify-between rounded bg-[var(--p-warning-soft)] px-2 py-1 text-[12px] text-[color:var(--p-warning-text)]">
+              <li key={op.id} className="flex items-center justify-between gap-3 rounded bg-[var(--p-warning-soft)] px-2 py-1.5 text-[12.5px] text-[color:var(--p-warning-text)]">
                 <span className="flex items-center gap-1.5 font-medium">
                   <Clock size={12} className="shrink-0" />
                   {op.quantity} · {op.label.replace(/^Material:\s*/, "").split(" · ")[0]}
@@ -649,7 +652,7 @@ function VisitCard({
                       className="mt-0.5 h-[18px] w-[18px] shrink-0 cursor-pointer accent-[var(--p-accent)] disabled:cursor-not-allowed"
                     />
                     <span className="min-w-0 [overflow-wrap:anywhere]">
-                      {item.label}{item.required && <em className="not-italic text-[color:var(--p-danger-text)]" title="Obligatorio"> *</em>}
+                      {item.label}{item.required && <em className="not-italic text-[color:var(--p-danger-text)]" title="Obligatorio">{"\u00a0"}*</em>}
                       {item.photoEntries.length === 0 && item.evidence_required && (
                         <small className="block text-xs text-[color:var(--p-warning-text)]">Foto obligatoria: tómala con la cámara para marcarlo</small>
                       )}

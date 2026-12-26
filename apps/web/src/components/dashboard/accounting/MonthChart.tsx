@@ -92,7 +92,7 @@ export function MonthChart({ months, toast }: { months: Month[]; toast: Toast })
               <BarChart data={months} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barGap={2} barCategoryGap="28%">
                 <CartesianGrid vertical={false} stroke="var(--app-border)" strokeOpacity={0.7} />
                 <XAxis dataKey="period" tickFormatter={monthTick} tickLine={false} axisLine={{ stroke: "var(--app-border)" }} tick={{ fill: "var(--app-muted)", fontSize: 11 }} interval="preserveStartEnd" />
-                <YAxis width={64} tickFormatter={(value: number) => kfmt(value)} tickLine={false} axisLine={false} tick={{ fill: "var(--app-muted)", fontSize: 11 }} allowDecimals={false} />
+                <YAxis width={84} tickFormatter={(value: number) => kfmt(value)} tickLine={false} axisLine={false} tick={{ fill: "var(--app-muted)", fontSize: 11 }} allowDecimals={false} />
                 <Tooltip content={(props) => <MonthTooltip active={props.active} payload={props.payload} />} cursor={{ fill: "var(--app-surface-muted)", opacity: 0.6 }} />
                 {SERIES.map((series) => (
                   <Bar key={series.key} dataKey={series.key} name={series.label} fill={series.color} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />

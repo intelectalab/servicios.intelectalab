@@ -140,7 +140,7 @@ function Columns({ chart }: { chart: DashboardChart }) {
           <BarChart data={rows} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="34%">
             <CartesianGrid vertical={false} stroke="var(--app-border)" strokeOpacity={0.7} />
             <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "var(--app-border)" }} tick={{ fill: "var(--app-muted)", fontSize: 11 }} />
-            <YAxis width={76} tickFormatter={(value: number) => kfmt(value)} tickLine={false} axisLine={false} tick={{ fill: "var(--app-muted)", fontSize: 11 }} allowDecimals={false} />
+            <YAxis width={84} tickFormatter={(value: number) => kfmt(value)} tickLine={false} axisLine={false} tick={{ fill: "var(--app-muted)", fontSize: 11 }} allowDecimals={false} />
             <Tooltip
               cursor={{ fill: "var(--app-surface-muted)", opacity: 0.6 }}
               content={({ active, payload }) => {

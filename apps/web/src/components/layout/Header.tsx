@@ -13,11 +13,13 @@ import {
   Moon,
   Sun,
   CircleHelp,
+  Download,
 } from "lucide-react";
 import { poppins } from "@/lib/fonts";
 import GlobalSearch, { type SearchScreen } from "@/components/layout/GlobalSearch";
 import ChangePasswordModal from "@/components/layout/ChangePasswordModal";
 import NotificationBell from "@/components/layout/NotificationBell";
+import { useInstallApp } from "@/lib/install-app";
 
 export type UserProfile = {
   name: string;
@@ -78,6 +80,7 @@ export default function Header({
   onHelp,
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { canPrompt, installed, standalone, install } = useInstallApp();
   const [changingPassword, setChangingPassword] = useState(false);
   const [darkMode, setDarkMode] = useState(() => {
     if (typeof window === "undefined") return false;
@@ -212,6 +215,20 @@ export default function Header({
                 <KeyRound size={16} className="shrink-0" />
                 Cambiar contraseña
               </button>
+              {/* El aviso del navegador o, si no lo ofrece (iPhone), los pasos de /instalar. Solo en el sistema de la empresa. */}
+              {notifications && !standalone && !installed && (
+                canPrompt ? (
+                  <button role="menuitem" onClick={() => { setMenuOpen(false); void install(); }} className={menuItem}>
+                    <Download size={16} className="shrink-0" />
+                    Instalar la app
+                  </button>
+                ) : (
+                  <Link href="/instalar" role="menuitem" onClick={() => setMenuOpen(false)} className={menuItem}>
+                    <Download size={16} className="shrink-0" />
+                    Instalar la app
+                  </Link>
+                )
+              )}
               {/* Cierra esta sesión y vuelve al login para entrar con otra cuenta. */}
               <button
                 role="menuitem"

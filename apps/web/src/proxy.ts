@@ -7,6 +7,7 @@ import { SCOPE_COOKIE, TOKEN_COOKIE } from "@/lib/auth";
 // "/ingresar" (empresas), "/clientes" (portal de clientes) y "/consola" (plataforma): un ingreso por acceso.
 const AUTH_ROUTES = ["/login", "/ingresar", "/clientes", "/consola", "/forgot-password", "/reset-password", "/e"];
 
+// "/instalar" (el enlace para poner la app en el celular) abre con o sin sesión, en el dominio del sistema.
 // Cada tipo de cuenta tiene su propia consola y no entra a la otra.
 const TENANT_PREFIXES = ["/dashboard", "/notifications", "/customers", "/suppliers", "/employees", "/actors", "/crm", "/services", "/quotations", "/contracts", "/hour-banks", "/rate-cards", "/orders", "/portal-requests", "/contracted-services", "/work-orders", "/checklist-templates", "/projects", "/timesheets", "/hr", "/agenda", "/campo", "/billable-events", "/invoices", "/receivables", "/payments", "/recurring", "/collections", "/banks", "/cash-flow", "/assets", "/inventory", "/fiscal", "/exchange-rates", "/purchase-orders", "/supplier-invoices", "/payables", "/journal", "/ledger", "/financial-statements", "/budgets", "/chart-of-accounts", "/tickets", "/warranty-claims", "/sla-calendar", "/sla-rules", "/documents", "/credentials", "/reports", "/workflows", "/imports", "/messaging", "/approval-rules", "/security", "/integrations", "/audit", "/plan", "/roles", "/users", "/portal-users", "/settings", "/login-preview", "/profile", "/help"];
 const PLATFORM_PREFIXES = ["/superadmin"];
@@ -109,6 +110,7 @@ export const config = {
     "/blocked/:path*",
     "/login/:path*",
     "/ingresar/:path*",
+    "/instalar",
     "/clientes/:path*",
     "/consola/:path*",
     "/forgot-password/:path*",

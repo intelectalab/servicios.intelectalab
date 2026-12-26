@@ -179,7 +179,7 @@ export default function CashFlowView() {
                     onClick={(state) => { const index = (state as { activeLabel?: number } | null)?.activeLabel; if (typeof index === "number") setWeek(index === week ? null : index); }}>
                     <CartesianGrid vertical={false} stroke="var(--app-border)" strokeOpacity={0.7} />
                     <XAxis dataKey="index" tickFormatter={(v: number) => `S${v}`} tickLine={false} axisLine={{ stroke: "var(--app-border)" }} tick={{ fill: "var(--app-muted)", fontSize: 11 }} />
-                    <YAxis width={70} tickFormatter={(v: number) => kfmt(v)} tickLine={false} axisLine={false} tick={{ fill: "var(--app-muted)", fontSize: 11 }} allowDecimals={false} />
+                    <YAxis width={84} tickFormatter={(v: number) => kfmt(v)} tickLine={false} axisLine={false} tick={{ fill: "var(--app-muted)", fontSize: 11 }} allowDecimals={false} />
                     <Tooltip content={(props) => <WeekTooltip active={props.active} payload={props.payload} />} cursor={{ fill: "var(--app-surface-muted)", opacity: 0.6 }} />
                     <ReferenceLine y={0} stroke="var(--p-danger-text)" strokeOpacity={0.6} />
                     {SERIES.map((s) => <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />)}
