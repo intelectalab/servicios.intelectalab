@@ -1431,6 +1431,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/tenants/{tenant}', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformTenantController::class, 'show']);
         Route::post('/tenants/{tenant}/transitions', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformTenantController::class, 'transition']);
         Route::put('/tenants/{tenant}/plan', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformTenantController::class, 'changePlan']);
+        Route::delete('/tenants/{tenant}/plan', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformTenantController::class, 'removePlan']);
         Route::post('/tenants/{tenant}/extend-subscription', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformTenantController::class, 'extendSubscription']);
         Route::put('/tenants/{tenant}/login-slug', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformTenantController::class, 'updateLoginSlug']);
         Route::post('/tenants/{tenant}/login-link', [\App\Modules\Subscription\Http\Controllers\SuperAdmin\PlatformTenantController::class, 'sendLoginLink'])->middleware('throttle:10,1,platform-login-link');

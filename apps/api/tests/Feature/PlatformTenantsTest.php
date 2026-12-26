@@ -201,6 +201,35 @@ class PlatformTenantsTest extends TestCase
         $this->assertSame(1, DB::table('platform_audit_logs')->where('entity_id', $tenantId)->where('action', 'tenant.modules_applied')->count());
     }
 
+    public function test_removing_the_plan_leaves_the_company_without_expiry_or_limits_and_keeps_its_modules(): void
+    {
+        Mail::fake();
+        $this->signIn($this->superAdmin());
+        $plan = $this->plan(['COTIZACIONES', 'FINANZAS'], users: 1);
+        $tenantId = $this->provision($plan)['id'];
+        $url = "/api/v1/superadmin/tenants/{$tenantId}/plan";
+        $this->inTenant($tenantId);
+        $modules = DB::table('tenant_modules')->where('tenant_id', $tenantId)->where('enabled', true)->orderBy('module_code')->pluck('module_code')->all();
+
+        $this->deleteJson($url)->assertStatus(422)->assertJsonValidationErrors('reason');
+        $this->deleteJson($url, ['reason' => 'Empresa piloto'])->assertOk();
+
+        $this->inTenant($tenantId);
+        $this->assertSame(['CANCELLED'], DB::table('tenant_subscriptions')->where('tenant_id', $tenantId)->pluck('status')->all());
+        $this->assertSame($modules, DB::table('tenant_modules')->where('tenant_id', $tenantId)->where('enabled', true)->orderBy('module_code')->pluck('module_code')->all());
+        $this->assertSame(['active', null], array_values(array_intersect_key(\App\Modules\Subscription\Support\SubscriptionState::for($tenantId), ['state' => 1, 'ends_at' => 1])));
+        $this->assertSame([], \App\Modules\Subscription\Support\PlanLimits::limits($tenantId));
+        $log = DB::table('platform_audit_logs')->where('entity_id', $tenantId)->where('action', 'tenant.plan_removed')->sole();
+        $this->assertSame('Empresa piloto', json_decode($log->after_data, true)['reason']);
+        $this->assertSame($plan->id, json_decode($log->before_data, true)['plan_id']);
+
+        // Sin plan no hay nada que quitar; asignarle uno la devuelve al cobro normal.
+        $this->deleteJson($url, ['reason' => 'x'])->assertStatus(422)->assertJsonPath('code', 'NO_SUBSCRIPTION');
+        $this->putJson($url, ['plan_id' => $plan->id])->assertOk();
+        $this->inTenant($tenantId);
+        $this->assertSame([$plan->id], DB::table('tenant_subscriptions')->where('tenant_id', $tenantId)->where('status', 'ACTIVE')->pluck('plan_id')->all());
+    }
+
     public function test_reads_show_platform_data_only(): void
     {
         $this->signIn($this->superAdmin());
@@ -285,6 +314,7 @@ class PlatformTenantsTest extends TestCase
             $this->postJson('/api/v1/superadmin/tenants', ['name' => 'X', 'plan_id' => $plan->id])->assertStatus(403);
             $this->postJson("/api/v1/superadmin/tenants/{$this->tenantId}/transitions", ['from' => 'ACTIVE', 'to' => 'CLOSED', 'reason' => 'x'])->assertStatus(403);
             $this->putJson("/api/v1/superadmin/tenants/{$this->tenantId}/plan", ['plan_id' => $plan->id])->assertStatus(403);
+            $this->deleteJson("/api/v1/superadmin/tenants/{$this->tenantId}/plan", ['reason' => 'x'])->assertStatus(403);
             $this->getJson('/api/v1/superadmin/audit')->assertStatus(403);
             $this->getJson('/api/v1/superadmin/subscriptions')->assertStatus(403);
             $this->getJson('/api/v1/superadmin/modules')->assertStatus(403);

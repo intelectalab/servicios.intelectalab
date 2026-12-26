@@ -98,6 +98,7 @@ export const CONSOLE_SECTIONS: HelpSection[] = [
           { label: "Registrar pago / Extender", text: "Registra un cobro y mueve la fecha de fin de la suscripción. Eliges +1, +3, +6 o +12 meses, o una fecha exacta; el monto se sugiere según el plan y lo puedes editar." },
           { label: "Cambiar plan / Asignar plan", text: "Pasa la empresa al plan elegido. Antes de confirmar ves qué módulos se encienden y cuáles se apagan (sus datos se conservan)." },
           { label: "Aplicar módulos del plan", text: "Deja los módulos de la empresa iguales a los de su plan actual, por si se encendió o apagó alguno a mano." },
+          { label: "Quitar plan", text: "Deja la empresa sin suscripción, para una empresa piloto o interna: sin vencimiento, sin límites y con los módulos que ya tenía. Pide el motivo y queda en la auditoría. Para volver a cobrarle, asígnale un plan." },
           { label: "Copiar / Cambiar / Enviar al administrador", text: "Acciones de la dirección de ingreso de la empresa (su subdominio, o /e/… mientras se prepara): la copias, le cambias el nombre corto o la envías por correo a los administradores activos." },
           { label: "Reenviar invitación", text: "Aparece junto a cada administrador que nunca ha ingresado. Solo funciona con la empresa activa." },
         ],

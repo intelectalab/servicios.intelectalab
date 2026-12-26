@@ -79,6 +79,7 @@ export function TenantDetail({ id }: { id: string }) {
   const [period, setPeriod] = useState("MONTHLY");
   const [confirmPlan, setConfirmPlan] = useState(false);
   const [confirmModules, setConfirmModules] = useState(false);
+  const [confirmRemovePlan, setConfirmRemovePlan] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
   const [openPaymentModal, setOpenPaymentModal] = useState(false);
@@ -205,6 +206,7 @@ export function TenantDetail({ id }: { id: string }) {
       setTransition(null);
       setConfirmPlan(false);
       setConfirmModules(false);
+      setConfirmRemovePlan(false);
       setReason("");
       await load();
     } catch (err) {
@@ -315,6 +317,11 @@ export function TenantDetail({ id }: { id: string }) {
             <Btn variant="ghost" disabled={!sub} onClick={() => { setFormError(""); setConfirmModules(true); }} title={sub ? undefined : "La empresa no tiene suscripción"}>
               <RefreshCw size={14} /> Aplicar módulos del plan
             </Btn>
+            {sub && (
+              <Btn variant="danger-ghost" onClick={() => { setFormError(""); setReason(""); setConfirmRemovePlan(true); }}>
+                Quitar plan
+              </Btn>
+            )}
           </div>
         </Card>
 
@@ -426,6 +433,30 @@ export function TenantDetail({ id }: { id: string }) {
           {planDiff.on.length > 0 && <p className="mb-2"><strong className="font-medium">Se encienden:</strong> {planDiff.on.join(", ")}.</p>}
           {planDiff.off.length > 0 && <p className="mb-2"><strong className="font-medium">Se apagan (sus datos se conservan):</strong> {planDiff.off.join(", ")}.</p>}
           {!planDiff.on.length && !planDiff.off.length && <p className="app-muted mb-2">Los módulos no cambian.</p>}
+          {formError && <p className="mt-2 text-[13px] text-[color:var(--p-danger-text)]">{formError}</p>}
+        </Modal>
+      )}
+
+      {confirmRemovePlan && sub && (
+        <Modal
+          title="Quitar plan"
+          size="sm"
+          onClose={() => setConfirmRemovePlan(false)}
+          footer={<>
+            <Btn variant="secondary" onClick={() => setConfirmRemovePlan(false)}>Cancelar</Btn>
+            <Btn
+              variant="danger" disabled={busy || !reason.trim()}
+              onClick={() => void act(() => apiFetch(`/v1/superadmin/tenants/${id}/plan`, { method: "DELETE", body: JSON.stringify({ reason: reason.trim() }) }), "La empresa quedó sin plan")}
+            >
+              Quitar plan
+            </Btn>
+          </>}
+        >
+          <p className="mb-3">{tenant.name} dejará el plan {sub.plan} y usará el sistema sin vencimiento, sin límites y sin cobro.</p>
+          <p className="mb-3">Conserva sus datos y los módulos que tiene encendidos. Para volver a cobrarle, asígnale un plan.</p>
+          <Field label="Motivo" required>
+            <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className={INPUT} maxLength={1000} />
+          </Field>
           {formError && <p className="mt-2 text-[13px] text-[color:var(--p-danger-text)]">{formError}</p>}
         </Modal>
       )}

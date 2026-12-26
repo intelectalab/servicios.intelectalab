@@ -236,8 +236,12 @@ export default function PortalShell({ children }: { children: ReactNode }) {
       <title>{portalTitle}</title>
       <div className={`${poppins.className} app-text flex min-h-screen w-full flex-col bg-[var(--background)] text-sm leading-[1.45]`}>
         <header
-          className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 border-b-[3px] border-[color:var(--portal-line)] bg-[image:var(--portal-top)] px-3 py-2 text-[#fff] sm:px-5"
-          style={brandBar(brand)}
+          className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 border-b-[3px] border-[color:var(--portal-line)] bg-[var(--portal-top)] px-3 py-2 text-[#fff] sm:px-5"
+          style={{
+            ...brandBar(brand),
+            // Color de la marca sobre las piezas blancas de la barra: no cambia con el modo oscuro.
+            "--portal-on-white": brand ? css(readableOnWhite(brand.primary_color)) : "#0F5A82",
+          } as CSSProperties}
         >
           <div className="flex min-w-0 items-center gap-2.5">
             {/* La marca es la de la empresa (su logo, o sus iniciales si no subió uno), no la de la plataforma. */}
@@ -252,7 +256,7 @@ export default function PortalShell({ children }: { children: ReactNode }) {
                 <img src={brand.logo} alt={`Logo de ${me.company_name}`} className="max-h-8 max-w-full object-contain" />
               </span>
             ) : (
-              <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#fff] text-[13px] font-bold" style={{ color: brand ? css(readableOnWhite(brand.primary_color)) : "#0F5A82" }}>
+              <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#fff] text-[13px] font-bold" style={{ color: "var(--portal-on-white)" }}>
                 {initials(me.company_name)}
               </span>
             )}
@@ -273,7 +277,7 @@ export default function PortalShell({ children }: { children: ReactNode }) {
                   href={href}
                   aria-current={on ? "page" : undefined}
                   className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] px-2.5 py-2 text-[13px] transition-colors ${
-                    on ? "bg-[#fff] font-semibold text-[color:var(--p-brand-text)]" : "font-medium text-[rgb(255_255_255/0.85)] hover:bg-[rgb(255_255_255/0.12)] hover:text-[#fff]"
+                    on ? "bg-[#fff] font-semibold text-[color:var(--portal-on-white)]" : "font-medium text-[rgb(255_255_255/0.85)] hover:bg-[rgb(255_255_255/0.12)] hover:text-[#fff]"
                   }`}
                 >
                   <Icon size={15} aria-hidden="true" />

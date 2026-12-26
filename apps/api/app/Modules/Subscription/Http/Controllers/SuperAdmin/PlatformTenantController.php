@@ -412,6 +412,35 @@ class PlatformTenantController extends Controller
         return response()->json($result);
     }
 
+    /**
+     * Deja la empresa sin suscripción (piloto o interna): sin vencimiento ni límites y con los módulos
+     * que ya tenía. La suscripción no se borra: queda en el historial como quitada.
+     */
+    public function removePlan(Request $request, string $tenant): JsonResponse
+    {
+        abort_unless(Str::isUuid($tenant), 404);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:1000']], ['reason.required' => 'Escribe el motivo.']);
+        $userId = $request->user()->id;
+
+        PlatformWrites::run(function () use ($tenant, $data, $userId) {
+            abort_unless(DB::table('tenants')->where('id', $tenant)->lockForUpdate()->exists(), 404);
+            $this->enterTenant($tenant);
+            $active = DB::table('tenant_subscriptions')->where('tenant_id', $tenant)->where('status', 'ACTIVE')
+                ->orderByDesc('starts_at')->lockForUpdate()->get();
+            if ($active->isEmpty()) {
+                abort(response()->json(['code' => 'NO_SUBSCRIPTION', 'message' => 'La empresa ya está sin plan.'], 422));
+            }
+
+            DB::table('tenant_subscriptions')->whereIn('id', $active->pluck('id'))->update(['status' => 'CANCELLED', 'updated_at' => now()]);
+            $current = $active->first();
+            PlatformAuditLogger::log($userId, 'tenant.plan_removed', 'Tenant', $tenant,
+                ['plan_id' => $current->plan_id, 'plan' => SaasPlan::find($current->plan_id)?->name, 'ends_at' => $current->ends_at],
+                ['plan' => null, 'reason' => $data['reason']]);
+        });
+
+        return response()->json(['removed' => true]);
+    }
+
     public function applyPlanModules(Request $request, string $tenant): JsonResponse
     {
         abort_unless(Str::isUuid($tenant), 404);

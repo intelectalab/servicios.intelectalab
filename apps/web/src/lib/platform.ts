@@ -56,6 +56,7 @@ export const PLATFORM_ACTIONS: Record<string, string> = {
   "tenant.provisioned": "Empresa aprovisionada",
   "tenant.status_changed": "Estado de la empresa cambiado",
   "tenant.plan_changed": "Plan de la empresa cambiado",
+  "tenant.plan_removed": "Plan de la empresa quitado",
   "tenant.modules_applied": "Módulos del plan aplicados",
   "tenant.invitation_sent": "Invitación al administrador enviada",
   "tenant.subscription_extended": "Pago registrado y vigencia extendida",
@@ -69,6 +70,7 @@ export const PERIODS: Record<string, string> = { MONTHLY: "Mensual", ANNUAL: "An
 
 /** Estado de una suscripción vista hoy. */
 export function subscriptionState(sub: { status: string; trial: boolean; ends_at: string | null }): [string, Tone] {
+  if (sub.status === "CANCELLED") return ["Quitada", "muted"];
   if (sub.status !== "ACTIVE") return ["Reemplazada", "muted"];
   const expired = sub.ends_at ? new Date(sub.ends_at).getTime() < Date.now() : false;
   if (sub.trial) return expired ? ["Prueba vencida", "danger"] : ["En prueba", "info"];
