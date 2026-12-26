@@ -6,7 +6,7 @@ interface Clip { key: string; title: string; note: string; time: string; src: st
 
 /** Videos grabados en el sistema real con una empresa de ejemplo. No tienen sonido: llevan subtítulos. */
 const CLIPS: Clip[] = [
-  { key: "recorrido", title: "De la orden al cobro conciliado", note: "Recorrido completo", time: "3:59", src: "/demo-intelectaerp.mp4", poster: "/demo-poster.jpg" },
+  { key: "recorrido", title: "De la orden al cobro conciliado", note: "Recorrido completo", time: "3:56", src: "/demo-intelectaerp.mp4", poster: "/demo-poster.jpg" },
   { key: "tesoreria", title: "Tesorería y flujo de caja", note: "Proyección a 90 días", time: "1:24", src: "/videos/tesoreria.mp4", poster: "/videos/tesoreria.jpg" },
   { key: "inventario", title: "Inventario y almacén móvil", note: "Consumo por orden", time: "1:43", src: "/videos/inventario.mp4", poster: "/videos/inventario.jpg" },
   { key: "pagos-masivos", title: "Pagos masivos a proveedores", note: "Del lote al banco", time: "2:21", src: "/videos/pagos-masivos.mp4", poster: "/videos/pagos-masivos.jpg" },
@@ -15,9 +15,9 @@ const CLIPS: Clip[] = [
 /** Capítulos del recorrido completo: segundo en que empieza cada uno. */
 const CHAPTERS = [
   { start: 4.52, label: "0:04", title: "Orden y asignación" },
-  { start: 67.4, label: "1:07", title: "Trabajo en campo" },
-  { start: 117.64, label: "1:57", title: "Factura y detracción" },
-  { start: 142.56, label: "2:22", title: "Cobro y conciliación" },
+  { start: 65.56, label: "1:05", title: "Trabajo en campo" },
+  { start: 114.28, label: "1:54", title: "Factura y detracción" },
+  { start: 139.24, label: "2:19", title: "Cobro y conciliación" },
 ];
 
 export function LandingVideos() {

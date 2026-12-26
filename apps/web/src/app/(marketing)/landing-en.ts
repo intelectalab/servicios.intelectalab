@@ -907,7 +907,7 @@ export const EN: Record<string, string> = {
   "IntelectaERP, inicio": "IntelectaERP, home",
   "Flujo de caja proyectado a 13 semanas en IntelectaERP": "13-week cash flow forecast in IntelectaERP",
   "Orden de trabajo OT-2026-0003 con sus estados y su checklist": "Work order OT-2026-0003 with its statuses and checklist",
-  "App del técnico con el mapa y la visita asignada": "Technician app with the map and the assigned visit",
+  "App del técnico en el celular: la visita en el mapa y su checklist": "Technician app on the phone: the visit on the map and its checklist",
   "Lista Por facturar con la orden OT-2026-0003 por S/ 2,891.00": "To-invoice list with order OT-2026-0003 for S/ 2,891.00",
   "Extracto bancario con el abono de S/ 2,544.00 conciliado": "Bank statement with the S/ 2,544.00 payment reconciled",
   "Libro diario con los cuatro asientos de la orden": "General journal with the order’s four entries",

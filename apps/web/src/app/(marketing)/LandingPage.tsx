@@ -271,14 +271,14 @@ export function LandingPage({ initial }: { initial: LandingData | null }) {
           <h3><T k="proceso.s1-title">1. Operaciones asigna la orden</T></h3>
           <p><T k="proceso.s1-text">La orden nace del contrato, con su checklist. El sistema comprueba que el técnico tenga libre ese horario.</T></p>
         </div>
-        <img className="lp-shot" src="/landing/orden-de-trabajo.webp" width={1046} height={700} loading="lazy" alt="Orden de trabajo OT-2026-0003 con sus estados y su checklist" />
+        <img className="lp-shot" src="/landing/orden-de-trabajo.webp" width={1032} height={707} loading="lazy" alt="Orden de trabajo OT-2026-0003 con sus estados y su checklist" />
       </div>
       <div className="lp-step lp-step-phone">
         <div>
           <h3><T k="proceso.s2-title">2. El técnico la atiende desde su celular</T></h3>
           <p><T k="proceso.s2-text">Ve su ruta, completa el checklist y registra repuestos, incluso sin señal.</T></p>
         </div>
-        <div className="lp-phone"><img src="/landing/app-del-tecnico.webp" width={431} height={790} loading="lazy" alt="App del técnico con el mapa y la visita asignada" /></div>
+        <div className="lp-phone"><img src="/landing/app-del-tecnico.webp" width={780} height={1560} loading="lazy" alt="App del técnico en el celular: la visita en el mapa y su checklist" /></div>
       </div>
     </div>
     <div className="lp-step lp-step-wide">
@@ -286,21 +286,21 @@ export function LandingPage({ initial }: { initial: LandingData | null }) {
         <h3><T k="proceso.s3-title">3. Finanzas factura lo que se ejecutó</T></h3>
         <p><T k="proceso.s3-text">Al cerrar la orden aparece en «Por facturar», con el monto pactado en el contrato y el IGV calculado.</T></p>
       </div>
-      <img className="lp-shot lp-strip" src="/landing/por-facturar.webp" width={1554} height={440} loading="lazy" alt="Lista Por facturar con la orden OT-2026-0003 por S/ 2,891.00" />
+      <img className="lp-shot lp-strip" src="/landing/por-facturar.webp" width={1551} height={403} loading="lazy" alt="Lista Por facturar con la orden OT-2026-0003 por S/ 2,891.00" />
     </div>
     <div className="lp-step lp-step-wide">
       <div>
         <h3><T k="proceso.s4-title">4. El abono se concilia con el banco</T></h3>
         <p><T k="proceso.s4-text">Se importa el extracto y cada línea se empareja con su cobro por monto y número de operación.</T></p>
       </div>
-      <img className="lp-shot lp-strip" src="/landing/conciliacion.webp" width={1551} height={370} loading="lazy" alt="Extracto bancario con el abono de S/ 2,544.00 conciliado" />
+      <img className="lp-shot lp-strip" src="/landing/conciliacion.webp" width={1554} height={468} loading="lazy" alt="Extracto bancario con el abono de S/ 2,544.00 conciliado" />
     </div>
     <div className="lp-step lp-step-wide">
       <div>
         <h3><T k="proceso.s5-title">5. Contabilidad ya tiene los asientos</T></h3>
         <p><T k="proceso.s5-text">El repuesto, la venta, la detracción y el cobro quedan registrados con sus cuentas, listos para revisar.</T></p>
       </div>
-      <img className="lp-shot lp-strip" src="/landing/libro-diario.webp" width={1554} height={385} loading="lazy" alt="Libro diario con los cuatro asientos de la orden" />
+      <img className="lp-shot lp-strip" src="/landing/libro-diario.webp" width={1551} height={382} loading="lazy" alt="Libro diario con los cuatro asientos de la orden" />
     </div>
   </div>
 </section>
