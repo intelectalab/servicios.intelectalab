@@ -30,7 +30,7 @@ class LandingContent
 
     public const BUTTON_ACTIONS = ['none', 'demo', 'register', 'link'];
 
-    /** Íconos que se pueden elegir para las tarjetas (Material Symbols que ya usa la landing). */
+    /** Íconos que se pueden elegir para las tarjetas (Material Symbols). Al agregar uno: node scripts/iconos-landing.mjs en apps/web. */
     public const ICONS = [
         'bolt', 'verified', 'shield', 'lock', 'savings', 'payments', 'receipt', 'account_balance', 'monitoring', 'trending_up',
         'schedule', 'timer', 'engineering', 'build', 'inventory_2', 'local_shipping', 'support_agent', 'groups', 'handshake',

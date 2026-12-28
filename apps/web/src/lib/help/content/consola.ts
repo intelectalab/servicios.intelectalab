@@ -429,6 +429,7 @@ export const CONSOLE_SECTIONS: HelpSection[] = [
           { label: "Reenviar invitación", text: "Aparece en las cuentas pendientes de activar." },
           { label: "Quitar acceso", text: "Desactiva la cuenta y cierra todas sus sesiones en la consola. No aparece en tu propia cuenta." },
           { label: "Reactivar", text: "Devuelve el acceso a una cuenta desactivada." },
+          { label: "Quitar código / Exigir código", text: "Decide si esa cuenta ingresa solo con su contraseña o también con el código del correo. Se confirma con tu contraseña y queda en la auditoría. Solo puede quitarlo quien ingresó con código." },
           { label: "Exportar a Excel / CSV", text: "Exporta la lista con estado, último ingreso y fecha de alta." },
         ],
         steps: [
@@ -439,7 +440,7 @@ export const CONSOLE_SECTIONS: HelpSection[] = [
         ],
         faqs: [
           { q: "¿Puedo invitar a alguien que ya usa el sistema en una empresa?", a: "No. El correo no puede pertenecer a una empresa ni al portal de clientes." },
-          { q: "¿Necesitan verificación en dos pasos?", a: "Sí. Todos los ingresos a la consola piden un código enviado al correo." },
+          { q: "¿Necesitan verificación en dos pasos?", a: "Sí, salvo que se le quite con \"Quitar código\". Esas cuentas se ven en la lista como \"Ingresa sin código\"." },
         ],
         keywords: ["superadministradores", "accesos", "cuentas de la consola", "invitar", "equipo"],
       },

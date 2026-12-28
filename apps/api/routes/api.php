@@ -1543,6 +1543,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/', [$users, 'store'])->middleware('throttle:10,1,platform-superadmin-invite');
             Route::post('/{user}/resend-invitation', [$users, 'resendInvitation'])->middleware('throttle:10,1,platform-superadmin-invite');
             Route::post('/{user}/revoke', [$users, 'revoke']);
+            Route::post('/{user}/mfa', [$users, 'mfa'])->middleware('throttle:10,1,platform-superadmin-mfa');
             Route::post('/{user}/reactivate', [$users, 'reactivate'])->middleware('throttle:10,1,platform-superadmin-invite');
         });
     });

@@ -176,3 +176,5 @@ Las entradas se escriben al terminar cada cambio, no por adelantado: lo que figu
 | 2026-12-26 | Revisión del diseño con cada rol, en computadora, tablet y celular: textos que se salían o se cortaban | [cambios/2026-12-26_revision-de-diseno-por-rol.md](cambios/2026-12-26_revision-de-diseno-por-rol.md) |
 | 2026-12-26 | Errores del sistema en la consola: fallas del servidor, las pantallas y las tareas, con avisos por correo apagados de fábrica | [cambios/2026-12-26_errores-del-sistema.md](cambios/2026-12-26_errores-del-sistema.md) |
 | 2026-12-26 | El ERP pasa a intelectaerp.com: el servidor anterior solo redirige y ya no se despliega ahí | [cambios/2026-12-26_cambio-de-servidor.md](cambios/2026-12-26_cambio-de-servidor.md) |
+| 2026-12-28 | Consola: quitar o exigir el código de ingreso a cada superadmin | [cambios/2026-12-28_consola-sin-codigo.md](cambios/2026-12-28_consola-sin-codigo.md) |
+| 2026-12-28 | Landing: los íconos salían como texto en inglés mientras bajaba la fuente; ahora van dentro del sistema (15 KB en vez de 4 MB) | [cambios/2026-12-28_iconos-de-la-landing.md](cambios/2026-12-28_iconos-de-la-landing.md) |

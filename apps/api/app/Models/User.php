@@ -21,8 +21,8 @@ class User extends Authenticatable implements CanResetPasswordContract
 
     public $incrementing = false;
 
-    // is_super_admin NO va aquí a propósito: da acceso a toda la plataforma y
-    // solo debe asignarse de forma explícita (forceFill), nunca desde un request.
+    // is_super_admin y mfa_exempt NO van aquí a propósito: dan acceso a toda la plataforma
+    // (el segundo, sin código) y solo deben asignarse de forma explícita (forceFill), nunca desde un request.
     protected $fillable = [
         'email',
         'password_hash',
@@ -37,6 +37,7 @@ class User extends Authenticatable implements CanResetPasswordContract
 
     protected $casts = [
         'mfa_enabled' => 'boolean',
+        'mfa_exempt' => 'boolean',
         'is_super_admin' => 'boolean',
         'last_login_at' => 'datetime',
     ];

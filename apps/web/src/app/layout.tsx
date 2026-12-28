@@ -38,15 +38,6 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} ${fontVariables} h-full antialiased ms-ok`}
       suppressHydrationWarning
     >
-      <head>
-        {/* Las tipografías del sistema vienen incluidas (lib/fonts.ts); la landing carga las suyas en landing.css. Quedan los íconos de la landing. */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..500,0..1,0..1&display=swap"
-        />
-      </head>
       <body className="min-h-full flex flex-col">
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
         <ErrorReporter />

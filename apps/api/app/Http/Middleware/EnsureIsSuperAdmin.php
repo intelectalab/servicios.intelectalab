@@ -11,7 +11,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Consola de plataforma: solo superadmin activo con una sesión que pasó la
- * verificación en dos pasos. Cada intento rechazado de una cuenta con sesión
+ * verificación en dos pasos (salvo la cuenta a la que se le quitó el código en
+ * «Usuarios SuperAdmin»). Cada intento rechazado de una cuenta con sesión
  * queda en la auditoría de plataforma.
  */
 class EnsureIsSuperAdmin
@@ -39,7 +40,7 @@ class EnsureIsSuperAdmin
                 'message' => 'Estás viendo una empresa como supervisor. Sal del modo supervisor para usar la consola.',
             ], 403);
         }
-        if (! $token instanceof PersonalAccessToken || ! $token->mfa) {
+        if (! $token instanceof PersonalAccessToken || (! $token->mfa && ! $user->mfa_exempt)) {
             $this->denied($request, 'mfa_missing');
 
             return response()->json([

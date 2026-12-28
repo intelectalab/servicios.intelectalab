@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Clock, Mail, Plus, RotateCcw, ShieldCheck, ShieldOff, UserCheck, UserX } from "lucide-react";
+import { Clock, KeyRound, Mail, Plus, RotateCcw, ShieldCheck, ShieldOff, UserCheck, UserX } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { dateTime } from "@/lib/crm";
 import type { ExportColumn } from "@/lib/export-table";
@@ -34,6 +34,8 @@ interface SuperAdminUser {
   email: string;
   status: string;
   mfa_enabled: boolean;
+  /** Ingresa a la consola solo con su contraseña. */
+  mfa_exempt: boolean;
   last_login_at: string | null;
   created_at: string | null;
   is_current_user: boolean;
@@ -57,6 +59,7 @@ const EXPORT_COLS: ExportColumn<SuperAdminUser>[] = [
   { label: "Nombre", value: (u) => u.name, width: 28 },
   { label: "Correo", value: (u) => u.email, width: 32 },
   { label: "Estado", value: (u) => userState(u)[0], width: 22 },
+  { label: "Verificación en dos pasos", value: (u) => (u.mfa_exempt ? "Sin código" : "Con código"), width: 26 },
   { label: "Último ingreso", value: (u) => (u.last_login_at ? dateTime(u.last_login_at) : "Sin ingresos"), width: 22 },
   { label: "Fecha de alta", value: (u) => (u.created_at ? dateTime(u.created_at) : "—"), width: 22 },
 ];
@@ -78,6 +81,9 @@ export function SuperAdminUsersView() {
   const [saving, setSaving] = useState(false);
 
   const [confirmRevoke, setConfirmRevoke] = useState<SuperAdminUser | null>(null);
+  const [mfaUser, setMfaUser] = useState<SuperAdminUser | null>(null);
+  const [mfaPassword, setMfaPassword] = useState("");
+  const [mfaError, setMfaError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -186,6 +192,30 @@ export function SuperAdminUsersView() {
     }
   }
 
+  async function submitMfa(e: React.FormEvent) {
+    e.preventDefault();
+    if (!mfaUser) return;
+    if (!mfaPassword) {
+      setMfaError("Escribe tu contraseña.");
+      return;
+    }
+    setMfaError("");
+    setBusyId(mfaUser.id);
+    try {
+      const res = await apiFetch<{ message: string }>(`/v1/superadmin/users/${mfaUser.id}/mfa`, {
+        method: "POST",
+        body: JSON.stringify({ exempt: !mfaUser.mfa_exempt, password: mfaPassword }),
+      });
+      toast(res.message);
+      setMfaUser(null);
+      setReload((n) => n + 1);
+    } catch (err) {
+      setMfaError(err instanceof ApiError ? err.message : "No se pudo guardar el cambio.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   const cols: ClientColumn<SuperAdminUser>[] = [
     {
       label: "Usuario",
@@ -212,11 +242,14 @@ export function SuperAdminUsersView() {
     },
     {
       label: "Seguridad",
-      render: () => (
-        <span className="inline-flex items-center gap-1.5 text-xs text-[color:var(--p-success-text)]">
-          <ShieldCheck size={14} /> Verificación en dos pasos
-        </span>
-      ),
+      render: (u) =>
+        u.mfa_exempt ? (
+          <Chip tone="warning">Ingresa sin código</Chip>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 text-xs text-[color:var(--p-success-text)]">
+            <ShieldCheck size={14} /> Verificación en dos pasos
+          </span>
+        ),
     },
     {
       label: "Último ingreso",
@@ -239,6 +272,20 @@ export function SuperAdminUsersView() {
             {u.pending_activation && (
               <Btn size="sm" variant="secondary" disabled={busy} onClick={() => void handleResend(u)}>
                 <Mail size={14} /> Reenviar invitación
+              </Btn>
+            )}
+            {u.status === "ACTIVE" && (
+              <Btn
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  setMfaPassword("");
+                  setMfaError("");
+                  setMfaUser(u);
+                }}
+              >
+                <KeyRound size={14} /> {u.mfa_exempt ? "Exigir código" : "Quitar código"}
               </Btn>
             )}
             {u.status === "ACTIVE" && !u.is_current_user && (
@@ -332,7 +379,7 @@ export function SuperAdminUsersView() {
         >
           <form id="invite-superadmin-form" onSubmit={submitInvite} className="space-y-4">
             <Notice tone="info">
-              Se enviará un correo con un código válido por <strong>3 días</strong> para que defina su contraseña. Todos los ingresos a la consola requieren verificación en dos pasos.
+              Se enviará un correo con un código válido por <strong>3 días</strong> para que defina su contraseña. Ingresará con verificación en dos pasos.
             </Notice>
             {inviteError && <Notice tone="warn">{inviteError}</Notice>}
             <Field label="Nombre completo" hint="Opcional. Si lo dejas vacío, usará el inicio del correo.">
@@ -378,6 +425,46 @@ export function SuperAdminUsersView() {
           <p className="text-sm">
             Se desactivará la cuenta de <strong>{confirmRevoke.name}</strong> ({confirmRevoke.email}) y se cerrarán todas sus sesiones activas en la consola.
           </p>
+        </Modal>
+      )}
+
+      {mfaUser && (
+        <Modal
+          title={mfaUser.mfa_exempt ? "Exigir código al ingresar" : "Quitar código al ingresar"}
+          onClose={() => !busyId && setMfaUser(null)}
+          footer={
+            <>
+              <Btn variant="secondary" disabled={Boolean(busyId)} onClick={() => setMfaUser(null)}>
+                Cancelar
+              </Btn>
+              <Btn type="submit" form="superadmin-mfa-form" variant={mfaUser.mfa_exempt ? undefined : "danger"} disabled={Boolean(busyId)}>
+                <KeyRound size={15} /> {busyId ? "Guardando…" : mfaUser.mfa_exempt ? "Exigir código" : "Quitar código"}
+              </Btn>
+            </>
+          }
+        >
+          <form id="superadmin-mfa-form" onSubmit={submitMfa} className="space-y-4">
+            {mfaUser.mfa_exempt ? (
+              <p className="text-sm">
+                <strong>{mfaUser.name}</strong> ({mfaUser.email}) volverá a ingresar con un código enviado a su correo. Se cerrarán sus sesiones abiertas sin código
+                {mfaUser.is_current_user ? ", incluida esta si entraste sin él" : ""}.
+              </p>
+            ) : (
+              <Notice tone="warn">
+                <strong>{mfaUser.name}</strong> ({mfaUser.email}) ingresará solo con su contraseña. Quien la consiga podrá ver y cambiar todas las empresas, así que debe ser larga y no usarse en otro sitio.
+              </Notice>
+            )}
+            {mfaError && <Notice tone="warn">{mfaError}</Notice>}
+            <Field label="Tu contraseña" required hint="Para confirmar que eres tú quien hace el cambio.">
+              <input
+                type="password"
+                autoComplete="current-password"
+                className={INPUT}
+                value={mfaPassword}
+                onChange={(e) => setMfaPassword(e.target.value)}
+              />
+            </Field>
+          </form>
         </Modal>
       )}
 

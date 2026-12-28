@@ -8,19 +8,21 @@ use App\Http\Controllers\Controller;
 use App\Mail\SuperAdminInvitationMail;
 use App\Models\User;
 use App\Services\PlatformAuditLogger;
+use App\Services\PlatformWrites;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
  * Gestión de cuentas Super Administrador desde la consola de plataforma.
  *
  * Mantiene las mismas reglas de seguridad que el comando `platform:super-admin`:
- * - Solo accesible con sesión activa de Super Administrador verificada en dos pasos.
+ * - Solo accesible con sesión activa de Super Administrador verificada en dos pasos (o sin código, si se le quitó).
  * - Un correo ya perteneciente a una empresa o al portal no puede convertirse en superadmin.
  * - Nunca se puede desactivar al último Super Administrador activo ni a la propia cuenta en sesión.
  * - Toda alta, reenvío, revocación o reactivación queda en `platform_audit_logs`.
@@ -35,7 +37,7 @@ class SuperAdminUserController extends Controller
             ->where('is_super_admin', true)
             ->orderByRaw("CASE WHEN status = 'ACTIVE' THEN 0 ELSE 1 END")
             ->orderBy('name')
-            ->get(['id', 'name', 'email', 'status', 'mfa_enabled', 'last_login_at', 'created_at']);
+            ->get(['id', 'name', 'email', 'status', 'mfa_enabled', 'mfa_exempt', 'last_login_at', 'created_at']);
 
         $rows = $users->map(fn (User $u) => [
             'id' => (string) $u->id,
@@ -43,6 +45,7 @@ class SuperAdminUserController extends Controller
             'email' => $u->email,
             'status' => $u->status,
             'mfa_enabled' => (bool) $u->mfa_enabled,
+            'mfa_exempt' => (bool) $u->mfa_exempt,
             'last_login_at' => $u->last_login_at?->toIso8601String(),
             'created_at' => $u->created_at?->toIso8601String(),
             'is_current_user' => (string) $u->id === $currentId,
@@ -206,7 +209,8 @@ class SuperAdminUserController extends Controller
             return response()->json(['message' => 'Es el único Super Administrador activo: la plataforma no puede quedarse sin ninguno.'], 422);
         }
 
-        $target->forceFill(['status' => 'DISABLED'])->save();
+        // Si vuelve más adelante, vuelve con código.
+        $target->forceFill(['status' => 'DISABLED', 'mfa_exempt' => false])->save();
         $target->tokens()->delete();
 
         PlatformAuditLogger::log(
@@ -259,6 +263,65 @@ class SuperAdminUserController extends Controller
             'message' => $reinvited
                 ? "Cuenta reactivada para {$target->email} y se envió una nueva invitación por correo."
                 : "Cuenta reactivada para {$target->email}.",
+        ]);
+    }
+
+    /**
+     * Quita o vuelve a exigir el código de verificación a un superadmin.
+     *
+     * Quien lo cambia confirma con su contraseña. Para quitarlo, además, su sesión tuvo que pasar el
+     * código (la base lo comprueba): quien solo consiga la contraseña de una cuenta sin código no
+     * puede quitárselo a las demás. Al volver a exigirlo se cierran las sesiones que entraron sin él.
+     */
+    public function mfa(Request $request, string $user): JsonResponse
+    {
+        $data = $request->validate([
+            'exempt' => ['required', 'boolean'],
+            'password' => ['required', 'string'],
+        ], ['password.required' => 'Escribe tu contraseña.']);
+        $by = $request->user();
+        $exempt = (bool) $data['exempt'];
+
+        $target = Str::isUuid($user) ? User::where('id', $user)->where('is_super_admin', true)->first() : null;
+        if (! $target) {
+            return response()->json(['message' => 'Super Administrador no encontrado.'], 404);
+        }
+
+        if (! Hash::check($data['password'], $by->password_hash)) {
+            PlatformAuditLogger::log($by->id, 'platform.super_admin_mfa_denied', 'User', $target->id, metadata: ['reason' => 'password']);
+            throw ValidationException::withMessages(['password' => ['La contraseña no es correcta.']]);
+        }
+
+        if ($exempt && ! $by->currentAccessToken()->mfa) {
+            return response()->json(['message' => 'Tu sesión entró sin código. Para quitárselo a una cuenta hace falta un Super Administrador que haya ingresado con código.'], 403);
+        }
+        if ($exempt && $target->status !== 'ACTIVE') {
+            return response()->json(['message' => 'La cuenta está desactivada. Reactívala primero.'], 422);
+        }
+        if ((bool) $target->mfa_exempt === $exempt) {
+            return response()->json(['message' => $exempt ? 'Esta cuenta ya ingresa sin código.' : 'Esta cuenta ya ingresa con código.'], 422);
+        }
+
+        PlatformWrites::run(function () use ($by, $target, $exempt) {
+            $target->forceFill(['mfa_exempt' => $exempt])->save();
+            if (! $exempt) {
+                $target->tokens()->where('mfa', false)->delete();
+            }
+            PlatformAuditLogger::log(
+                $by->id,
+                $exempt ? 'platform.super_admin_mfa_removed' : 'platform.super_admin_mfa_required',
+                'User',
+                $target->id,
+                beforeData: ['mfa_exempt' => ! $exempt],
+                afterData: ['mfa_exempt' => $exempt],
+                metadata: ['email' => $target->email, 'via' => 'ui'],
+            );
+        });
+
+        return response()->json([
+            'message' => $exempt
+                ? "{$target->email} ya ingresa a la consola solo con su contraseña."
+                : "{$target->email} vuelve a ingresar con código. Se cerraron sus sesiones abiertas sin él.",
         ]);
     }
 

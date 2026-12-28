@@ -307,7 +307,8 @@ class AuthController extends Controller
     }
 
     /**
-     * La verificación en dos pasos es obligatoria para la plataforma, los
+     * La verificación en dos pasos es obligatoria para la plataforma (salvo la cuenta a la
+     * que se le quitó en «Usuarios SuperAdmin»), los
      * administradores del tenant (salvo ADMIN_MFA_REQUIRED=false) y los
      * usuarios del portal (salvo el que la empresa eximió); el resto la usa solo si
      * tiene mfa_enabled. La política "código para todos" de la empresa manda sobre todo.
@@ -315,7 +316,7 @@ class AuthController extends Controller
     private function requiresMfa(User $user, ?string $tenantId): bool
     {
         if ($user->is_super_admin) {
-            return true;
+            return ! $user->mfa_exempt;
         }
         // La empresa puede exigir el código a todos sus usuarios (también a los del portal).
         if ($tenantId && SecurityPolicy::for($tenantId)['require_mfa_all']) {

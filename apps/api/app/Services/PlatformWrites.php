@@ -7,7 +7,8 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * Cambios en las tablas de plataforma (saas_plans, tenant_subscriptions). La base solo los
- * deja pasar dentro de una sesión de superadmin vigente y verificada en dos pasos
+ * deja pasar dentro de una sesión de superadmin vigente y verificada en dos pasos,
+ * o de una cuenta a la que se le quitó el código (users.mfa_exempt)
  * (trigger guard_platform_tables): aquí se le indica cuál es, solo para la transacción en curso.
  */
 class PlatformWrites

@@ -117,7 +117,7 @@ class SuperAdminAccess extends Command
             return self::FAILURE;
         }
 
-        $user->forceFill(['status' => 'DISABLED'])->save();
+        $user->forceFill(['status' => 'DISABLED', 'mfa_exempt' => false])->save();
         $user->tokens()->delete();
         PlatformAuditLogger::log($by->id, 'platform.super_admin_revoked', 'User', $user->id,
             beforeData: ['status' => 'ACTIVE'], afterData: ['status' => 'DISABLED'], metadata: ['email' => $user->email, 'via' => 'console']);

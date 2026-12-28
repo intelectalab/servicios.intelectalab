@@ -1066,6 +1066,31 @@ CREATE FUNCTION public.guard_platform_tables() RETURNS trigger
 ALTER FUNCTION public.guard_platform_tables() OWNER TO erp_user;
 
 --
+-- Name: guard_super_admin_mfa_exempt(); Type: FUNCTION; Schema: public; Owner: erp_user
+--
+
+CREATE FUNCTION public.guard_super_admin_mfa_exempt() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+    BEGIN
+        IF NOT NEW.is_super_admin THEN
+            RAISE EXCEPTION 'Solo una cuenta de superadmin puede ingresar a la consola sin código.' USING ERRCODE = '42501';
+        END IF;
+        IF platform_session_user() IS NULL OR NOT EXISTS (
+            SELECT 1 FROM personal_access_tokens
+            WHERE id = current_setting('app.platform_token', true)::bigint AND mfa
+        ) THEN
+            RAISE EXCEPTION 'Quitar el código exige una sesión de superadmin verificada en dos pasos.' USING ERRCODE = '42501';
+        END IF;
+        RETURN NEW;
+    END
+    $$;
+
+
+ALTER FUNCTION public.guard_super_admin_mfa_exempt() OWNER TO erp_user;
+
+--
 -- Name: guard_tenant_tables(); Type: FUNCTION; Schema: public; Owner: erp_user
 --
 
@@ -1522,7 +1547,7 @@ CREATE FUNCTION public.platform_session_user() RETURNS uuid
         FROM personal_access_tokens t
         JOIN users u ON u.id = t.tokenable_id
         WHERE t.id = v_token::bigint
-          AND t.mfa
+          AND (t.mfa OR u.mfa_exempt)
           AND (t.expires_at IS NULL OR t.expires_at > (now() AT TIME ZONE 'UTC'))
           AND u.is_super_admin AND u.status = 'ACTIVE';
         RETURN v_user;
@@ -6075,6 +6100,7 @@ CREATE TABLE public.users (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     is_super_admin boolean DEFAULT false NOT NULL,
+    mfa_exempt boolean DEFAULT false NOT NULL,
     CONSTRAINT users_status_check CHECK (((status)::text = ANY (ARRAY[('INVITED'::character varying)::text, ('ACTIVE'::character varying)::text, ('SUSPENDED'::character varying)::text, ('DISABLED'::character varying)::text])))
 );
 
@@ -14596,6 +14622,20 @@ CREATE TRIGGER trg_tenant_users_updated_at BEFORE UPDATE ON public.tenant_users 
 --
 
 CREATE TRIGGER trg_tenants_updated_at BEFORE UPDATE ON public.tenants FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: users trg_users_mfa_exempt_insert; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_users_mfa_exempt_insert BEFORE INSERT ON public.users FOR EACH ROW WHEN (new.mfa_exempt) EXECUTE FUNCTION public.guard_super_admin_mfa_exempt();
+
+
+--
+-- Name: users trg_users_mfa_exempt_update; Type: TRIGGER; Schema: public; Owner: erp_user
+--
+
+CREATE TRIGGER trg_users_mfa_exempt_update BEFORE UPDATE ON public.users FOR EACH ROW WHEN ((new.mfa_exempt AND (NOT old.mfa_exempt))) EXECUTE FUNCTION public.guard_super_admin_mfa_exempt();
 
 
 --
@@ -23306,6 +23346,13 @@ REVOKE ALL ON FUNCTION public.guard_platform_tables() FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION guard_super_admin_mfa_exempt(); Type: ACL; Schema: public; Owner: erp_user
+--
+
+REVOKE ALL ON FUNCTION public.guard_super_admin_mfa_exempt() FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION guard_tenant_tables(); Type: ACL; Schema: public; Owner: erp_user
 --
 
@@ -25363,6 +25410,7 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 124	2026_12_15_000100_portal_users_mfa_exempt	109
 125	2026_12_26_000100_tenant_subdomain	110
 126	2026_12_26_000200_platform_errors	111
+127	2026_12_28_000100_super_admin_mfa_exempt	112
 \.
 
 
@@ -25638,7 +25686,7 @@ bdcd4660-6077-4a9c-9434-0c4c4514364c	PRO	Plan Profesional	t	{}	{"CRM": true, "AG
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: erp_user
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 126, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 127, true);
 
 
 --
